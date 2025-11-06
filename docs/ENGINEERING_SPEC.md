@@ -1,0 +1,575 @@
+# Redhawks Golf — canonical engineering and product specification
+
+**Version:** 1.0 | **Date:** 2026-11-29 | **Status:** implementation baseline; no production code or deployment yet.
+
+**Audience:** human developer, AI coding agents, future maintainers, coach and school technical reviewers. This is the source of truth for implementation. Requirements marked MUST are mandatory for the relevant release; SHOULD are defaults to follow unless a documented reason exists; MAY is optional. Proposed coach policies are not approved merely by appearing here. `DECISIONS.md` records design rationale and unresolved approvals. Do not implement later phases just because they are described.
+
+## 1. Product charter
+
+Redhawks Golf is a private, no-cost golf performance and practice platform for one high-school team. The core loop is record → understand → practice → measure improvement. It complements, rather than replaces, the official TX HS Golf tournament-scoring system. It must remain maintainable after the student developer graduates.
+
+Primary personas:
+- Player: wants fast entry, clear performance trends, fair team comparisons, and relevant practice assignments. May be on a phone outdoors, have poor connection, or not know technical statistical terms.
+- Coach: wants trustworthy tournament scores, team/individual trends, practice priorities, progress, simple administration and exports. Often uses laptop; mobile still works.
+- Technical maintainer: manages deployments, security, account recovery escalation, backups, ownership and documentation. Not an everyday app role; cloud IAM is separate from team role.
+
+Product priorities: fast reliable score recording; meaningful personal stats; coach visibility; trusted rankings; measurable drills. Secondary requirements: installable PWA, offline drafts, privacy, season archives and data portability. Avoid feature count as a success metric. A feature must change a decision, reduce friction, or improve practice. Do not build chat, social feed, swing video, photos, shot GPS, live tournament scoring, AI chatbot, badges/streaks, paid services, automatic lineup selection, or cross-school comparisons. Do not optimize for arbitrary engagement.
+
+### 1.1 Scope by release
+
+| Release | Required | Explicitly deferred |
+|---|---|---|
+| Prototype | Auth, approval, practice round, correct personal analytics, coach read, deployable shell with fake data | Official ranking, drills, imports |
+| V1 pilot | Full practice/official round model, event roster and coach verification, player/coach dashboards, basic ranking publication, drill results/assignments, local drafts and installability, access controls, export, onboarding, privacy approval | Third-party import, advanced analytics, automated notifications |
+| V1.1 | Improvements validated through pilot; optional authorized CSV import | Automatic import without credentials/authorization |
+| Later | Multiple teams only if actual need; advanced metrics only if required inputs and trust exist | Anything unrelated to team performance |
+
+### 1.2 Acceptance metrics (proposals; pilot validates)
+
+Measure manually or with school-approved minimal instrumentation. Suggested goals: ≥80% of invited players activate; ≥70% of eligible team rounds captured (denominator from known schedules, not app logs alone); median quick entry ≤60 seconds, hole entry ≤10 seconds; coach can find key player or team issues within 60 seconds; no lost drafts in tested offline scenarios; no unauthorized reads/writes; coach reports at least one useful changed practice decision and wants ongoing use. Do not interpret low engagement as need for notifications without investigating. No third-party analytics SDK in V1.
+
+## 2. Architecture and cost boundaries
+
+### 2.1 Locked technical baseline
+
+React, strict TypeScript, Vite static SPA, Tailwind CSS, React Router, TanStack Query, Zod, Firebase modular Web SDK (Auth, Firestore), Firebase Hosting, Dexie/IndexedDB, Recharts, vite-plugin-pwa/Workbox, Vitest, React Testing Library, Playwright, Firebase Emulator Suite, Git/GitHub. React Hook Form is optional for complex forms. Lucide icons optional. Papa Parse only when authorized CSV import is scheduled. Use maintained compatible versions, verify install instructions against current docs and record versions in lockfile and Node version file. Do not hardcode guessed latest version. Use npm, not multiple package managers. Use `npm ci` in CI. Prefer browser-native primitives where adequate. No Redux or separate server unless a later approved ADR establishes a need.
+
+Firestore Standard Spark quota: 1 GiB stored data, 50k reads/day, 20k writes/day, 20k deletes/day, 10 GiB/month outbound transfer at time of specification. One free database per project. Hosting has separate storage and transfer limits; check current quotas before launch. Auth email/password subject to service and email-send limits. Remain on Spark; do not link billing or accept cloud trials. Quota exhaustion may make operations unavailable rather than generate overage bills. No cloud functions, scheduled jobs, managed export, storage buckets, Firebase App Hosting, SMS auth or paid AI assumptions. A static hosting site does not mean data is public: rules govern Firestore.
+
+### 2.2 Dependency flow
+
+```
+Route/page -> feature hooks and UI -> application services/use cases
+                                     |                 |
+                                     v                 v
+                             domain calculations     repository ports
+                              (pure functions)         |
+                                                       v
+                                               Firebase adapters
+                                                       |
+                                               Firestore + Auth
+
+Round editor -> draft repository (Dexie) -> foreground sync use case
+                                         -> remote repository transaction
+Service worker -> static assets only (never Firestore/Auth/student records)
+```
+
+Use pure domain functions for score normalization, aggregation, rankings, date filtering, consistency, drill completion and advice. No Firebase imports from domain. Use case functions accept dependencies and typed inputs. Adapters translate `Timestamp` to domain representations and validate data on read/write. UI never writes Firestore directly. No generic CRUD abstraction that bypasses domain constraints. Define narrow repositories for rounds, memberships, events, courses, seasons, drills, rankings, exports. Implement the Firebase adapter first; do not create fake SQL providers. Avoid rewriting if technology changes: domain and application logic are transport-independent, but migration is still work.
+
+### 2.3 Repository layout (single application)
+
+```
+redhawks-golf/
+  README.md
+  docs/ENGINEERING_SPEC.md
+  docs/DECISIONS.md
+  docs/coach-guide.md              # create during M9
+  docs/backup-restore.md           # create during M8
+  public/icons/                   # original approved icon assets
+  src/
+    app/                          # router, providers, app initialization
+    domain/                       # types, schemas, golf math, ranking policy
+      golf/                       # round, hole, course, result, statistics
+      ranking/                    # eligibility, tie, improvement
+      practice/                   # drills and assignments
+      identity/                   # roles, season, membership
+    application/                  # use cases, repository interfaces, errors
+    infrastructure/
+      firebase/                   # config, adapters, converters, auth
+      local/                      # Dexie schemas, draft adapter, migrations
+    features/
+      auth/                       # login/register/verify/pending
+      player-home/
+      rounds/
+      statistics/
+      coach/
+      events/
+      rankings/
+      practice/
+      settings/
+    components/ui/                # shared accessible primitives
+    components/layout/            # mobile tabs, sidebar, safe-area shell
+    shared/                       # date, format, query keys, constants
+    styles/
+    main.tsx
+  tests/unit/                     # deterministic pure domain tests
+  tests/rules/                    # emulator security tests
+  tests/integration/              # adapters/use cases against emulator
+  tests/e2e/                      # Playwright flows
+  tests/fixtures/                 # fictional golf data only
+  scripts/                        # local emulator seed, approved admin tools
+  .github/workflows/ci.yml
+  .env.example
+  .gitignore
+  .firebaserc                     # explicit environment aliases, no secrets
+  firebase.json
+  firestore.rules
+  firestore.indexes.json
+  vite.config.ts
+  package.json
+  package-lock.json
+```
+
+Keep feature components with their feature; only promote shared UI when reused. Do not generate empty directory trees just for compliance. Avoid dependency cycles; feature imports domain/application and shared UI, not other feature internals. Define path aliases only after configuring TS/Vite/test tooling consistently. Use strict TypeScript, `noUncheckedIndexedAccess` if adopted from start, lint rules and formatter; don't disable rules wholesale. Domain dates are plain validated local date strings or epoch milliseconds for instant times; adapter handles Firestore `Timestamp`. Error categories: unauthenticated, forbidden, validation, not-found, conflict, offline, quota, transient, unexpected; map to friendly UI without leaking backend detail.
+
+### 2.4 Environments, initialization and dependencies
+
+Local development uses emulator-only project ID `demo-redhawks-golf` or equivalent; no production fallback. Explicit environment flag and startup assertion; connect Auth and Firestore emulators before first SDK use; Auth emulator and test fake verification flow. Optional separate staging Spark project with fake data and its own auth; only production uses approved student data. Explicit CLI alias on all deploy commands; never depend on current implicit project. Public config validated at startup; admin scripts run separately with approved IAM, not in bundled code. No secrets in Vite variables. Use `firebase-tools` devDependency or pinned CLI; confirm required Java runtime for emulator. CI checks dependency lock, lint, typecheck, unit, rules, build; run e2e for relevant workflows. No auto production deployment.
+
+Use `QueryClient` scoped to current identity/session; clear on account change, revoke, logout. Query keys include teamId, uid when user-specific, seasonId, filters, cursor. Suggested stale times 60 seconds personal, 2–5 min course templates/published board; refresh explicitly after writes. Auth/membership may use one narrow live subscription to reflect revocation promptly while online. Do not subscribe to all rounds. Disable persistent Firestore disk cache for sensitive remote data; default memory cache only. Never persist TanStack Query state. Offline local draft is the sole durable client copy intentionally maintained.
+
+## 3. User experience contract
+
+### 3.1 Branding and usability
+
+Name is exactly **Redhawks Golf**, including manifest and application title. Slug `redhawks-golf`. Proposed design: red (#B91C1C or darker for contrast), charcoal (#171717), warm white (#FAFAF9), subtle gray surfaces, green/red trend accents with arrows/text not color alone. No assumed official school logo: create original simple flag/wordmark until authorized. System/locally hosted font, no external font trackers. WCAG AA contrast targets, 44px minimum touch targets, keyboard navigation, visible focus, form labels, screen reader semantics, reduced motion, responsive layout. Large numeric controls; no elaborate animations outdoors. Use actual iPhone testing. Never show fake zero stats in empty state. Use `—`/Not recorded and explain sample size. Loading skeleton, actionable retry, offline banner, permission denied state, not-found and unexpected error fallback on all major screens. Charts have text summaries/accessible tables. Support portrait phones and landscape/tablet/desktop without forced orientation. Account/logout via header/settings; avoid a six-tab bottom bar.
+
+### 3.2 Routes and screen requirements
+
+Routes: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/join`, `/pending`, `/access-revoked`, `/player/home`, `/player/rounds`, `/player/rounds/new`, `/player/rounds/:roundId`, `/player/rounds/:roundId/edit`, `/player/stats`, `/player/team`, `/player/practice`, `/player/practice/:drillId`, `/player/settings`, `/coach/overview`, `/coach/players`, `/coach/players/:playerId`, `/coach/events`, `/coach/events/:eventId`, `/coach/rounds/:roundId`, `/coach/rankings`, `/coach/practice`, `/coach/assignments/:assignmentId`, `/coach/courses`, `/coach/seasons`, `/coach/members`, `/coach/settings`. Root routes after session initialization; preserve requested safe path only if permitted. Route guards are UX, not security. No open redirect from email or URL parameters.
+
+| Screen | Required contents/actions | Empty/error behavior |
+|---|---|---|
+| Login/register | Email/password, verify, reset; no role selector; password-manager support | Generic auth error, retry, resend cooldown |
+| Join/pending | Display name, team request, status, refresh; no student list | Denied or revoked explicit; no sensitive data |
+| Player home | Current season, tournament average + count, latest authorized rank + as-of, recent score trend, active drill, log button | No tournaments → practice view link; no rank → provisional/unpublished |
+| Rounds list | Date, course, type, length, score/status; local draft and official slots; season/type filter; pagination | New entry and resume actions; local vs server clearly labeled |
+| Round setup | Practice or available official slot; date/tee/segment; quick or detailed; no arbitrary official creation | Missing template → practice custom course; official contact coach |
+| Round editor | Large strokes, putts, FIR, GIR, penalties; save locally; skip optional stats; prev/next/scorecard; resume | Invalid input inline, no silent defaults; offline status |
+| Review | Scorecard, totals, coverage, warnings, submit/save; official reported score versus confirmed score if present | Conflict/mismatch instructions, no false success |
+| Personal stats | Scoring, GIR/FIR, putts, 3-putts, scrambling, penalties, scoring distribution; period/length/type filters; coverage | Metric unavailable when insufficient data |
+| Team | Published leaderboard only, policy summary, eligible rounds, publication time, own provisional status | Coach-only/unpublished/own-only state, no bypass |
+| Practice | Active assignments, library, log result, recent progress | No assignments → coach-approved library; failed write retry |
+| Coach overview | Team trends, eligible player count, coverage, outstanding official results, key observations, sortable comparisons | Missing/low coverage flags, not fabricated data |
+| Coach player | Profile, stats, rounds, practice history, assignment action | Revoked/historical state; access only as approved |
+| Coach events | Create event, round definitions and player slots, bulk result grid, verify/WD/DQ/DNS, correction history | Missing result status, prevent publish as complete unless acknowledged |
+| Coach rankings | Policy preview, excluded/missing result counts, compute and publish, visibility, as-of | Show stale/changed source warnings; never auto publish from player |
+| Coach practice | Create/version drills, assign cohort, due date, progress per player | No results: not started, not 0% performance |
+| Coach settings | Member approval/revocation, seasons, courses, export, privacy and ranking settings | Confirm destructive actions; no role self-grant |
+
+Player bottom nav: Home, Rounds, Stats, Team, Practice. Coach sidebar: Overview, Players, Events/Rounds, Rankings, Practice, Settings (courses/seasons/members grouped). Responsive phone coach nav may use menu, not horizontal overflow. One primary action per screen. No routine notifications in V1; pending work visible within app.
+
+## 4. Identity, membership and privacy
+
+Use Firebase Auth verified email/password, password reset, sign-out, resend cooldown and email verification refresh (`reload` and refresh token). Never store passwords. Email identity in Auth only unless school specifically approves additional storage. Collect display name, UID, team group only; no phone, DOB, address, photos, location, health or private coaching notes in V1. School approves how minors enroll. No anonymous auth. A project admin bootstraps team and first coach using approved console/admin script after verifying identity; no ordinary client can grant coach. Additional coach roles require technical admin. A coach cannot revoke or change another coach via ordinary player-management UI. Do not use client-editable custom claims as authorization; membership document is authoritative. Admin SDK bypasses rules; restrict credentials and scripts.
+
+Join flow: signed-in verified user submits single own request to a configured team ID (single-team app). Request contains name and status only, no role input; approval in one online transaction creates membership, creates roster, marks request approved. Coach may deny. Player can cancel pending request; define denied re-request only via coach reset. Pending applicants may see own request, not other private docs. Revocation updates membership status and roster active in one atomic write; preserve historical references subject to retention. Roster publication is separately approved; default private to coach/own player, ranking entries include approved display name only when allowed. All coach and player route data requires active membership. Revocation blocks new remote reads immediately when rules evaluate; cannot claw back data already viewed or local offline copies. Warn about shared device use; clear memory caches on sign-out/revocation. Do not promise immediate offline revocation. On reconnect recheck membership before any draft upload.
+
+## 5. Canonical data model — version 1
+
+### 5.1 Naming, identifiers, schema evolution
+
+Firestore document IDs are strings, not display names; UID from Auth; random UUID for practice round, generated once locally; official round ID deterministic `o_{eventId}_{eventRoundId}_{playerUid}` using unambiguous ID alphabet/length restriction (IDs generated UUID or base64url-safe and forbid underscore in event IDs; UID may contain underscore but is final segment; enforce lengths and compare exact constructed ID in rules). Alternatively use nested event slots only via an approved ADR; do not implement both. Practice round IDs `p_{uuid}`. IDs do not reveal student names. Team ID stable configured. Local calendar dates `YYYY-MM-DD`; timestamps server-side for audit. `schemaVersion: 1` on persisted root docs; version 1 validators accept only documented fields; incompatible changes use explicit migrations. Fields marked nullable must be persisted null, not omitted or undefined. Document id not duplicated unless needed for verification (playerId, team context in path). All list pagination deterministic `date DESC, documentId DESC`; event same-day sort uses event round sequence, then ID. Document limits checked by emulator, bound maps/lists and text lengths. No unbounded history arrays. Disable indexes for detail/scorecard maps, notes, snapshots, large entries maps if never queried. Keep field naming exact; use shared constants where appropriate.
+
+### 5.2 Collections
+
+```
+/users/{uid}                             # private preferences
+/teams/{teamId}                          # settings, active season, timezone
+/teams/{teamId}/joinRequests/{uid}       # applicant + coach
+/teams/{teamId}/members/{uid}            # authorization, own/coach reads
+/teams/{teamId}/roster/{uid}             # minimized display profile
+/teams/{teamId}/seasons/{seasonId}
+/teams/{teamId}/courses/{courseId}
+/teams/{teamId}/tees/{teeId}              # team-wide flat, links courseId
+/teams/{teamId}/events/{eventId}
+/teams/{teamId}/eventRounds/{eventRoundId}
+/teams/{teamId}/rounds/{roundId}          # canonical private score + detail
+/teams/{teamId}/rounds/{roundId}/corrections/{correctionId}
+/teams/{teamId}/drills/{drillId}
+/teams/{teamId}/drillVersions/{versionId}
+/teams/{teamId}/assignments/{assignmentId}
+/teams/{teamId}/assignmentMembers/{assignmentMemberId}
+/teams/{teamId}/drillResults/{resultId}
+/teams/{teamId}/rankingPolicies/{policyId} # immutable version definitions
+/teams/{teamId}/rankingPublications/{publicationId} # coach-only metadata
+/teams/{teamId}/rankingPublications/{publicationId}/audiences/{audienceId}
+/teams/{teamId}/rankingState/{seasonId}    # active publication pointer
+```
+
+All team collections require team-scoped authorization; no global player data queries. Flat `tees` simplifies lookup; queries filter courseId and active. No additional stats/summary collections initially; compute from canonical rounds. Add only if profiling shows a real quota bottleneck; never make derived data a second source of truth.
+
+### 5.3 Supporting document field contracts
+
+All docs have `schemaVersion:1`; unless otherwise stated audit metadata `createdAt` and `updatedAt` server timestamps, `createdBy` when user-created. Validate exact keys, types, status values, size bounds, ownership and immutable identity. Max 80 chars display names, 120 course/event/drill names, 1,000 instructions, 500 optional notes. Trim on write, no markup HTML rendering.
+
+| Document | Fields besides audit/schema | Rules/invariants |
+|---|---|---|
+| user | displayName, preferences:{defaultRoundType, defaultLength} | Own read/write allowlist; no role/team status fields |
+| team | name, timezone, activeSeasonId nullable, rankingVisibility:`coachOnly|team|ownOnly`, activePolicyId nullable | Coach read/write settings allowlist; ordinary players only read safe team fields; keep admin contact separate |
+| joinRequest | uid, displayName, status:`pending|approved|denied|cancelled`, decidedBy nullable, decidedAt nullable | Own pending creation; coach decision; no role field |
+| member | uid, role:`player|coach`, status:`active|revoked`, group:`varsity|jv|unassigned`, joinedAt, approvedBy, revokedAt nullable | Coach creates/edits player only; no ordinary creation or promotion of coach |
+| roster | uid, displayName, group, active | Coach owned; paired updates with membership; minimized fields |
+| season | name, startsOn, endsOn, status:`active|archived` | Non-overlapping by policy; coach checks date; old seasons retained; active pointer changed with transaction |
+| course | name, active | Coach owned; archived instead of delete if referenced |
+| tee | courseId, label, ratingCategory, segments map, active, version | Coach owned; exact segment par/order/rating, historical copies in rounds |
+| event | seasonId, name, type:`tournament|qualifier`, format:`individualStrokePlay`, status:`open|closed|cancelled` | Coach owned, no unsupported formats in ranking |
+| eventRound | eventId, seasonId, sequence, playedOn, courseSnapshot, status:`open|closed|cancelled` | Coach owned; immutable played setup after results exist unless audited correction |
+| correction | roundId, resultRevision, oldResult, newResult, oldSnapshot if changed, newSnapshot if changed, reason, correctedBy, correctedAt | Coach creates only, immutable; bounded payload; linked atomically to official correction |
+
+Season date range inclusive; archived seasons read-only to players except explicitly permitted detail correction policy (default no new submissions; coach may make audited corrections). Coach may backdate within configured season; reject future completed dates in UI, enforce what rules can safely validate; no UTC-midnight off-by-one. Round stores `groupAtPlay` optionally copied from roster by coach for historical group filtering; if null, do not infer historical group from current roster. For V1 ranking group filter default team-wide and current group labeled as such if used; do not silently rewrite historical group.
+
+### 5.4 Course and played segment
+
+A played segment is not merely `holesPlayed=9`. A tee has segments `full18`, `front9`, `back9`, or another stable custom segment key when actually played. Segment fields: `holeNumbers` ordered unique actual numbers 1–18; `pars` map keyed h01..h18 with exactly those numbers; `length:9|18`; `parTotal`; `courseRatingTenths:int|null`; `slopeRating:int|null`; `ratingCategory:string|null`; `ratingSourceLabel:string|null`. For a custom practice course, rating/par may be unknown; require a known per-hole par for detailed recording, otherwise quick score allowed with `parTotal:null`. Official course/tee/segment is a coach-created snapshot (rating may still be missing). Use USGA/course scorecard verified source where permitted, never assume tee color determines category or ratings. Store rating in integer tenths for stable numeric input. Slope valid 55–155; rating must be finite positive, practical bounds validated per segment; null pair allowed, one missing yields no normalization. Do not double 9-hole ratings. Snapshot includes `courseId`, `teeId`, `teeVersion`, `courseName`, `teeLabel`, `segmentKey`, `holeNumbers`, `pars`, `length`, `parTotal`, `courseRatingTenths`, `slopeRating`, `ratingCategory`, `ratingSourceLabel`; custom practice IDs/version null. Historical snapshot independent of template edits. No commercial course database/API.
+
+### 5.5 Canonical round type (TypeScript-like contract)
+
+This is a storage contract, not copy-paste compiled code. Define Zod schema with discriminated unions and invariant refinements, and domain model with id derived from path. Store practice and official rounds together to simplify filters and avoid duplicate results.
+
+```ts
+ type RoundKind = 'practice' | 'tournament' | 'qualifier';
+ type Outcome = 'pending' | 'completed' | 'dns' | 'wd' | 'dq' | 'cancelled';
+ type Fairway = 'hit' | 'miss' | 'na' | 'unknown';
+ type HoleKey = 'h01' | 'h02' | /* ... explicit all through h18 */ 'h18';
+ type HoleDetail = {
+   strokes: number;             // positive integer; includes penalties
+   putts: number | null;        // 0 is legitimate (hole-out)
+   fairway: Fairway;
+   gir: boolean | null;
+   penaltyStrokes: number | null;
+ };
+ type QuickCounts = {
+   firHits: number | null; firOpportunities: number | null;
+   girHits: number | null; girRecordedHoles: number | null;
+   putts: number | null; puttingRecordedHoles: number | null;
+   threePuttHoles: number | null; threePuttRecordedHoles: number | null;
+   scrambleSuccesses: number | null; scrambleOpportunities: number | null;
+   penalties: number | null; penaltyRecordedHoles: number | null;
+ };
+ type RoundDetail =
+   | { mode: 'none' }
+   | { mode: 'quick'; reportedGross: number; counts: QuickCounts }
+   | { mode: 'detailed'; reportedGross: number; holes: Partial<Record<HoleKey,HoleDetail>> };
+ type RoundResult = {
+   outcome: Outcome;
+   grossScore: number | null;
+   confirmedAt: Timestamp | null;
+   confirmedBy: string | null;
+   source: 'player' | 'coach' | 'csv' | 'api';
+   externalKey: string | null;  // provider identity only; not a secret
+ };
+ type RoundDoc = {
+   schemaVersion: 1;
+   playerId: string;
+   seasonId: string;
+   kind: RoundKind;
+   playedOn: string;
+   eventId: string | null;
+   eventRoundId: string | null;
+   eventSequence: number | null;
+   groupAtPlay: 'varsity'|'jv'|'unassigned'|null;
+   courseSnapshot: CourseSnapshot;
+   result: RoundResult;
+   resultRevision: number;
+   detail: RoundDetail;
+   detailRevision: number;
+   detailUpdatedAt: Timestamp | null;
+   detailUpdatedBy: string | null;
+   resultUpdatedAt: Timestamp;
+   lastCorrectionId: string | null;
+   createdAt: Timestamp;
+   createdBy: string;
+   updatedAt: Timestamp;
+ };
+```
+
+No derived percentages, normalized scores, player rank, aggregateStats or arbitrary notes in canonical doc. Derive from data at runtime. Store full completed practice round on submission, not partially entered holes remotely. Partial draft is local. Detailed map keys correspond exactly to segment hole numbers on submission; quick mode `reportedGross` and count pairs; mode none allowed on coach slot/result and score-only practice if intentionally supported (prefer quick counts all null for a player score). No duplicate raw score rows. For official round, `detail.reportedGross` is explicitly supplemental claim, never ranking authority. Result gross can differ until corrected. Show mismatch in UI and exclude mismatched optional detail from trusted official technical metrics; keep official gross in scoring stats. For pending official result, player can submit detail, show it as pending, exclude from default official performance/rank. For outcome DNS/WD/DQ/cancelled, gross null in V1; no rank, no completed round stats; keep detail for review but exclude. Do not represent disqualification as a numerical score. For canceled event or event round, ranking eligibility excludes regardless of result; surface coach reconciliation. Practice: `kind=practice`, event fields null, result outcome completed, source player, confirmedAt/By null, grossScore equals detail.reportedGross if detail present; practice edits update result and detail revisions atomically; no coach verification or ranking. Coach can view practice, not silently change player's submitted practice score (request player correction). Archive/delete practice per approved retention; player delete only own unarchived practice and online with explicit confirmation. Official rounds never player-deletable. Details on archived rounds read-only to player by default.
+
+### 5.6 Authoritative official workflow
+
+Coach creates event, event rounds (one per actual 9/18-hole competition round with exact course/tee or supported player-specific tee selection), then creates a slot for each actual entrant with deterministic ID, pending outcome and no detail. Use `eventRound` default snapshot; if different participants play different tees, coach selects approved alternate snapshot per slot before confirmation and audits later changes. Round metadata is coach-owned and must match event identity, season, date/sequence and allowed snapshot. Player sees own pending slot, may log detail post-round, or coach enters a score without any player activity. Coach bulk confirmation grid includes expected roster, existing detail claim, confirmed score and outcome; explicit confirm button; results entered based on authorized official record, not blindly copied. Allow one event with multiple rounds same date. `resultRevision` increments when coach changes result or official scoring snapshot. When first confirmation: set completed result gross + `confirmedAt` server time, `confirmedBy` coach UID. When any confirmed result changes (including outcome, tee/date changes impacting stats), require reason, immutable correction audit record and transaction; link `lastCorrectionId` and validate via rules `getAfter` where feasible. Do not hard-delete official slot; cancel or correct. Correcting result does not overwrite player detail. A mismatching detail is flagged and excluded from official technical metrics until revised. Source `csv`/`api` only if authorized importer explicitly used; imported rows preview and coach confirm. Event close only after all slots have outcome or coach acknowledges unresolved ones; cancelled event cannot become rank-eligible without reopening and review. Official leaderboard policy must not treat player submission as an authoritative result.
+
+### 5.7 Detailed and quick validation
+
+- Strokes integer ≥1, defensive upper bound (proposed 100 per hole, 500 per round; coach exception requires explicit supported policy, never silently cap score). Hole strokes include penalty strokes; never add penalties again. Putts integer 0..strokes or null; penalties integer 0..strokes-1 or null; if both known sum ≤strokes. Hole-in-one/holed chip can be 0 putts. GIR explicit (do not infer from strokes-putts: penalty strokes and non-putter shots can complicate interpretation); UI help states ball on putting green in ≤par-2 strokes. FIR N/A on par 3, hit/miss/unknown otherwise; no false auto-filled success. Par from snapshot; for custom detailed practice provide pars at setup.
+- All submitted detailed holes present, keys unique and exactly match played segment, sum of strokes equals reportedGross; no empty hole object. Fixed max 18 keys and explicit rules validation helper per present slot (see security); verify bounds via emulator. Optional stats default null/unknown, not 2 putts/zero penalties; player can explicitly confirm defaults if UI offers shortcuts.
+- Quick count pairs: both numerator and denominator present or both null; denominators within 0..length, FIR opportunities ≤ known non-par3 count (if unknown ≤length and label self-reported), numerator 0..denominator; 0 opportunities legitimate but ratio unavailable. Putts sum can exceed hole count; if coverage 0 sum must be 0, otherwise within reportedGross; three-putt counts ≤ recorded holes, coverage not greater than putting coverage if both recorded; scramble opportunities ≤ known missed GIR when both full relevant coverage (otherwise avoid implying overlap), successes ≤ attempts. Penalty totals ≤ reportedGross, coverage bounded; quick input defaults to full coverage only when user explicitly states whole-round stat. No fake detailed derived distributions for quick rounds; scoring distribution only known holes. All fields explicit null for unrecorded. Coach or player sees invalid records instead of silently coercing.
+- Client Zod catches full mathematical consistency. Rules independently protect authorization, immutable fields, basic shape/types/bounds; implement fixed key validation and essential practice gross equality, not assume array loop support. Official result/ranking trust does not depend on player data validation. For malformed legacy or bypassed supplemental data, domain validator quarantines it from metrics and surfaces repair path. Do not claim client validation guarantees truth.
+
+### 5.8 Revision and sync model
+
+Practice updates transactionally read canonical doc from server, compare base result/detail revisions (both), write both revisions incremented exactly once, stable ID. Official player detail updates compare `detailRevision` only; only `detail`, `detailRevision`, `detailUpdatedBy/At`, `updatedAt` may change, preserving current official result. Coach official result updates compare `resultRevision` only, preserving detail. Concurrent updates touching different fields may retry Firestore transaction and succeed; same-field edits conflict and require explicit reload/reapply. A player cannot modify `resultRevision`, source, gross, date, course, event, status or verification of official slot. Use server timestamps; transactions online only. Never queue Firestore blind offline writes for conflicts. Store `operationId` locally for retry reconciliation or compare exact expected payload and revision on ambiguous response; if server already has the identical desired version, mark synced, otherwise conflict. See offline protocol in section 10. No silent last-write-wins.
+
+## 6. Golf analytics contract
+
+### 6.1 Selection and data quality
+
+All calculations operate on validated records and explicit filter criteria: team, player(s), season, round kind, segment length, date window, and trust level. Default home/coach view: current-season coach-confirmed completed tournament 18-hole individual stroke-play rounds; practice and qualifier options separately selectable. Do not mix 9/18 raw scores or official/practice by default. For player personal stats practice is legitimate self-reported data and labeled accordingly. Pending official claims may appear as pending entries, not in confirmed official scoring averages. Include only completed, noncancelled rounds; unknowns never become zero. `confirmedAt` and `confirmedBy` nonnull, source coach/csv/api, result outcome completed required for official trust. Coach result confirmation validates score, identity, snapshot and event state, not every optional player's claim; technical metrics labeled self-reported even when score confirmed. Details matching confirmed score are eligible for technical metrics after schema validation; exclude unmatched details with a count. Dashboard presents count of completed rounds and per-metric coverage. No fabricated aggregates for imported score-only rows.
+
+Define a reusable `Metric` return shape `{ value: number|null, numerator:number|null, denominator:number|null, eligibleCount:number, coverageCount:number, unit:string }` or a typed variant for averages. Keep UI formatting separate. Ratio aggregation uses total numerator / total known opportunity denominator across selected rounds, not average of percentages. Coverage count is known holes or rounds as appropriate; eligible count includes relevant opportunities, when determinable. For quick aggregate with unknown overlap do not invent a precise combined measure. Exclude data outside filters consistently in both charts and cards.
+
+### 6.2 Metric definitions and edge cases
+
+| Metric | Calculation | Display / eligibility |
+|---|---|---|
+| Scoring average | Sum grossScore / completed rounds | Separate 9 and 18; show n; one decimal |
+| Average score to par | Sum (gross - segment par) / known-par rounds | Missing par excluded, sign displayed |
+| Best round | Minimum gross among comparable length | Date/course, ties allowed; not cross-length |
+| Normalized score | 113 / slope × (gross − courseRatingTenths/10) | Only complete 18-hole stroke play with valid rating; internal metric, not official handicap |
+| FIR | Σ confirmed fairways hit / Σ known fairway opportunities ×100 | Par 3 N/A; unknown excluded; sample coverage |
+| GIR | Σ greens hit / Σ holes with known GIR ×100 | Unknown excluded |
+| Putts per round | Sum full-coverage putts / number of rounds with full putting coverage | Separate length; partial totals not represented as full-round average |
+| Three-putt rate | Σ holes with putts≥3 / Σ holes known for 3-putts ×100 | Quick numerator + explicit coverage allowed; per-18 display = rate×18/100, labeled estimate |
+| Scrambling | Σ known missed GIR holes with strokes≤par / Σ known missed GIR holes ×100 | Par or better after miss; 0 opportunities gives null |
+| Penalty strokes per round | Sum fully recorded penalty strokes / full-coverage rounds | Partial data excluded from per-round average; show rate per known hole optionally |
+| Birdies or better, pars, bogeys, doubles+ | Count detailed holes by strokes-par: ≤−1, 0, +1, ≥+2 | Scoring distribution based only on known detailed hole scores; categories exhaustive |
+| Par-type scoring | Mean strokes-par for holes of par 3/4/5/etc. | Only detailed known par; defer if not useful |
+| Improvement | Earlier mean minus recent mean | Nonoverlapping periods, same length and selection; positive better |
+| Consistency | Population standard deviation of selected normalized scores | At least 8 eligible rounds suggested; lower variation not synonymous with better skill |
+| Drill success | Σ successes / Σ attempts or session result depending on drill metric | Compare identical drill version/protocol; show sample |
+
+Round count and metric coverage are separate. A zero penalty count is data; null is missing. If all GIR unknown, result null. If player hits eight greens of 12 known holes, GIR is 66.7%, not 44.4% across 18. FIR 2/4 plus 9/10 = 11/14 = 78.57%, not 70%. Normalized 76, rating 73.5, slope 138 = 2.0471...; 74, rating 70.0, slope 115 = 3.9304...; lower is better. USGA official calculation uses adjusted gross and PCC; ours does not. Do not calculate Handicap Index or call this an official Score Differential. Never double nine-hole raw scores or pretend equivalent official handicap performance.
+
+### 6.3 Trends and comparisons
+
+Sort rounds ascending playedOn, eventSequence if present, then deterministic document ID. Use last five completed rounds moving mean; first four positions show growing-window means only if labeled, otherwise no moving mean until five. Recent/previous improvement default last five vs immediately preceding five, same type and length and metric, require five each; no overlap. Season-long chart shows points for actual rounds (or monthly aggregates with n); don't interpolate gaps or treat unplayed months as zero. Team view default equal-player-weighted average of player averages among those with valid data, labeled n players; optional round-weighted average labeled separately. Team trends may change due to roster composition: display participant counts, no causal claim. For coach stat comparisons show numerator/denominator or coverage on hover/tap and support sorting with null last. For team avg GIR/FIR default equal-player-weighted average of each valid player's ratios, distinguish from pooled team opportunities if added. Do not compare raw 9-hole and 18-hole scores in charts. Use accessible chart color and labels; table fallback.
+
+### 6.4 Practice suggestions (optional pilot after core)
+
+No AI. Explainable candidate observations only, not diagnoses or medical advice. Proposed thresholds coach reviews: ≥54 holes of putting coverage and >2 estimated three-putts per 18 → consider lag putting; low FIR with adequate coverage → driving accuracy review; low GIR → investigate approach and tee-shot position; low scrambling → short-game review; high penalty rate → course management. Do not infer swing mechanics, causation, or prescribe a drill solely from a low metric. Suggest at most 1–2 focus areas, label data sample and threshold, let coach override. Suppress if insufficient data or active relevant assignment. Do not create fake normalized 0–100 skill scores. Practice effectiveness compare subsequent performance descriptively, not claim causal improvement.
+
+## 7. Ranking system — authoritative publication
+
+### 7.1 Policy schema
+
+Immutable `rankingPolicies/{policyId}`: `schemaVersion`, `version` positive int, `seasonId`, `name`, `eligibleKinds` (subset tournament/qualifier, nonempty), `length:18`, `metric:'normalizedMean'|'grossMean'`, `windowSize` default 10 range 5–30, `minimumRounds` default 5 ≤windowSize, `tieDecimals:1`, `groupMode:'team'|'currentGroup'`, `createdBy`, `createdAt`. Proposed normalized metric; coach may choose raw score only with explicit disclosure of course bias. A policy change creates new ID/version; never mutate past policy. Practice rounds never qualify. Nine-hole ranking separate future ADR. MVP one overall leaderboard; improvement/consistency optional after feedback, never create ranks for every golf metric. Coach remains final lineup decision maker.
+
+### 7.2 Algorithm (pure deterministic function)
+
+Inputs: validated roster/member status, selected season, policy, valid event/event-round statuses, canonical rounds, explicit as-of timestamp. First restrict to active approved player cohort and season; require official kind, confirmed completed individual stroke play, correct 18 holes, event not cancelled, nonnull gross, unique deterministic slot. Filter metric validity; report eligible/invalid/missing ratings and pending event result counts separately. Sort eligible rounds descending playedOn, eventSequence, ID; select most recent up to windowSize (most recent eligible, not best scores). Provisional if fewer than minimum valid rounds; include provisional own status where permitted but no rank. Average using full precision; quantize mean once to integer tenths via explicit rounding (half away from zero, tests for negative and ties; avoid arbitrary float drift using decimal helper or documented epsilon); ranking order ascending quantized value; equal values share rank (competition style 1,2,2,4). Stable secondary presentation by normalized display name then UID, never changes tied rank. Raw average for selected rounds may be displayed only if audience approves. Include rounds used count and policy explanation. If active roster changes, board is stale until republished; revoked users cannot read board remotely, but old display names may remain until coach republishes; policy revocation/privacy handling below.
+
+Example: 3 players with display metrics 1.2, 1.2, 2.0 get ranks 1,1,3. Four qualifying rounds at a min of five = provisional. A low practice round doesn't alter rank. A DQ does not become zero. Unknown rating excludes normalized ranking but not raw confirmed scoring history. Coach preview shows why each exclusion happened; no invisible selection bias. Make official roster coverage visible to deter selective submission; rankings are incomplete if known event slots have pending results. Coach must acknowledge any unresolved results before publishing, with status label. Do not require entering all practice rounds for rankings.
+
+### 7.3 Privacy-safe publication design
+
+No paid backend. Authorized coach browser fetches server-confirmed canonical data, computes ranking preview and publishes an immutable snapshot in a bounded Firestore batch, with pointer switch last within same atomic commit. Coach is trusted to publish; rules prevent non-coach publication but do not mathematically verify ranking computations. This is not a tamper-proof externally certified ranking. Only release fields approved for audience. Do not allow ordinary players to fetch private rounds to calculate rank.
+
+`rankingPublications/{pubId}` (coach only): seasonId, policyId, policyVersion, rankingType `'overall'`, cohort description, visibility `'coachOnly'|'team'|'ownOnly'`, computedAt, publishedAt, publishedBy, eligibleCount, provisionalCount, pendingSlotCount, exclusionCounts, acknowledgedIncomplete boolean, sourceFingerprint (deterministic hash of ordered relevant record IDs/revisions and roster/policy identifiers for stale detection, not security signature), sourceCutoffLabel, schemaVersion. Bound snapshot payload and max team size for V1 (recommended 60 players, well within batch/document limits; test). Do not store raw scorecards in publication.
+
+`rankingPublications/{pubId}/audiences/{audienceId}`: `audienceType:'team'|'player'`, `playerId:null|uid`, `seasonId`, `policyId`, `publishedAt`, `entries` (bounded array or map of `{playerId,displayName,rank|null,provisional,eligibleRounds,metricTenths|null,group|null}`), `schemaVersion`. For team-wide visibility create `team` audience with approved fields; own-only creates one audience per player `p_{uid}` containing exactly that player's permitted fields, no other names or results. Coach-only creates no player-readable audience. Group mode, if approved, requires separate audience documents and rules; do not filter a full team audience client-side to enforce confidentiality. Initially support team/own-only/coach-only visibility; postpone group-only audience rules unless needed. If no explicit visibility approval, default coach-only.
+
+`rankingState/{seasonId}`: `activePublicationId|null`, `policyId|null`, `publishedAt|null`, `schemaVersion`. Rules require active membership for pointer reads; audiences readable only when publication is active pointer for its season AND current team visibility permits that audience AND player ownership for own-only. Coach can see historical publications for audit. Ordinary players cannot list publication metadata or archived audiences. Changing privacy setting must atomically clear active pointer (or republish allowed audience) so obsolete wider board is immediately inaccessible to future server reads. On membership revocation or sensitive display-name removal, clear active pointer for affected published seasons or republish redacted board according to school policy; do not claim already seen data can be revoked. MVP may restrict player access to active-season ranking only to simplify this; historical official personal rounds still available if approved. Coach publication writes use create-only docs, validated pointer referencing new publication and matching season/policy, `getAfter` checks as appropriate; max batch size/Rules access limits must be tested. Use server timestamp and online-only publication. On stale source after preview, refetch/check revisions and show changed data; atomic snapshot pointer means readers never see half-published boards, not that every source read is globally transaction-isolated. State exact as-of and last-updated, do not auto-refresh from a player.
+
+### 7.4 Coach UX and stale handling
+
+Coach views preview with sorting, eligibility, excluded counts, pending slots, selected policy, visibility. Confirm publish; disabled offline. After official score correction, event cancellation, roster change or policy change, prompt coach to recompute; display last published time. Do not silently pretend previous board is current. Coach UI compares source fingerprint to live records when opened. Players see only snapshot and timestamp, no speculative live rank. If current season changes, old board remains coach archive; new board starts unpublished. Clear pointers on privacy changes. Test repeated publish, incomplete batch, malformed audience, direct player write, cross-player read, historical access and tie behavior.
+
+## 8. Practice and drills — versioned protocol
+
+### 8.1 Data design
+
+`drills/{drillId}` root: title, category (`putting|shortGame|approach|driving|courseManagement|other`), active, currentVersionId, audit, schema. `drillVersions/{versionId}` immutable: drillId, versionNumber, title, category, instructions, measurementType (`successCount|strokeCount` in V1), attemptsRequired nullable int, targetSuccesses nullable int, targetStrokes nullable int, estimatedMinutes nullable int, setup/protocol text, createdAt/By, schema. Success drill protocol fixes attempts and target criteria; e.g., 20 attempts at 3 feet, target 18; compare only same version. StrokeCount defines same challenge and lower better; no arbitrary unit changes. Edits create new version; existing assignments reference exact version. Archive rather than delete referenced drill. No embedded images/videos initially. Seed six coach-reviewed suggestions: short putt, lag ladder, up-and-down, wedge distance, driving corridor, approach target. Instructions must specify setup, attempt count, scoring and success condition; actual targets coach-adjusted.
+
+`assignments/{assignmentId}`: seasonId, drillId, versionId, title, requiredSessions 1–50, targetSuccesses or targetStrokes nullable consistent with measurement, startsOn, dueOn nullable, status `active|closed|cancelled`, createdBy, audit, schema. `assignmentMembers/{assignmentId}_{uid}`: assignmentId, playerId, seasonId, versionId, assignedAt, status `active|cancelled`, schema. Coach resolves roster at assignment time and creates assignment + membership docs atomically; new players not retroactively assigned without coach action. Player reads own assignmentMember and linked assignment only; individual assignment recipient list not exposed to teammates. Rule for assignment get checks matching member doc; player lists own assignmentMembers by playerId and gets assignments by ID, no unrestricted assignment collection read. Coach reads all. Team size cap keeps batches small; check rules limits. Cancel assignment/member without deleting history.
+
+`drillResults/{resultId}`: playerId, seasonId, drillId, versionId, assignmentId nullable, performedOn local date, measurement discriminator, attempts nullable, successes nullable, strokes nullable, notes nullable (500 max, optional), revision, createdAt, updatedAt, schema. Owner writes own valid result, coach reads; assignment link verified against member and exact version. Default log online only; offline drill support defer unless needed. Active season, valid date, attempt count exact for protocol; successes 0..attempts; strokes positive integer; fields unrelated to measurement null. Practice result IDs UUID stable on retry. Coach cannot edit private player result silently; player can edit/delete own unlocked current-season result with revision checks. Assignment closed or archived: new logs blocked, existing data read-only to player. Nonassigned drill log allowed only for coach-approved active library version and current season. For closed assignment historical displays unaffected by new versions.
+
+### 8.2 Completion and progress
+
+Count distinct valid result IDs linked to assignment with date within start/due interval (late results shown separately; policy coach approves; default late completion labeled, counts separately). Required sessions independent of hitting target; target attainment distinct from completion. Never reward merely submitting unlimited duplicates; UI warn same-day duplicate, coach sees dates, no global one-per-day restriction if multiple sessions allowed. Completion percent = min(valid sessions/required,1)×100; team completion = assigned active players with required sessions / active assigned players. Cancelled members excluded from denominator and shown separately if coach needs history. No results → not started, not 0% skill. Show latest/best and history of same protocol; for successes higher better, strokes lower better. No leaderboards for practice by default. No inference that improved drill scores caused tournament improvements.
+
+## 9. Security Rules and authorization implementation
+
+### 9.1 Threat model
+
+Threats: guessed URLs, public app bundle, unverified applicants, malicious player SDK requests, self-promotion, cross-team queries, impersonation, fabricated statistics, stale offline overwrite, replay/duplicate result, unauthorized publication, revoked access, cached shared-device data, leaked admin credentials, quota exhaustion, accidental production deployment. Security Rules + Auth are the real boundary; UI and Zod help data quality but cannot prevent direct SDK attempts. Coach is trusted for official scoring/publication; technical admin can bypass rules and must be limited. No app can guarantee that a player truthfully reports optional personal statistics. Do not assert perfect prevention. Consider Firebase App Check after monitoring with supported web provider within free quota; verify installed iOS PWA works before enforcement. App Check is abuse mitigation, not identity or authorization. Do not enable paid features or block users accidentally.
+
+### 9.2 Rule patterns
+
+Use `rules_version = '2';` and deny by default; no global authenticated allow. Specific match for every path and subcollection. Helpers `verified()`, `memberPath(teamId)`, `activeMember(teamId)`, `coach(teamId)`, `isSelf(uid)`, `isActiveSeason(teamId,seasonId)`, `onlyKeys`, `changedOnly`, server timestamp equality `request.time`, type/range predicates. Check auth nonnull before token/UID access. For owner lists constrain `where('playerId','==',uid)`; queries must satisfy rules, rules are not filters. Distinguish get/list and constrain list sizes where feasible; coach list queries season-filtered by app and bounded. Cross-team ID cannot substitute for membership. Membership lookups consume access calls and may count reads; keep helper lookups bounded, emulator tests verify limits (single doc/query max 10; batched writes/transactions overall max 20 plus per-op cap). Do not rely on unspecified caching to exceed limits; split bulk operations into bounded chunks if necessary, and show partial success. Publication pointer switch remains one bounded batch; if limits exceed, stage immutable audiences then atomically activate pointer only after coach verifies completeness. Staged audiences inaccessible until pointer is active. Document exact batch approach during implementation.
+
+For shape validation use `keys().hasAll` AND `keys().hasOnly`, type checks, immutable path IDs, bounded values, diff allowlist and revision increments. Rules cannot iterate arbitrary arrays/maps with a general loop; use fixed hole keys and explicit calls per present key, test expression/access limits. For official details enforce metadata unchanged, valid detail shape and revision; detailed arithmetic also verified in domain. Practice create/update validate gross/reportedGross agreement, mode, counts and fixed holes; if full sum validation too complex for rules, quarantine inconsistent records on reads and record documented residual trust (practice is self-reported, not ranking). Do not loosen authorization to make validation pass. Never trust a user-provided role, playerId or confirmedBy without comparing identity/role. Do not expose private fields in readable docs: rules cannot redact fields. Use audience docs and member roster separation. No broad wildcard that unintentionally grants subcollection access.
+
+### 9.3 Permission matrix (normative)
+
+| Resource | Applicant | Active player | Active coach | Admin |
+|---|---|---|---|---|
+| Own user profile | R/W safe fields | R/W safe fields | R/W own safe fields | approved IAM |
+| Join request | own create/get/cancel | own get | list/decide | bootstrap/repair |
+| Membership | own get after approval/revocation as needed | own get | list, approve/revoke player only | coach bootstrap |
+| Roster | none | own get; no list by default | read/manage players | repair |
+| Safe team/season/course/tee | none | read | read/write validated | repair |
+| Events/event rounds | none | get authorized safe metadata (no private roster fields) | manage | repair |
+| Practice round | none | own create/read/edit/delete active season | team read; not edit player score | approved retention |
+| Official round | none | own read, detail-only update active season | create/confirm/correct/read | approved repair |
+| Corrections | none | own read if needed/approved | create/read; no update/delete | audited recovery |
+| Drills/versions | none | read approved library/linked historical version | create/version/archive | repair |
+| Assignment members | none | own read | create/read/cancel | repair |
+| Assignment | none | get only linked membership | manage | repair |
+| Drill results | none | own CRUD within policy | read | approved retention |
+| Ranking policies | none | safe current policy get if needed | create/read immutable | repair |
+| Publication metadata | none | none | read/create immutable | repair |
+| Active ranking state | none | safe active season get | read/update | repair |
+| Ranking audience | none | permitted active audience get only | read/create immutable | repair |
+
+R/W shorthand does not imply unrestricted writes. Revoked user may get own membership status but no other private team data. User profile separate from team authorization; membership active required for team access. Coach cannot grant another coach, modify member UID or promote player. Approval and roster linkage validated atomically via `getAfter` or equivalent checks. Coach-only correction audit records must be append-only and required for changing already-confirmed official result; rules verify correction ID, new revision and coach identity and matching old/new values within supported limits. If a rule cannot express necessary invariant, redesign restricted operation, not a permissive fallback. Admin SDK bypasses rules: document and require explicit human approval for operations.
+
+### 9.4 Security and privacy release gates
+
+School/district decides data controller/ownership, retention, consent, acceptable student accounts, coach access, roster sharing and applicable student privacy requirements; do not claim FERPA compliance based on Firebase alone. No real data until approved. No public repository with data, no analytics identifiers, ads, profile photo, email exposure or sensitive notes. Coach data export contains private records; warn about storage and sharing. Export is not permission to email it or upload to AI. Account removal and data deletion are separate; document approved retention and deletion procedures, including subcollections, copies and backups. Firestore deletion of parent does not automatically delete subcollections. Revocation is not erasure. Technical admin ownership transfer uses IAM, not password sharing. Record audit metadata for official corrections and membership decisions. No logging raw student records to browser console, error reporting or CI. Add simple privacy notice and contact method approved by school.
+
+## 10. Offline drafts, synchronization and PWA
+
+### 10.1 Installability contract
+
+Use vite-plugin-pwa with generated Workbox service worker and prompt update flow. Manifest: `id:'/'`, `name:'Redhawks Golf'`, `short_name:'Redhawks Golf'`, `start_url:'/'`, `scope:'/'`, `display:'standalone'`, theme/background from approved design, icons 192/512 PNG and maskable variant, Apple touch icon 180px, HTTPS via Firebase Hosting. Do not force portrait orientation. `viewport-fit=cover`; CSS `env(safe-area-inset-*)` for header/nav. No pinch zoom disable. Home screen installation: Safari Share → Add to Home Screen → Open as Web App if shown. Do not promise native App Store installation. Add install instructions in settings; detect standalone display mode only as UX hint, not security signal. Android/Desktop support optional native install prompts. App shell assets precached; navigation fallback `/index.html` for app routes; exclude auth callback paths and any external network requests from service worker interception/caching. Do not cache Firebase responses, Auth endpoints, or exported data. Prefer static local assets; no external script except required approved Firebase/App Check. Prompt for new version, defer reload while draft dirty or sync pending; persist draft before applying update, show offline readiness. Test new deployment and rollback with old client/DB schema compatibility.
+
+### 10.2 Local database
+
+Dexie database `redhawks-golf-local` with explicit integer versions. Table `roundDrafts`: primary key `localId` (same practice round ID or official round ID); compound index `[teamId+uid]`, `syncState`, `updatedAt`; fields `uid`, `teamId`, `seasonId`, `roundId`, `kind`, `draftSchemaVersion`, `mode`, `courseSnapshot`, `playedOn`, `draftDetail` (partial allowed), `baseResultRevision|null`, `baseDetailRevision|null`, `createdAt`, `updatedAt`, `syncState`, `operationId|null`, `frozenSubmission|null`, `lastErrorCode|null`, `attemptCount`, `lastAttemptAt|null`. Local content validated with a draft schema distinct from submitted schema. For official draft only fields editable by player and a minimal snapshot needed for editing; do not persist other team data. Store local draft on each deliberate edit (debounce modestly if necessary; flush on next/prev/review and visibility change), await commit before moving to next hole where practical. Handle quota/storage failure explicitly: warn cannot save, do not advance silently. `navigator.onLine` hint only, actual server ack required. Browser may evict IndexedDB; do not promise permanence. Optional storage persistence request if supported, not required. Do not depend on background sync or service-worker background tasks on iOS.
+
+### 10.3 Draft state machine
+
+`editing -> pending -> syncing -> synced` with branches `failedRetryable`, `blocked`, `conflict`; `editing` may be discarded only by explicit confirmation; `pending` frozen payload not silently editable while request in progress. State transitions:
+- Create practice ID `p_uuid` once, store before entry; official ID from coach-created slot already fetched online. New offline official slot creation is unsupported. Starting a new offline practice is allowed only if minimal saved course snapshot/season and last known approved identity are available; otherwise allow resume only. MVP may require online start, explicitly state in UI.
+- Save each edit locally; on Submit, full validation, freeze immutable payload with operation ID and base revisions. Show `Saved on this device — waiting to sync` when offline. Draft may remain editing while not submitted.
+- On authenticated foreground online sync, recheck active membership and correct uid/team, verify current season/slot; read canonical doc from server, run transaction. For practice create if doc absent; if already exists and exact matching submitted content/revision, treat as previously committed; otherwise conflict. For update compare expected revisions. Official detail transaction preserves current result, validates current slot and editable season; if score mismatch show review before user confirms supplemental data (mismatch is permitted but excluded from trusted technical stats). Recompute validated normalized canonical payload; never write stale entire round object. Firestore server timestamps generated in write; compare stable content excluding audit timestamps when reconciling.
+- On success await transaction acknowledgment, optionally verify server state on ambiguous response, invalidate scoped query keys, mark synced and clear draft after durable acknowledgement. If app crashes after server commit before local clear, retry sees identical content/revision and reconciles, not duplicate.
+- On transient connection failure keep frozen payload; retry foreground with exponential backoff bounded (e.g., 1s,2s,4s,... max 30s) and explicit retry button. No endless tight loop. Auth/permission/archived season blocked; preserve draft for human resolution while policy permits, never replay under another uid. Quota shows service limit, no billing upgrade. Validation failure return to editing after user acknowledges. Conflict: display server and local versions side-by-side, let user reload or explicitly reapply changes to latest revision; no last-write-wins. Do not force merge different official metadata with outdated detail; revalidate against current snapshot.
+- If multiple tabs attempt same draft, use Web Locks where available or local lease and server transactions as actual safety; do not assume Web Locks on every iOS version. At worst second transaction sees identical committed payload or conflict. Never rely on client lock as security.
+
+### 10.4 Session/offline behavior
+
+Firestore memory cache only, no persistent sensitive query cache. Offline installed shell can resume local round drafts associated with current authenticated identity/last approved session, but cannot guarantee current membership; show limited offline mode, no fresh private team reads until reconnection. Coach portal requires online for sensitive reads and writes; no persisted coach student dataset. On logout warn unsynced drafts; choose sync if online, cancel logout, or discard after explicit confirmation. On forced revoke clear access/query cache; preserve or delete local draft only per approved privacy policy (default delete on revoked membership, warn when possible). Account switch clears previous identity UI and query cache; never expose another uid draft. No export on a revoked session. On shared device recommend logout; browser storage is not encrypted by app, no promises of remote wipe. Offline acceptance tests include airplane mode, force close/reopen, screen lock, storage failure, duplicate retries, revoked member reconnect, coach edits while offline, new app version, switching accounts, multi-tab conflict, and ambiguous transaction result.
+
+## 11. Repository queries, indexes and performance
+
+Use explicit Firestore queries with bounded result sizes and cursor pagination. V1 estimated 20 players×100 rounds/year=2,000 round documents/year; with 4 years and assumed 12 KiB each incl indexes ~93.75 MiB (estimate, not measured); practice results and overhead add storage. 1 GiB likely enough; daily reads and transfer are more relevant. Design for up to 60 active players but pilot actual roster. A coach overview fetching 2,000 round docs every refresh costs about 2,000 reads plus rules/index costs; avoid constant polling. Use bounded season pages (e.g., 100–250 for coach, 25–50 history) and a single in-memory season data fetch reused across tabs; lazy load detailed history, explicit refresh and stale label. Personal dashboard can fetch own bounded current season records and compute, not every team record. Use cache scoped to auth, invalidate only affected keys. No realtime whole-team listener. Batch official confirmations within rules access limits; show progress and per-row failure recovery; never present partial batch as complete. Historical exports are intentional coach operations, paginated and quota-aware. Monitor actual Firestore usage and hosting transfer weekly during pilot. Budget guardrail alert human when >50% typical daily reads or >70% storage; no automated billing. Optimize only after measuring. If sustained read pressure, propose derived coach-owned summaries or approved infrastructure change as ADR; canonical records remain source of truth.
+
+Initial composite query candidates (verify against actual SDK query and emulator/production index error; do not create speculative indexes):
+
+| Collection | Query | Index candidate |
+|---|---|---|
+| rounds | own season list | playerId ASC, seasonId ASC, playedOn DESC, document ID DESC |
+| rounds | own season/kind | playerId ASC, seasonId ASC, kind ASC, playedOn DESC |
+| rounds | coach season | seasonId ASC, playedOn DESC |
+| rounds | coach event round slots | eventRoundId ASC, playerId ASC |
+| rounds | own event slot list | playerId ASC, eventId ASC, playedOn DESC |
+| eventRounds | event rounds | eventId ASC, sequence ASC |
+| events | season event list | seasonId ASC, createdAt DESC |
+| tees | course active templates | courseId ASC, active ASC |
+| assignmentMembers | own active season | playerId ASC, seasonId ASC, status ASC |
+| drillResults | own season | playerId ASC, seasonId ASC, performedOn DESC |
+| drillResults | coach assignment | assignmentId ASC, playerId ASC, performedOn DESC |
+| drillResults | personal protocol history | playerId ASC, versionId ASC, performedOn DESC |
+
+Use explicit deterministic cursors, never offset-based pagination. Exempt nested detail/holes, courseSnapshot, nonquery notes, ranking entries and sourceFingerprint from automatic indexes when appropriate. Index config version-controlled. Rules may require query constraints independent of index. For coach totals, calculate from validated complete data, not just currently displayed page; if dataset not fully loaded show partial coverage and disable official publish. Use `getDocsFromServer` or verified online reads for official publication and correction, not cached preview alone. No unbounded `getDocs` across seasons.
+
+## 12. TX HS Golf external data integration
+
+No public documented API confirmed as of baseline. TX HS Golf app is operated by iWanamaker; contact official support for authorized team data export/API and terms. Do not reverse engineer private endpoints, bypass authentication/paywalls, scrape, borrow credentials, or republish third-party data without permission. An export available in a different association does not establish availability for Texas. Core app must work without integration. Request a sample with synthetic/redacted data, column definitions, stable event/player/round identifiers, score status conventions, permitted storage/redistribution, rate limits and support contact. Ask coach about official scoring workflow and whether authorized CSV export is possible. V1 manual bulk results grid is sufficient.
+
+If permission and sample obtained, implement optional import module (V1.1):
+1. Coach selects season/event/round and local CSV file; parse locally with Papa Parse or equivalent. Limit bytes/rows; never send file to unrelated server or AI; handle BOM, delimiter, quoted fields, missing headers, malformed records. Treat cells as text, not HTML or formulas. Map provider schema to internal typed `ImportCandidate` with source, externalKey, eventId/eventRoundId, playerId nullable, playedOn, score/outcome, tee metadata. Keep original file out of database unless approved. Use explicit mapping; never guess column meaning.
+2. Resolve team player IDs via approved mapping; names not primary identity; ambiguous/unmatched rows require coach manual review. Filter other schools' records before persistence; do not retain unnecessary data. Stable external key includes provider/event/round/player IDs when available. If absent, use selected event/round/UID canonical slot; coach reviews ambiguous matches. Never use only name/date for identity.
+3. Preview create/update/duplicate/no-change/conflict/invalid/out-of-team counts; show existing confirmed score and candidate side by side, require explicit selection. Validate ratings/segment; import score-only if detail absent. Do not manufacture GIR/FIR/putts. Re-import identical payload no changes. Changed confirmed result requires correction reason and audit, not silent overwrite. Do not overwrite player detail. No source `csv` without actual import.
+4. Commit using same coach official result service/transactions as manual entry; bounded batches, per-row status, retry only failed rows with same IDs. Partial imports clearly reported. Coach confirms before ranking publication. Test duplicate, same-day two-round event, ambiguous names, malformed score, DQ, changed result, missing data, quota/interruption, unsafe formula-like text. Export CSV escape dangerous leading characters `=`, `+`, `-`, `@`, tabs/CR/LF in textual cells; numeric signed fields handled as typed numeric data, document escape strategy.
+
+If official API uses private credentials or scheduled sync, cannot safely place secret in client or VITE variables. Stop and propose separate trusted integration layer, cost/privacy/security analysis and human approval. No API implementation until authorized. No automatic external network requests in V1.
+
+## 13. Testing strategy and required fixtures
+
+Test pure functions before UI; fixtures synthetic and deterministic. Domain fixture examples: 18-hole par-72 practice with gross 76; official gross 76, rating 73.5, slope 138; back nine holes 10–18; event with two rounds same day; pending/DNS/WD/DQ/cancelled; official gross 74 but detail reported 75; unknown rating; all stats null; all misses, zero putts, penalty counted within gross; 4 vs 5 eligible rounds; tie at displayed tenths; negative normalized result; different course difficulty; roster membership revoked; drill version change; own-only publication. Use deterministic clock and IDs in tests. No real student names or records.
+
+| Test | Required expected behavior |
+|---|---|
+| Score average [76,74,78,72,75] | 75.0 |
+| Empty selected rounds | null, n=0 |
+| 9/18 mixed | separate raw average groups; only chosen length |
+| GIR 8/12 known | 66.666…%, not 8/18 |
+| FIR 2/4 + 9/10 | 78.571…%, not 70% |
+| Par 3 fairway | N/A, excluded from opportunities |
+| 3 scrambles / 7 misses | 42.857…% |
+| Zero missed greens | no scrambling denominator; null |
+| Partial putting coverage | no full-round putt average, known-hole three-putt rate valid |
+| Hole-out with 0 putts | valid if total stroke data consistent |
+| Putts+penalties > strokes | rejected |
+| Detailed score sum mismatch | validation fails/quarantine |
+| Official/detail mismatch | confirmed score included; optional detail excluded |
+| Pending/DQ/WD/DNS/cancelled | no rank; no fabricated score |
+| Missing rating | raw score eligible, normalized null |
+| 76/73.5/138 | 2.0471… internal normalized |
+| Five recent vs five previous | positive difference when recent lower; no overlap |
+| Fewer than required rounds | provisional, no rank |
+| Equal quantized rank | competition rank 1,1,3; stable order |
+| Same day two rounds | both unique and sorted by sequence |
+| Correct official result | new resultRevision and immutable audit; detail preserved |
+| New season | old results excluded from current dashboard; retained under policy |
+| Drill version changed | history compared only within version |
+| 3 required sessions, 2 valid | 2/3 completion, not target success |
+
+### 13.1 Rules tests (mandatory, direct SDK against emulator)
+
+Test unauthenticated, unverified, pending, active player A, active player B, coach, revoked player, other-team coach. Tests must assert `assertFails` and `assertSucceeds` on operations and actual query shapes. Include own profile safe fields; reject role injection; own pending request only; reject approval by player; coach approves player transaction; reject coach promotion by ordinary client; membership/roster atomic consistency; no private roster list; own vs other round get/list; reject unscoped list; deny cross-team data; player creates valid practice only; reject forged official slot or ID, coach confirmation fields, changed playerId/season/event/course on official; permit detail-only update; reject extra fields, invalid enum, malformed counts/holes, oversized text; revision increment checks; archived season writes denied; coach official create, confirm, correct with audit; reject correction without matching audit; immutable correction docs; players cannot write publication/pointer; team audience read only active/current visibility; own-only cross-player denial; stale historical audience denied; coach-only board unavailable; revocation denies subsequent reads; assignment link validation; other player drill read/write denied; invalid result protocol/version rejected; non-admin cannot delete historical official data. Test rule access limits for batches and queries. If some arithmetic invariant intentionally client-only, test domain quarantine and document residual risk; do not state server validation covers it.
+
+### 13.2 Integration and component tests
+
+Emulator repositories: create/update with server timestamp, idempotent retry, optimistic conflict, event correction audit, stale pointer, cursor pagination, invalid doc parse and friendly error, approval transaction, season archive, assignment create and result validation. UI: role-aware nav, form labels, required vs optional missing, keyboard/screen-reader behavior, loading/empty/error states, filter consistency, ranking as-of label, unknown vs zero, save button disabled while syncing, confirm delete, coach review mismatch, update prompt not mid-round. Test responsive phone and desktop. Run browser automation on Chromium and WebKit when supported, but actual installed iPhone remains required.
+
+### 13.3 End-to-end release scenarios
+
+E01 register → verified email → pending → coach approves → player dashboard; E02 practice quick entry → stats correct → coach read; E03 detailed back-nine and 18-hole → edit → scorecard and metrics; E04 event created with slots → player attaches detail → coach confirms → rank published → player sees only approved audience; E05 coach changes result → audit → mismatch flag → player corrects detail → republish; E06 DQ/WD/DNS and cancelled event excluded; E07 drill created/versioned → assignment → result → coach sees completion; E08 install on iPhone → start draft online → airplane mode → close/reopen → submit pending → reconnect → exactly one server record; E09 concurrent edit same-field conflict and different-field merge-safe transaction; E10 unauthorized SDK attempt + direct URL; E11 revoke while user online/offline then reconnect; E12 new season and old data isolation; E13 export synthetic records and restore into emulator with counts and checksum; E14 service worker update with active draft; E15 two accounts on same device, no data leakage. Keep results in release checklist with actual tested device/browser versions. No release claim unless tests executed.
+
+## 14. Deployment, observability, export and continuity
+
+### 14.1 Bootstrap commands (illustrative; verify versions before executing)
+
+```
+npm create vite@latest redhawks-golf -- --template react-ts
+cd redhawks-golf
+npm install
+npm install firebase react-router-dom @tanstack/react-query zod
+npm install tailwindcss @tailwindcss/vite
+npm install dexie recharts lucide-react
+npm install -D vite-plugin-pwa vitest jsdom @testing-library/react \
+  @testing-library/jest-dom @testing-library/user-event \
+  @firebase/rules-unit-testing firebase-tools @playwright/test
+```
+
+Install optional dependencies only when needed. Use current documented Tailwind Vite plugin setup; do not mix v3 and v4 installation patterns. Define scripts `dev`, `build`, `preview`, `lint`, `typecheck`, `test` (nonwatch), `test:rules` (emulators:exec with demo project), `test:integration`, `test:e2e`, `emulators`, `seed:emulator`. CI `npm ci`, lint, typecheck, tests, build; run emulator with demo project and synthetic fixtures. `firebase init` selects Firestore, Hosting, Auth/Firestore emulators; production rules initially deny all. Hosting public `dist`, SPA rewrite `**` → `/index.html`; cache hashed assets long, index/service worker revalidate; use supported security headers (nosniff, suitable referrer policy, frame-ancestors/CSP carefully tested with Firebase Auth and App Check; no overly broad unsafe-inline/eval exceptions without documented need). Do not add Firebase App Hosting. `.env.example` public client config variables and explicit emulator flag; `.env.local` ignored. Firebase web API key is public configuration, not admin secret. Validate env at startup. Pin explicit project alias, dry run review. No production deploy unless human explicitly approves release gates.
+
+### 14.2 Release checklist
+
+- Approved privacy/ownership, ranking visibility, coach policy and actual device restrictions; no student data before approval.
+- Spark verified, no billing account, correct project and region, Auth authorized domains, password policy, verified emails, production rules deny by default, indexes deployed, coach bootstrap via approved IAM.
+- Build/lint/typecheck/unit/rules/integration/e2e checks pass; actual iPhone install/offline/update test; desktop coach test; access denied scenarios; export/restore test in emulator.
+- Review dependency vulnerabilities and licenses, no leaked secrets or fixtures from real students, logs sanitized, no unapproved trackers, data cache isolation verified.
+- Backup before schema changes, release notes, rollback plan, coach guide and ownership handoff. Deploy rules/indexes in backward-compatible order before app if required; allow old client versions to update safely; incompatible migration needs planned maintenance and rollback. Explicit project command `npx firebase deploy --project <approved-alias> --only firestore:rules,firestore:indexes` then hosting after verification. Do not copy placeholder literally. Hosting rollback does not roll back database; schema changes must support old data or documented migration. Verify smoke test with approved test accounts only.
+
+### 14.3 Operational monitoring
+
+Coach/maintainer monthly review Auth account access, Firestore reads/writes/storage, Hosting transfer, failed submissions, ranking freshness, privacy requests and dependency updates. No third-party tracking by default; use built-in Firebase console quota metrics and user-reported failures. Log only technical error categories, operation IDs that don't encode names, and context necessary to troubleshoot; never raw student stats or email in remote logs. Incident: restrict affected access with rules, preserve minimal approved evidence, notify school owner, rotate leaked admin credentials, restore if necessary, document corrective action. No auto upgrade billing to resolve quota. Report service interruption clearly and preserve local draft where permitted.
+
+### 14.4 Export and recovery
+
+Coach can export filtered CSV for rounds/statistics and JSON package for portable backup. Player can export own approved data. JSON package includes `exportVersion`, schema versions, team/season identifiers, generatedAt, source project label (no secrets), collection arrays preserving document IDs and timestamp ISO strings, counts, optional checksum; include official corrections, event slots, course snapshots, policies, drill versions, assignments/results, roster/membership only as school approves. Exclude Auth credentials, tokens, password hashes, API keys and unrelated data. Managed Firestore export/import may need billing; do not depend on it. Browser export is not a complete disaster-recovery solution unless actual restore tested. Authorized maintenance restore script runs only in emulator by default; validates schema, references and duplicate IDs, dry-run counts and checksums, chunked writes, explicit admin human approval for real project. Preserve IDs and date semantics. Auth users are separate; document UID mapping/recovery process with school admin; never assume JSON restores authentication. Encrypt/store approved backup per school policy outside repo; no personal cloud accounts without permission. Test recovery with synthetic data and record results. Deletion must include relevant subcollections and backup lifecycle according to approved policy. Do not silently retain indefinite student data.
+
+### 14.5 Handoff
+
+School-approved adult owner controls project IAM and repo; use least privilege, individual accounts, recovery contacts, no shared passwords. Maintain README (setup/config), architecture spec, decision log, security runbook, coach guide (approval, event entry, verification, publish, drills, export, season archive), backup/restore instructions, deployment/rollback, known limitations. Future maintainer can run emulator from a clean clone, execute tests, seed fake roster and deploy only after approval. Document exact Spark quota behavior and ownership. App should remain useful without developer operating it every week.
+
+## 15. Outstanding policy questions and boundaries
+
+Name fixed by human: Redhawks Golf. All other defaults explicitly proposed: frontend stack, red visual palette, team size cap, coach approval, verified email, course normalization, five/ten ranking policy, tie quantization, privacy defaults, practice protocol, official slot workflow, archive policy, offline start constraints. Coach/school approvals are release gates, not reasons to block emulator prototyping. API not verified; no integration guarantee. Code examples/contracts are design guidance; actual implementation, security rules, data migrations, quota performance and iPhone behavior need verification. No architecture can guarantee zero future rewrites; stable identifiers, explicit ownership, versioned policies/protocols, adapters and migration procedures reduce risk while avoiding speculative complexity. If actual coach needs differ, update ADR before changing foundational contracts.
+
+## 16. Reference documentation (verify during implementation)
+
+Official sources consulted for baseline; links rather than embedded copies. Review current docs and installed versions before use.
+- Firestore quotas: https://firebase.google.com/docs/firestore/quotas
+- Firestore pricing: https://firebase.google.com/docs/firestore/pricing
+- Firebase pricing plans: https://firebase.google.com/docs/projects/billing/firebase-pricing-plans
+- Firebase Hosting quotas: https://firebase.google.com/docs/hosting/usage-quotas-pricing
+- Firebase Auth limits: https://firebase.google.com/docs/auth/limits
+- Firestore rules conditions: https://firebase.google.com/docs/firestore/security/rules-conditions
+- Firestore field restrictions: https://firebase.google.com/docs/firestore/security/rules-fields
+- Firestore secure queries: https://firebase.google.com/docs/firestore/security/rules-query
+- Firestore transactions: https://firebase.google.com/docs/firestore/manage-data/transactions
+- Firestore offline access: https://firebase.google.com/docs/firestore/manage-data/enable-offline
+- Rules structure and limits: https://firebase.google.com/docs/firestore/security/rules-structure
+- Firebase App Check web: https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider
+- Vite PWA React integration: https://vite-pwa-org.netlify.app/frameworks/react.html
+- Apple Home Screen web apps: https://support.apple.com/guide/iphone/bookmark-a-website-iph42ab2f3a7/ios
+- USGA Score Differential (official formula differs from internal metric): https://www.usga.org/content/usga/home-page/handicapping/world-handicap-system/world-handicap-system-usga-golf-faqs/faqs---what-is-a-score-differential.html
+- UIL golf FAQ and current tournament restrictions: https://www.uiltexas.org/golf/faq ; https://www.uiltexas.org/golf/manual
+- TX HS Golf listing: https://play.google.com/store/apps/details?id=com.iwanamaker.uil
