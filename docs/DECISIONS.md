@@ -23,6 +23,26 @@ Baseline: 2026-11-29. Accepted here means recommended engineering baseline, not 
 | ADR-017 | Official scoring and optional detailed stats have independent revisions | Coach corrections and player detail edits may coexist without silent overwrite; optimistic transactions reject same-field conflicts. |
 | ADR-018 | No speculative full roster multi-tenancy, paid infrastructure, elaborate AI, or universal golf course database | Scope discipline and maintainability. |
 
+## Owner-approved implementation decisions
+
+Accepted on 2026-11-29 for emulator development. Sporting, privacy, and release gates below still require their designated decision makers.
+
+| ID | Decision | Rationale and verification |
+|---|---|---|
+| ADR-019 | Define enrollment transitions explicitly. Verified users can get their own request and membership paths, including absent records. A coach reopens denied applications and revoked memberships for a fresh review. Approval and revocation update membership and roster together. | Exact-path reads avoid a wider applicant query or self-granted access. In M1, test absent self reads, each transition, separate role protection, and writes that omit any required partner document. |
+| ADR-020 | Validate an official round's authoritative fields independently from supplemental detail in the same document. An unknown-par custom practice snapshot uses null for both pars and total par and supports quick entry. | Rejecting the entire record on supplemental errors would discard a confirmed score. In M2, test invalid and mismatched details, null and zero, and the largest 18-hole write against Rules. A second scoring collection adds synchronization without improving trust. |
+| ADR-021 | Establish frozen submissions, owner-scoped retry reconciliation, and revision checks in M2/M3. Scope local drafts by team, user, and round. Keep a minimal deletion marker at the canonical practice ID while that season can accept writes. | A new round has no existing owner field for a read-before-create. A create-only initial revision avoids wider read access. A marker prevents a delayed retry from recreating a removed round. Test first write, lost acknowledgment, replay after deletion, and two local tabs. |
+| ADR-022 | In M4, lock an event round's default setup before slot creation and record its expected entries in a coach-only document. Track missing slots separately from pending results. Audit official date and tee corrections on the affected slot. | A list of existing slots cannot show entrants missing from that list. A separate entry list contains no scores and preserves the privacy of team-readable event metadata. Test partial slot creation, missing entries, and immutable before-and-after audit values. The coach determines which DNS entries belong in the list. |
+| ADR-023 | Player ranking access is limited to the active season and permitted active audience. Check the largest proposed own-only publication against Rules before choosing an atomic batch or the staged approach. Profile bounded reads and verify indexes in an authorized synthetic environment. | An active pointer gives one place to withdraw sharing. A 60-player own-only write needs limits evidence. Test visibility, roster revocation, stage activation, and deployed indexes before pilot. |
+
+These decisions establish the initial schema, so production migration is unnecessary at bootstrap. M2 must include a draft-schema migration fixture. For later changes, preserve stored IDs, accept the previous schema during rollout where needed, and verify rollback with synthetic data before changing any deployed Rules or discarding a draft.
+
+## M0 workflow feedback
+
+On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
+
+This is initial workflow feedback. The logging-friction interviews, official scoring workflow, ranking visibility and thresholds, roster process, and retention decisions still need confirmation.
+
 ## Decisions requiring human/coach approval
 
 | Gate | Proposed default / unresolved | Needed before |
