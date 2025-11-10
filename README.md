@@ -1,18 +1,60 @@
-# Redhawks Golf — AI coding-agent instruction package
+# Redhawks Golf
 
-This is the implementation specification for a private high-school golf team performance PWA. It is not application source code and does not create or deploy cloud resources.
+Redhawks Golf is a private, installable team golf app in development. The M0
+preview includes a mobile player scorecard and history, a coach workspace and
+roster, and an offline app shell. Every player and score shown in the preview is
+fictional.
 
-## Use
+## Run locally
 
-Keep the `docs/` folder under version control and read the documents before proposing foundational work. Start with M0, then implement one vertical slice at a time. If you prefer to upload one file to a chat-based agent, use the combined specification provided separately.
+Use the Node version in `.node-version`, npm 11, and Java 21 or later for the
+Firestore emulator. From the repository root:
 
-| File | Purpose |
-|---|---|
-| `docs/ENGINEERING_SPEC.md` | Canonical feature requirements, architecture, schema, algorithms, security, offline, UI, tests, operations |
-| `docs/DECISIONS.md` | Architectural decision records and human approval gates |
+```sh
+npm ci
+npm run dev
+```
 
-Suggested first instruction:
+Open the address printed by Vite. The preview uses bundled sample data. Its
+Firebase clients initialize only for the loopback emulators and the reserved
+`demo-redhawks-golf` project. The scripts load `.env.emulator`; configuration
+with a different project or mode fails at startup.
 
-> Read all documents in docs/ in full. Treat them as the project baseline for Redhawks Golf. Inspect my repository and summarize the architecture, data model, security boundaries and outstanding decisions. Identify inconsistencies before implementing anything. Then propose the smallest safe implementation slice for M0 and M1. Do not enable billing, deploy, use real student data, or change the foundational architecture without my approval.
+To run the emulators and prepare their two fictional Auth accounts:
 
-Name is fixed. Proposed policy defaults still need coach/school approval. No tests have been run against a real implementation because the app has not been built. The specification deliberately avoids paid services and unconfirmed third-party integrations; it cannot guarantee that future requirements will never require a migration.
+```sh
+npm run emulators
+```
+
+In a second terminal, run `npm run seed:emulator`. For manual Auth testing, set
+`REDHAWKS_DEMO_PASSWORD` to a local-only value before the first seed in a fresh
+emulator session. Otherwise the script creates a random password and keeps it
+out of the logs. Repeat seeding keeps existing accounts and passwords. The
+seed has no team access to grant. Firestore Rules deny all client reads and
+writes in M0.
+
+## Verify the preview
+
+```sh
+npm run format:check
+npm run lint
+npm run typecheck
+npm run test
+npm run test:rules
+npm run test:integration
+npm run build
+npx playwright install chromium webkit
+npm run test:e2e
+```
+
+Use `npm run build` followed by `npm run preview` to try the service worker from
+the browser. The preview caches the static shell and bundled example assets.
+Use a trusted HTTPS origin to verify installation on a physical iPhone.
+
+The lockfile pins a patched gRPC dependency under Firebase's Firestore package
+for emulator-side Node tests. Review the override when upgrading Firebase.
+
+## Project contract
+
+- [Engineering and product spec](docs/ENGINEERING_SPEC.md)
+- [Decisions and approvals](docs/DECISIONS.md)
