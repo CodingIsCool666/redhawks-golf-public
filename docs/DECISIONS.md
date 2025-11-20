@@ -41,7 +41,9 @@ These decisions establish the initial schema, so production migration is unneces
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
 
-This is initial workflow feedback. The logging-friction interviews, official scoring workflow, ranking visibility and thresholds, roster process, and retention decisions still need confirmation.
+Players reported that logging feels like extra work, they often forget to do it, and they usually remember only the total score. For M3, put score-only entry on the shortest path and let the player save with optional stats unset. Test the actual entry time and the player's ability to find the saved round before adding more inputs.
+
+This is initial workflow feedback. Official scoring workflow, ranking visibility and thresholds, roster process, and retention decisions remain open.
 
 ## Decisions requiring human/coach approval
 
