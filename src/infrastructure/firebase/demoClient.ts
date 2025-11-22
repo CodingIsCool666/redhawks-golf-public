@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import {
   connectAuthEmulator,
+  browserSessionPersistence,
   initializeAuth,
   inMemoryPersistence,
 } from "firebase/auth";
@@ -11,6 +12,8 @@ import {
 } from "firebase/firestore";
 import { parseDemoEnvironment } from "./demoEnvironment";
 import type { DemoEnvironment } from "./demoEnvironment";
+import { createAuthService } from "./authService";
+import { createIdentityRepository } from "./identityRepository";
 
 export function initializeDemoClient(environment: DemoEnvironment) {
   const config = parseDemoEnvironment(environment);
@@ -23,11 +26,24 @@ export function initializeDemoClient(environment: DemoEnvironment) {
     apiKey: "emulator-only",
   });
 
-  const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+  const auth = initializeAuth(app, {
+    persistence:
+      typeof window === "undefined"
+        ? inMemoryPersistence
+        : browserSessionPersistence,
+  });
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
 
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
 
   return { app, auth, db };
+}
+
+export function initializeDemoServices(environment: DemoEnvironment) {
+  const { auth, db } = initializeDemoClient(environment);
+  return {
+    auth: createAuthService(auth),
+    repository: createIdentityRepository(db),
+  };
 }

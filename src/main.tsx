@@ -21,13 +21,13 @@ if (config.success) {
     </main>,
   );
   void import("./infrastructure/firebase/demoClient")
-    .then(({ initializeDemoClient }) => {
-      initializeDemoClient(config.data);
+    .then(({ initializeDemoServices }) => {
+      const services = initializeDemoServices(config.data);
       root.render(
         <StrictMode>
           <AppErrorBoundary>
             <BrowserRouter>
-              <App />
+              <App {...services} />
             </BrowserRouter>
             <AppUpdateNotice />
           </AppErrorBoundary>

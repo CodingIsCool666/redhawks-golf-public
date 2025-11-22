@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 
 const projectId = "demo-redhawks-golf";
 const authOrigin = "http://127.0.0.1:9099";
@@ -80,8 +82,74 @@ async function seed() {
       throw new Error("The emulator could not create all demo accounts.");
   }
 
-  process.stdout.write("Verified Auth fixtures ready for " + projectId + ".\n");
+  await seedTeam();
+  process.stdout.write(
+    "Verified Auth and team fixtures ready for " + projectId + ".\n",
+  );
   process.stdout.write(fixtures.map(({ email }) => email).join("\n") + "\n");
+}
+
+async function seedTeam() {
+  // This fixture context can reach only the explicitly selected Firestore emulator.
+  const environment = await initializeTestEnvironment({
+    projectId,
+    firestore: { host: "127.0.0.1", port: 8080 },
+  });
+  const coachUid = "demo-coach";
+  try {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const team = doc(db, "teams", "demo-team");
+      const season = doc(team, "seasons", "fall-2026");
+      const coach = doc(team, "members", coachUid);
+      await runTransaction(db, async (transaction) => {
+        const existing = await Promise.all(
+          [team, season, coach].map((ref) => transaction.get(ref)),
+        );
+        if (existing.every((snapshot) => snapshot.exists())) return;
+        if (existing.some((snapshot) => snapshot.exists())) {
+          throw new Error(
+            "The team seed is incomplete. Start a fresh emulator session.",
+          );
+        }
+
+        const audit = {
+          schemaVersion: 1,
+          createdBy: coachUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        transaction.set(team, {
+          ...audit,
+          name: "Redhawks Golf",
+          timezone: "America/Chicago",
+          activeSeasonId: season.id,
+          rankingVisibility: "coachOnly",
+          activePolicyId: null,
+        });
+        transaction.set(season, {
+          ...audit,
+          name: "Fall 2026",
+          startsOn: "2026-08-15",
+          endsOn: "2026-12-18",
+          status: "active",
+        });
+        transaction.set(coach, {
+          ...audit,
+          uid: coachUid,
+          group: "unassigned",
+          role: "coach",
+          status: "active",
+          joinedAt: serverTimestamp(),
+          approvedBy: coachUid,
+          revokedAt: null,
+          revokedBy: null,
+        });
+      });
+    });
+  } finally {
+    await environment.cleanup();
+  }
 }
 
 try {

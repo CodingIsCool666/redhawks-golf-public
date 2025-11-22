@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 export function MissingPage({
   title = "Page unavailable",
   message = "This page isn’t part of the Redhawks Golf preview.",
-  to = "/player/home",
+  to = "/preview/player/home",
   label = "Go to player home",
 }: {
   title?: string;

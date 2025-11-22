@@ -2,6 +2,264 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function self(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function memberPath(teamId, uid) {
+      return /databases/$(database)/documents/teams/$(teamId)/members/$(uid);
+    }
+
+    function rosterPath(teamId, uid) {
+      return /databases/$(database)/documents/teams/$(teamId)/roster/$(uid);
+    }
+
+    function requestPath(teamId, uid) {
+      return /databases/$(database)/documents/teams/$(teamId)/joinRequests/$(uid);
+    }
+
+    function activeAs(teamId, roles) {
+      let member = get(memberPath(teamId, request.auth.uid));
+      return member != null && member.data.uid == request.auth.uid
+        && member.data.status == 'active' && member.data.role in roles;
+    }
+
+    function active(teamId) {
+      return verified() && activeAs(teamId, ['player', 'coach']);
+    }
+
+    function coach(teamId) {
+      return verified() && activeAs(teamId, ['coach']);
+    }
+
+    function coachFor(teamId, uid) {
+      return coach(teamId) && request.auth.uid != uid;
+    }
+
+    function bounded() {
+      return request.query.limit is int && request.query.limit > 0 && request.query.limit <= 60;
+    }
+
+    function exact(data, keys) {
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys);
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function validId(value) {
+      return value is string && value.size() > 0 && value.size() <= 128;
+    }
+
+    function validName(value) {
+      return value is string && value.size() > 0 && value.size() <= 80
+        && value.matches('^\\S([^\\r\\n\\t]*\\S)?$');
+    }
+
+    function validGroup(value) {
+      return value in ['varsity', 'jv', 'unassigned'];
+    }
+
+    function writtenNow(data) {
+      return data.schemaVersion == 1 && data.createdAt is timestamp && validId(data.createdBy)
+        && data.updatedAt == request.time && data.createdAt <= data.updatedAt;
+    }
+
+    function createdNow(data) {
+      return writtenNow(data) && data.createdAt == request.time && data.createdBy == request.auth.uid;
+    }
+
+    function validUser(data) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'displayName', 'preferences'])
+        && validName(data.displayName)
+        && data.preferences is map
+        && exact(data.preferences, ['defaultRoundType', 'defaultLength'])
+        && data.preferences.defaultRoundType in ['practice', 'tournament', 'qualifier']
+        && data.preferences.defaultLength in [9, 18];
+    }
+
+    function validRequest(data, uid) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'uid',
+          'displayName', 'status', 'decidedBy', 'decidedAt'])
+        && data.uid == uid && data.createdBy == uid && validName(data.displayName)
+        && data.status in ['pending', 'approved', 'denied', 'cancelled', 'reset'];
+    }
+
+    function playerDecision(data) {
+      return data.status in ['pending', 'cancelled'] && data.decidedBy == null && data.decidedAt == null;
+    }
+
+    function applicantCanApply(teamId, uid) {
+      let member = get(memberPath(teamId, uid));
+      return member == null || (member.data.role == 'player' && member.data.status == 'revoked');
+    }
+
+    function canReset(teamId, uid) {
+      let member = get(memberPath(teamId, uid));
+      return member != null && member.data.role == 'player' && member.data.status == 'revoked';
+    }
+
+    function validPlayer(data, uid) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'uid', 'role',
+          'status', 'group', 'joinedAt', 'approvedBy', 'revokedAt', 'revokedBy'])
+        && data.uid == uid && data.role == 'player' && validGroup(data.group)
+        && validId(data.approvedBy) && data.joinedAt is timestamp;
+    }
+
+    function validRoster(data, uid) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'uid', 'displayName', 'group', 'active'])
+        && data.uid == uid && validName(data.displayName) && validGroup(data.group) && data.active is bool;
+    }
+
+    function approvedNow(data, uid) {
+      return validPlayer(data, uid) && writtenNow(data) && data.status == 'active'
+        && data.approvedBy == request.auth.uid && data.revokedAt == null && data.revokedBy == null;
+    }
+
+    function rosterPaired(data, uid, displayName, group, active) {
+      return validRoster(data, uid) && writtenNow(data) && data.active == active
+        && data.displayName == displayName && data.group == group;
+    }
+
+    function matchesApproval(teamId, uid, group) {
+      let before = get(requestPath(teamId, uid));
+      let decision = getAfter(requestPath(teamId, uid));
+      let roster = getAfter(rosterPath(teamId, uid));
+      return before != null && decision != null && roster != null
+        && before.data.status == 'pending' && decision.data.status == 'approved'
+        && decision.data.decidedBy == request.auth.uid && decision.data.decidedAt == request.time
+        && rosterPaired(roster.data, uid, decision.data.displayName, group, true);
+    }
+
+    function approvalHasBoth(teamId, uid, displayName) {
+      let member = getAfter(memberPath(teamId, uid));
+      let roster = getAfter(rosterPath(teamId, uid));
+      return member != null && roster != null && approvedNow(member.data, uid)
+        && rosterPaired(roster.data, uid, displayName, member.data.group, true);
+    }
+
+    function rosterMatchesReview(teamId, uid, data) {
+      let member = getAfter(memberPath(teamId, uid));
+      let before = get(requestPath(teamId, uid));
+      let decision = getAfter(requestPath(teamId, uid));
+      return member != null && before != null && decision != null && approvedNow(member.data, uid)
+        && before.data.status == 'pending' && decision.data.status == 'approved'
+        && decision.data.decidedBy == request.auth.uid && decision.data.decidedAt == request.time
+        && rosterPaired(data, uid, decision.data.displayName, member.data.group, true);
+    }
+
+    function revokedNow(data, uid) {
+      return validPlayer(data, uid) && writtenNow(data) && data.status == 'revoked'
+        && data.revokedBy == request.auth.uid && data.revokedAt == request.time;
+    }
+
+    function revocationHasRoster(teamId, uid, group) {
+      let previous = get(rosterPath(teamId, uid));
+      let roster = getAfter(rosterPath(teamId, uid));
+      return previous != null && roster != null && previous.data.active == true
+        && rosterPaired(roster.data, uid, previous.data.displayName, group, false);
+    }
+
+    function rosterMatchesRevocation(teamId, uid, data) {
+      let previous = get(memberPath(teamId, uid));
+      let member = getAfter(memberPath(teamId, uid));
+      return previous != null && member != null && previous.data.status == 'active'
+        && revokedNow(member.data, uid) && !data.active && data.group == member.data.group;
+    }
+
+    match /users/{uid} {
+      allow get: if self(uid);
+      allow create: if self(uid) && validUser(request.resource.data) && createdNow(request.resource.data);
+      allow update: if self(uid) && validUser(request.resource.data) && writtenNow(request.resource.data)
+        && changedOnly(['displayName', 'preferences', 'updatedAt']);
+    }
+
+    match /teams/{teamId} {
+      allow get: if active(teamId);
+
+      match /seasons/{seasonId} {
+        allow get: if active(teamId);
+        allow list: if active(teamId) && bounded();
+      }
+
+      match /joinRequests/{uid} {
+        allow get: if (verified() && self(uid)) || coach(teamId);
+        allow list: if coach(teamId) && bounded();
+
+        allow create: if verified() && self(uid) && !exists(memberPath(teamId, uid))
+          && validRequest(request.resource.data, uid) && createdNow(request.resource.data)
+          && request.resource.data.status == 'pending' && playerDecision(request.resource.data);
+
+        allow update: if verified() && self(uid) && validRequest(request.resource.data, uid)
+          && writtenNow(request.resource.data) && playerDecision(request.resource.data)
+          && (
+            (resource.data.status == 'pending' && request.resource.data.status == 'cancelled'
+              && changedOnly(['status', 'updatedAt']))
+            || (resource.data.status in ['cancelled', 'reset'] && request.resource.data.status == 'pending'
+              && applicantCanApply(teamId, uid)
+              && changedOnly(['status', 'updatedAt', 'displayName', 'decidedBy', 'decidedAt']))
+          );
+
+        allow update: if coachFor(teamId, uid) && validRequest(request.resource.data, uid)
+          && writtenNow(request.resource.data) && request.resource.data.decidedBy == request.auth.uid
+          && request.resource.data.decidedAt == request.time
+          && changedOnly(['status', 'updatedAt', 'decidedBy', 'decidedAt'])
+          && (
+            (resource.data.status == 'pending' && request.resource.data.status == 'denied')
+            || (resource.data.status == 'pending' && request.resource.data.status == 'approved'
+              && approvalHasBoth(teamId, uid, resource.data.displayName))
+            || (request.resource.data.status == 'reset'
+              && (resource.data.status == 'denied'
+                || (resource.data.status == 'approved' && canReset(teamId, uid))))
+          );
+      }
+
+      match /members/{uid} {
+        allow get: if (verified() && self(uid)) || coach(teamId);
+        allow list: if coach(teamId) && bounded();
+        allow create: if coachFor(teamId, uid) && approvedNow(request.resource.data, uid)
+          && createdNow(request.resource.data) && request.resource.data.joinedAt == request.time
+          && matchesApproval(teamId, uid, request.resource.data.group);
+
+        allow update: if coachFor(teamId, uid) && resource.data.role == 'player'
+          && (
+            (resource.data.status == 'active' && revokedNow(request.resource.data, uid)
+              && changedOnly(['status', 'updatedAt', 'revokedAt', 'revokedBy'])
+              && revocationHasRoster(teamId, uid, resource.data.group))
+            || (resource.data.status == 'revoked' && approvedNow(request.resource.data, uid)
+              && changedOnly(['status', 'updatedAt', 'approvedBy', 'revokedAt', 'revokedBy'])
+              && matchesApproval(teamId, uid, resource.data.group))
+          );
+      }
+
+      match /roster/{uid} {
+        allow get: if (self(uid) && active(teamId)) || coach(teamId);
+        allow list: if coach(teamId) && bounded();
+        allow create: if coachFor(teamId, uid) && createdNow(request.resource.data)
+          && rosterMatchesReview(teamId, uid, request.resource.data);
+
+        allow update: if coachFor(teamId, uid) && validRoster(request.resource.data, uid)
+          && writtenNow(request.resource.data)
+          && (
+            (resource.data.active == true && !request.resource.data.active
+              && changedOnly(['active', 'updatedAt'])
+              && rosterMatchesRevocation(teamId, uid, request.resource.data))
+            || (resource.data.active == false && request.resource.data.active
+              && changedOnly(['active', 'displayName', 'group', 'updatedAt'])
+              && rosterMatchesReview(teamId, uid, request.resource.data))
+          );
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

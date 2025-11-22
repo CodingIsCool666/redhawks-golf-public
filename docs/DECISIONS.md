@@ -43,6 +43,8 @@ On 2026-11-29 the owner reported that coaches want a quick read on how players a
 
 Players reported that logging feels like extra work, they often forget to do it, and they usually remember only the total score. For M3, put score-only entry on the shortest path and let the player save with optional stats unset. Test the actual entry time and the player's ability to find the saved round before adding more inputs.
 
+The owner found the sample UI visually generic. Review the product layout as one design pass with the first working practice slice. Establish a mobile score-entry hierarchy with the score control and save state in view, and a coach layout that makes player comparisons scannable in one aligned workspace. Use shared typography, spacing and interaction states. Review rendered loading, empty, error and populated screens at phone and laptop widths before advancing.
+
 This is initial workflow feedback. Official scoring workflow, ranking visibility and thresholds, roster process, and retention decisions remain open.
 
 ## Decisions requiring human/coach approval

@@ -1,54 +1,22 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import {
-  CoachOverview,
-  CoachPlayer,
-  CoachPlayers,
-} from "../features/preview/CoachPreview";
-import { MissingPage } from "../features/preview/MissingPage";
-import {
-  PlayerHome,
-  PlayerRounds,
-  SampleScorecard,
-} from "../features/preview/PlayerPreview";
-import { WorkspaceLayout } from "./WorkspaceLayout";
+import { Route, Routes } from "react-router-dom";
+import type { IdentityRepository } from "../application/identity/repository";
+import { IdentityRoutes } from "../features/identity/IdentityRoutes";
+import type { AuthService } from "../infrastructure/firebase/authService";
+import { PreviewApp } from "./PreviewApp";
 
-export function App() {
+export function App({
+  auth,
+  repository,
+}: {
+  auth: AuthService;
+  repository: IdentityRepository;
+}) {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/player/home" replace />} />
-      <Route path="/player" element={<WorkspaceLayout role="player" />}>
-        <Route index element={<Navigate to="home" replace />} />
-        <Route path="home" element={<PlayerHome />} />
-        <Route path="rounds" element={<PlayerRounds />} />
-        <Route
-          path="rounds/:roundId"
-          element={<SampleScorecard role="player" />}
-        />
-        <Route path="*" element={<MissingPage />} />
-      </Route>
-      <Route path="/coach" element={<WorkspaceLayout role="coach" />}>
-        <Route index element={<Navigate to="overview" replace />} />
-        <Route path="overview" element={<CoachOverview />} />
-        <Route path="players" element={<CoachPlayers />} />
-        <Route path="players/:playerId" element={<CoachPlayer />} />
-        <Route
-          path="rounds/:roundId"
-          element={<SampleScorecard role="coach" />}
-        />
-        <Route
-          path="*"
-          element={
-            <MissingPage to="/coach/overview" label="Go to coach overview" />
-          }
-        />
-      </Route>
+      <Route path="/preview/*" element={<PreviewApp />} />
       <Route
         path="*"
-        element={
-          <main className="workspace-content">
-            <MissingPage />
-          </main>
-        }
+        element={<IdentityRoutes auth={auth} repository={repository} />}
       />
     </Routes>
   );

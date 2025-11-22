@@ -4,6 +4,7 @@ const baseURL = "http://127.0.0.1:4173";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/globalSetup.ts",
   forbidOnly: Boolean(process.env.CI),
   use: {
     baseURL,
@@ -20,7 +21,7 @@ export default defineConfig({
     { name: "webkit", use: { ...devices["iPhone 13"] } },
   ],
   webServer: {
-    command: "npm run preview",
+    command: "npm run preview -- --bypass-lock",
     url: baseURL,
     reuseExistingServer: false,
   },

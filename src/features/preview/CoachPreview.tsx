@@ -37,7 +37,7 @@ function RosterTable() {
               <th scope="row">
                 <Link
                   className="roster-player-link"
-                  to={"/coach/players/" + player.id}
+                  to={"/preview/coach/players/" + player.id}
                 >
                   <span>
                     {player.name}
@@ -84,7 +84,7 @@ export function CoachOverview() {
         title="Team overview"
         context={sampleSeason + " · Practice"}
         action={
-          <Link className="button button-primary" to="/coach/players">
+          <Link className="button button-primary" to="/preview/coach/players">
             View roster <ArrowRight size={17} aria-hidden="true" />
           </Link>
         }
@@ -133,7 +133,7 @@ export function CoachPlayer() {
       <MissingPage
         title="Player unavailable"
         message="There’s no sample player at this address."
-        to="/coach/players"
+        to="/preview/coach/players"
         label="Back to players"
       />
     );
@@ -143,7 +143,7 @@ export function CoachPlayer() {
 
   return (
     <>
-      <Link className="back-link" to="/coach/players">
+      <Link className="back-link" to="/preview/coach/players">
         <ArrowLeft size={17} aria-hidden="true" /> Players
       </Link>
       <PageHeading
@@ -154,7 +154,7 @@ export function CoachPlayer() {
         <div className="panel-heading">
           <h2 id="player-rounds">Practice rounds</h2>
         </div>
-        <RoundList rounds={rounds} basePath="/coach/rounds" />
+        <RoundList rounds={rounds} basePath="/preview/coach/rounds" />
       </section>
     </>
   );
