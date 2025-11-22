@@ -14,7 +14,7 @@ import type { SampleRound } from "./sampleData";
 
 export function RoundList({
   rounds,
-  basePath = "/player/rounds",
+  basePath = "/preview/player/rounds",
 }: {
   rounds: SampleRound[];
   basePath?: string;
@@ -114,7 +114,7 @@ export function PlayerHome() {
             </span>
             <Link
               className="button button-primary"
-              to={"/player/rounds/" + round.id}
+              to={"/preview/player/rounds/" + round.id}
             >
               View scorecard <ArrowRight size={17} aria-hidden="true" />
             </Link>
@@ -123,7 +123,7 @@ export function PlayerHome() {
         <section className="panel" aria-labelledby="recent-rounds">
           <div className="panel-heading">
             <h2 id="recent-rounds">Recent rounds</h2>
-            <Link className="text-link" to="/player/rounds">
+            <Link className="text-link" to="/preview/player/rounds">
               View all <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
@@ -152,7 +152,8 @@ export function SampleScorecard({ role }: { role: "player" | "coach" }) {
   const { roundId } = useParams();
   const rounds = role === "coach" ? sampleRounds : playerPreviewRounds;
   const round = rounds.find((item) => item.id === roundId);
-  const historyPath = role === "coach" ? "/coach/players" : "/player/rounds";
+  const historyPath =
+    role === "coach" ? "/preview/coach/players" : "/preview/player/rounds";
   const historyLabel = role === "coach" ? "Players" : "Practice rounds";
 
   if (!round) {
@@ -167,7 +168,7 @@ export function SampleScorecard({ role }: { role: "player" | "coach" }) {
   }
 
   const detailPath =
-    role === "coach" ? "/coach/players/" + round.playerId : historyPath;
+    role === "coach" ? "/preview/coach/players/" + round.playerId : historyPath;
 
   return (
     <>

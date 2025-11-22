@@ -1,20 +1,33 @@
 import { readFile } from "node:fs/promises";
 import {
   assertFails,
+  assertSucceeds,
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import { deleteApp, initializeApp } from "firebase/app";
+import type { FirebaseApp } from "firebase/app";
 import {
   collection,
+  connectFirestoreEmulator,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  initializeFirestore,
+  limit,
+  memoryLocalCache,
+  query,
+  serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createIdentityRepository } from "../../src/infrastructure/firebase/identityRepository";
 
 let environment: RulesTestEnvironment | undefined;
+const testApps: FirebaseApp[] = [];
 
 beforeAll(async () => {
   if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080") {
@@ -32,15 +45,46 @@ beforeAll(async () => {
     },
   });
   await environment.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "teams/demo-team"), {
+    const db = context.firestore();
+    const audit = {
+      schemaVersion: 1,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      createdBy: "coach",
+    };
+    await setDoc(doc(db, "teams/demo-team"), {
+      ...audit,
       name: "Demo team",
+      timezone: "America/Chicago",
+      activeSeasonId: null,
+      rankingVisibility: "coachOnly",
+      activePolicyId: null,
     });
+    for (const [team, uid] of [
+      ["demo-team", "coach"],
+      ["other-team", "other-coach"],
+    ] as const) {
+      await setDoc(doc(db, "teams", team, "members", uid), {
+        ...audit,
+        uid,
+        role: "coach",
+        status: "active",
+        group: "unassigned",
+        joinedAt: serverTimestamp(),
+        approvedBy: uid,
+        revokedAt: null,
+        revokedBy: null,
+      });
+    }
   });
 });
 
-afterAll(async () => environment?.cleanup());
+afterAll(async () => {
+  await Promise.all(testApps.map(deleteApp));
+  await environment?.cleanup();
+});
 
-describe("M0 Firestore deny-by-default Rules", () => {
+describe("Firestore deny-by-default Rules", () => {
   it("denies signed-out gets, lists and creates", async () => {
     if (!environment) throw new Error("Rules test setup failed.");
     const db = environment.unauthenticatedContext().firestore();
@@ -65,6 +109,206 @@ describe("M0 Firestore deny-by-default Rules", () => {
     );
     await assertFails(
       updateDoc(doc(db, "teams/demo-team"), { name: "Changed team" }),
+    );
+  });
+});
+
+function client(uid: string, verified = true) {
+  if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080") {
+    throw new Error("Rules tests require the local Firestore emulator.");
+  }
+  const app = initializeApp(
+    { projectId: "demo-redhawks-golf" },
+    "rules-fixture-" + testApps.length,
+  );
+  testApps.push(app);
+  const db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080, {
+    mockUserToken: { sub: uid, email_verified: verified },
+  });
+  return db;
+}
+
+describe("membership authorization", () => {
+  it("allows verified self-service requests and requires exact fields", async () => {
+    const uid = "applicant-only";
+    const unverified = client(uid, false);
+    const player = client(uid);
+    const ref = doc(player, "teams/demo-team/joinRequests", uid);
+    await assertFails(
+      getDocFromServer(doc(unverified, "teams/demo-team/joinRequests", uid)),
+    );
+    expect((await getDocFromServer(ref)).exists()).toBe(false);
+    expect(
+      (
+        await getDocFromServer(doc(player, "teams/demo-team/members", uid))
+      ).exists(),
+    ).toBe(false);
+    await assertFails(
+      setDoc(ref, {
+        schemaVersion: 1,
+        uid,
+        displayName: "Sample Player",
+        status: "pending",
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        decidedBy: null,
+        decidedAt: null,
+        role: "coach",
+      }),
+    );
+
+    const repository = createIdentityRepository(player);
+    await repository.submitRequest(uid, "Sample Player");
+    expect((await getDocFromServer(ref)).get("status")).toBe("pending");
+    await assertFails(
+      updateDoc(ref, {
+        status: "approved",
+        decidedBy: uid,
+        decidedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      getDocs(
+        query(collection(player, "teams/demo-team/joinRequests"), limit(5)),
+      ),
+    );
+    await assertFails(
+      getDocFromServer(
+        doc(player, "teams/demo-team/joinRequests/another-player"),
+      ),
+    );
+    await assertFails(getDocFromServer(doc(player, "teams/demo-team")));
+    await repository.cancelRequest(uid);
+    expect((await getDocFromServer(ref)).get("status")).toBe("cancelled");
+  });
+
+  it("requires all approval writes and forbids client coach creation", async () => {
+    const uid = "atomic-applicant";
+    const player = client(uid);
+    const coach = client("coach");
+    await createIdentityRepository(player).submitRequest(uid, "Sample Entrant");
+    const decision = {
+      status: "approved",
+      decidedBy: "coach",
+      decidedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const request = doc(coach, "teams/demo-team/joinRequests", uid);
+    const member = doc(coach, "teams/demo-team/members", uid);
+    const roster = doc(coach, "teams/demo-team/roster", uid);
+    const audit = {
+      schemaVersion: 1,
+      createdBy: "coach",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const basePlayer = {
+      ...audit,
+      uid,
+      role: "player",
+      status: "active",
+      group: "unassigned",
+      joinedAt: serverTimestamp(),
+      approvedBy: "coach",
+      revokedAt: null,
+      revokedBy: null,
+    };
+
+    const incomplete = writeBatch(coach);
+    incomplete.update(request, decision);
+    incomplete.set(member, basePlayer);
+    await assertFails(incomplete.commit());
+
+    const wrongRole = writeBatch(coach);
+    wrongRole.update(request, decision);
+    wrongRole.set(member, { ...basePlayer, role: "coach" });
+    wrongRole.set(roster, {
+      ...audit,
+      uid,
+      displayName: "Sample Entrant",
+      group: "unassigned",
+      active: true,
+    });
+    await assertFails(wrongRole.commit());
+
+    await createIdentityRepository(coach).reviewRequest(
+      "coach",
+      uid,
+      "approved",
+    );
+    expect((await getDocFromServer(member)).get("role")).toBe("player");
+    expect((await getDocFromServer(roster)).get("active")).toBe(true);
+    expect(
+      (await getDocFromServer(doc(player, "teams/demo-team"))).get("name"),
+    ).toBe("Demo team");
+    await assertFails(
+      getDocFromServer(doc(player, "teams/demo-team/roster/another-player")),
+    );
+    await assertFails(
+      getDocs(query(collection(player, "teams/demo-team/roster"), limit(5))),
+    );
+  });
+
+  it("applies revocation atomically and requires a coach reset for reapplication", async () => {
+    const uid = "revoked-applicant";
+    const player = client(uid);
+    const coach = client("coach");
+    const playerRepository = createIdentityRepository(player);
+    const coachRepository = createIdentityRepository(coach);
+    await playerRepository.submitRequest(uid, "Sample Reapplicant");
+    await coachRepository.reviewRequest("coach", uid, "approved");
+    await assertFails(
+      updateDoc(doc(coach, "teams/demo-team/members", uid), {
+        status: "revoked",
+        revokedBy: "coach",
+        revokedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await coachRepository.revokePlayer("coach", uid);
+    expect(
+      (await getDocFromServer(doc(player, "teams/demo-team/members", uid))).get(
+        "status",
+      ),
+    ).toBe("revoked");
+    await assertFails(getDocFromServer(doc(player, "teams/demo-team")));
+    await assertFails(
+      getDocFromServer(doc(player, "teams/demo-team/roster", uid)),
+    );
+    await assertFails(
+      updateDoc(doc(player, "teams/demo-team/joinRequests", uid), {
+        status: "pending",
+        decidedBy: null,
+        decidedAt: null,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await coachRepository.reviewRequest("coach", uid, "reset");
+    await playerRepository.submitRequest(uid, "Sample Reapplicant");
+    await coachRepository.reviewRequest("coach", uid, "approved");
+    expect(
+      (await getDocFromServer(doc(player, "teams/demo-team/roster", uid))).get(
+        "active",
+      ),
+    ).toBe(true);
+  });
+
+  it("isolates teams and bounds coach collection reads", async () => {
+    const coach = client("coach");
+    const other = client("other-coach");
+    await assertFails(getDocs(collection(coach, "teams/demo-team/roster")));
+    await assertFails(
+      getDocs(query(collection(coach, "teams/demo-team/roster"), limit(61))),
+    );
+    await assertSucceeds(
+      getDocs(query(collection(coach, "teams/demo-team/roster"), limit(25))),
+    );
+    await assertFails(getDocFromServer(doc(other, "teams/demo-team")));
+    await assertFails(
+      getDocs(query(collection(other, "teams/demo-team/members"), limit(25))),
     );
   });
 });

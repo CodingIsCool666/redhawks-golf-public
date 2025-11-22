@@ -4,7 +4,7 @@ test("player can open the featured scorecard and return to round history", async
   page,
   isMobile,
 }) => {
-  await page.goto("/");
+  await page.goto("/preview");
   await expect(
     page.getByRole("heading", { name: "My practice" }),
   ).toBeVisible();
@@ -33,7 +33,7 @@ test("player can open the featured scorecard and return to round history", async
 test("coach preview links the roster and player practice history", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/preview");
   await page
     .getByRole("link", { name: "Coach view in the sample workspace" })
     .click();
@@ -62,9 +62,9 @@ test("layouts fit a narrow phone and handle missing routes", async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   for (const path of [
-    "/player/home",
-    "/coach/overview",
-    "/player/rounds/cedar-bluff-9",
+    "/preview/player/home",
+    "/preview/coach/overview",
+    "/preview/player/rounds/cedar-bluff-9",
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -74,7 +74,7 @@ test("layouts fit a narrow phone and handle missing routes", async ({
       ),
     ).toBe(true);
   }
-  await page.goto("/coach/players/unknown");
+  await page.goto("/preview/coach/players/unknown");
   await expect(
     page.getByRole("heading", { name: "Player unavailable" }),
   ).toBeVisible();
@@ -86,7 +86,7 @@ test("the offline shell precaches only same-origin static assets", async ({
   page,
   context,
 }) => {
-  await page.goto("/player/rounds/cedar-bluff-9");
+  await page.goto("/preview/player/rounds/cedar-bluff-9");
   await expect(
     page.getByRole("table", { name: "Strokes by hole" }),
   ).toBeVisible();

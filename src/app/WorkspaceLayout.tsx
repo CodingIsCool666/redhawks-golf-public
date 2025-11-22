@@ -9,12 +9,12 @@ import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 const playerLinks = [
-  { label: "Home", to: "/player/home", icon: House },
-  { label: "Rounds", to: "/player/rounds", icon: ClipboardList },
+  { label: "Home", to: "/preview/player/home", icon: House },
+  { label: "Rounds", to: "/preview/player/rounds", icon: ClipboardList },
 ];
 const coachLinks = [
-  { label: "Overview", to: "/coach/overview", icon: LayoutDashboard },
-  { label: "Players", to: "/coach/players", icon: UsersRound },
+  { label: "Overview", to: "/preview/coach/overview", icon: LayoutDashboard },
+  { label: "Players", to: "/preview/coach/players", icon: UsersRound },
 ];
 
 function Brand({ to }: { to: string }) {
@@ -51,7 +51,7 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
   const isCoach = role === "coach";
   const links = isCoach ? coachLinks : playerLinks;
   const label = isCoach ? "Coach navigation" : "Player navigation";
-  const homePath = isCoach ? "/coach/overview" : "/player/home";
+  const homePath = isCoach ? "/preview/coach/overview" : "/preview/player/home";
   const otherRole = isCoach ? "Player" : "Coach";
   const { pathname } = useLocation();
   const previousPath = useRef(pathname);
@@ -94,7 +94,9 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
               <span className="header-sample-label">Sample data</span>
               <Link
                 className="preview-switch"
-                to={isCoach ? "/player/home" : "/coach/overview"}
+                to={
+                  isCoach ? "/preview/player/home" : "/preview/coach/overview"
+                }
                 aria-label={otherRole + " view in the sample workspace"}
               >
                 <ArrowLeftRight

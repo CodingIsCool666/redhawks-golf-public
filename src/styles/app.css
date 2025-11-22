@@ -624,6 +624,123 @@ h2 {
   color: var(--muted);
 }
 
+.identity-frame {
+  width: min(100%, 480px);
+  margin-inline: auto;
+  padding: 48px 20px 32px;
+}
+
+.identity-frame > .brand {
+  margin-bottom: 22px;
+}
+
+.identity-panel,
+.player-access-panel {
+  padding: clamp(18px, 5vw, 28px);
+}
+
+.identity-panel h1 {
+  margin-bottom: 16px;
+  font-size: clamp(1.8rem, 5vw, 2.15rem);
+  text-wrap: balance;
+}
+
+.identity-form {
+  display: grid;
+  gap: 14px;
+}
+
+.identity-field,
+.identity-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.identity-form :is(input, button) {
+  min-height: 44px;
+}
+
+.identity-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid #b7bcb6;
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 1rem;
+}
+
+.identity-form input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.identity-form small,
+.identity-copy {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.identity-copy {
+  margin: 6px 0 12px;
+  text-wrap: pretty;
+}
+
+.identity-error {
+  color: var(--brand);
+}
+
+.identity-actions,
+.identity-links,
+.access-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.identity-actions,
+.identity-links {
+  margin-top: 14px;
+}
+
+.button:disabled,
+.text-link:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.access-result {
+  margin-bottom: 10px;
+}
+
+.access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.access-row .muted {
+  font-size: 0.8rem;
+}
+
+.access-more {
+  margin-inline: 16px;
+}
+
 .update-notice {
   position: fixed;
   z-index: 4;

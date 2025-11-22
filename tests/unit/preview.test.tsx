@@ -1,12 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { App } from "../../src/app/App";
+import { PreviewApp } from "../../src/app/PreviewApp";
 
 function renderRoute(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
+    <MemoryRouter initialEntries={[path === "/" ? "/preview" : path]}>
+      <Routes>
+        <Route path="/preview/*" element={<PreviewApp />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -18,11 +20,11 @@ describe("preview routes", () => {
     expect(screen.getAllByText(/Sample data/)).toHaveLength(2);
     expect(
       screen.getByRole("link", { name: "View scorecard" }),
-    ).toHaveAttribute("href", "/player/rounds/cedar-bluff-9");
+    ).toHaveAttribute("href", "/preview/player/rounds/cedar-bluff-9");
   });
 
   it("shows all nine holes and the actual fixture totals", () => {
-    renderRoute("/player/rounds/cedar-bluff-9");
+    renderRoute("/preview/player/rounds/cedar-bluff-9");
     const scorecard = screen.getByRole("table", { name: "Strokes by hole" });
     expect(within(scorecard).getAllByRole("row")).toHaveLength(11);
     const total = within(scorecard).getByRole("row", {
@@ -32,7 +34,7 @@ describe("preview routes", () => {
   });
 
   it("labels missing holes on a score-only round", () => {
-    renderRoute("/player/rounds/pecan-ridge-18");
+    renderRoute("/preview/player/rounds/pecan-ridge-18");
     expect(
       screen.getByText("This score-only round has no hole-by-hole results."),
     ).toBeVisible();
@@ -40,7 +42,7 @@ describe("preview routes", () => {
   });
 
   it("shows separate practice totals in the coach workspace", () => {
-    renderRoute("/coach/overview");
+    renderRoute("/preview/coach/overview");
     expect(
       screen.getByRole("heading", { name: "Team overview" }),
     ).toBeVisible();
@@ -53,7 +55,7 @@ describe("preview routes", () => {
   });
 
   it("recovers from a missing sample round", () => {
-    renderRoute("/player/rounds/unknown");
+    renderRoute("/preview/player/rounds/unknown");
     expect(
       screen.getByRole("heading", { name: "Round unavailable" }),
     ).toBeVisible();

@@ -1,9 +1,8 @@
 # Redhawks Golf
 
-Redhawks Golf is a private, installable team golf app in development. The M0
-preview includes a mobile player scorecard and history, a coach workspace and
-roster, and an offline app shell. Every player and score shown in the preview is
-fictional.
+Redhawks Golf is a private, installable team golf app in development. The local
+app supports verified sign-in and coach approval. Open **View sample app** to
+see the fictional player scorecard and coach dashboard.
 
 ## Run locally
 
@@ -15,12 +14,12 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. The preview uses bundled sample data. Its
-Firebase clients initialize only for the loopback emulators and the reserved
+Open the address printed by Vite. The sample screens are available at
+`/preview/player/home`. Firebase clients initialize only for the loopback emulators and the reserved
 `demo-redhawks-golf` project. The scripts load `.env.emulator`; configuration
 with a different project or mode fails at startup.
 
-To run the emulators and prepare their two fictional Auth accounts:
+To sign in and exercise team access, start the emulators:
 
 ```sh
 npm run emulators
@@ -29,9 +28,11 @@ npm run emulators
 In a second terminal, run `npm run seed:emulator`. For manual Auth testing, set
 `REDHAWKS_DEMO_PASSWORD` to a local-only value before the first seed in a fresh
 emulator session. Otherwise the script creates a random password and keeps it
-out of the logs. Repeat seeding keeps existing accounts and passwords. The
-seed has no team access to grant. Firestore Rules deny all client reads and
-writes in M0.
+out of the logs. Repeat seeding keeps existing accounts and passwords.
+
+Sign in as `coach@example.test` to review requests. The verified
+`player@example.test` account can request access. You can also register a new
+fictional account and use the verification link printed by the Auth emulator.
 
 ## Verify the preview
 

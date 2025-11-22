@@ -19,11 +19,12 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-redhawks-golf \"vitest run --project rules\"",
     "test:integration": "firebase emulators:exec --only auth,firestore --project demo-redhawks-golf \"vitest run --project integration\"",
     "pretest:e2e": "npm run build",
-    "test:e2e": "playwright test",
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-redhawks-golf \"playwright test\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-redhawks-golf",
     "seed:emulator": "node scripts/seed-emulator.mjs"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.4",
     "firebase": "13.4.0",
     "lucide-react": "1.84.0",
     "react": "19.3.1",

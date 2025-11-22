@@ -1,0 +1,279 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useState } from "react";
+import { demoTeamId } from "../../application/identity/repository";
+import type { IdentityRepository } from "../../application/identity/repository";
+
+const labels = {
+  pending: "Pending",
+  approved: "Approved",
+  denied: "Declined",
+  cancelled: "Cancelled",
+  reset: "Reopened",
+};
+const groups = { varsity: "Varsity", jv: "JV", unassigned: "Unassigned" };
+type AccessAction = "approved" | "denied" | "reset" | "revoke";
+
+export function CoachMembers({
+  uid,
+  repository,
+}: {
+  uid: string;
+  repository: IdentityRepository;
+}) {
+  const queryClient = useQueryClient();
+  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
+  const scope = ["identity", demoTeamId, uid];
+  const requests = useInfiniteQuery({
+    queryKey: [...scope, "joinRequests"],
+    queryFn: ({ pageParam }) => repository.listRequests(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+  const roster = useInfiniteQuery({
+    queryKey: [...scope, "roster"],
+    queryFn: ({ pageParam }) => repository.listRoster(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+  const update = useMutation({
+    mutationFn: ({
+      uid: player,
+      action,
+    }: {
+      uid: string;
+      action: AccessAction;
+    }) =>
+      action === "revoke"
+        ? repository.revokePlayer(uid, player)
+        : repository.reviewRequest(uid, player, action),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: scope }),
+  });
+
+  const applicants = requests.data?.pages.flatMap((page) => page.entries) ?? [];
+  const players = roster.data?.pages.flatMap((page) => page.entries) ?? [];
+  const showRequest = applicants.filter(
+    (request) => request.status === "pending" || request.status === "denied",
+  );
+  const rerun = () => {
+    void requests.refetch();
+    void roster.refetch();
+  };
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="page-context">Coach workspace</p>
+          <h1>Team access</h1>
+        </div>
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={rerun}
+          disabled={
+            requests.isFetching || roster.isFetching || update.isPending
+          }
+        >
+          Refresh
+        </button>
+      </div>
+      {update.isError && (
+        <p className="identity-error access-result" role="alert">
+          Access couldn’t be updated. Refresh and try again.
+        </p>
+      )}
+      {update.isSuccess && (
+        <p className="access-result" role="status">
+          Team access updated.
+        </p>
+      )}
+      <div className="access-grid">
+        <section className="panel" aria-labelledby="join-requests-heading">
+          <div className="panel-heading">
+            <h2 id="join-requests-heading">Join requests</h2>
+          </div>
+          {requests.isPending ? (
+            <p className="panel-empty" role="status">
+              Loading requests…
+            </p>
+          ) : requests.isError ? (
+            <p className="panel-empty" role="alert">
+              Requests couldn’t be loaded. Try refreshing.
+            </p>
+          ) : showRequest.length === 0 ? (
+            <p className="panel-empty">
+              No pending or declined requests on this page.
+            </p>
+          ) : (
+            <ul className="access-list">
+              {showRequest.map((request) => (
+                <li className="access-row" key={request.uid}>
+                  <div>
+                    <strong>{request.displayName}</strong>
+                    <p className="muted">{labels[request.status]}</p>
+                  </div>
+                  <div className="access-row-actions">
+                    {request.status === "pending" ? (
+                      <>
+                        <button
+                          className="button button-primary"
+                          aria-label={"Approve " + request.displayName}
+                          disabled={update.isPending}
+                          onClick={() =>
+                            update.mutate({
+                              uid: request.uid,
+                              action: "approved",
+                            })
+                          }
+                        >
+                          Approve
+                        </button>
+                        <button
+                          className="button button-secondary"
+                          aria-label={"Decline " + request.displayName}
+                          disabled={update.isPending}
+                          onClick={() =>
+                            update.mutate({
+                              uid: request.uid,
+                              action: "denied",
+                            })
+                          }
+                        >
+                          Decline
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="button button-secondary"
+                        aria-label={
+                          "Reopen " + request.displayName + "’s request"
+                        }
+                        disabled={update.isPending}
+                        onClick={() =>
+                          update.mutate({ uid: request.uid, action: "reset" })
+                        }
+                      >
+                        Reopen
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {requests.hasNextPage && (
+            <button
+              className="text-link access-more"
+              type="button"
+              disabled={requests.isFetchingNextPage}
+              onClick={() => void requests.fetchNextPage()}
+            >
+              Load more requests
+            </button>
+          )}
+        </section>
+        <section className="panel" aria-labelledby="team-roster-heading">
+          <div className="panel-heading">
+            <h2 id="team-roster-heading">Roster</h2>
+          </div>
+          {roster.isPending ? (
+            <p className="panel-empty" role="status">
+              Loading roster…
+            </p>
+          ) : roster.isError ? (
+            <p className="panel-empty" role="alert">
+              The roster couldn’t be loaded. Try refreshing.
+            </p>
+          ) : players.length === 0 ? (
+            <p className="panel-empty">Approved players will appear here.</p>
+          ) : (
+            <ul className="access-list">
+              {players.map((player) => {
+                const request = applicants.find(
+                  (item) => item.uid === player.uid,
+                );
+                const canReopen =
+                  !player.active && request?.status === "approved";
+                return (
+                  <li className="access-row" key={player.uid}>
+                    <div>
+                      <strong>{player.displayName}</strong>
+                      <p className="muted">
+                        {player.active
+                          ? groups[player.group]
+                          : "Access revoked"}
+                      </p>
+                    </div>
+                    {player.active ? (
+                      confirmRevoke === player.uid ? (
+                        <div className="access-row-actions">
+                          <button
+                            className="button button-primary"
+                            disabled={update.isPending}
+                            onClick={() =>
+                              update.mutate(
+                                { uid: player.uid, action: "revoke" },
+                                { onSuccess: () => setConfirmRevoke(null) },
+                              )
+                            }
+                          >
+                            Confirm revocation
+                          </button>
+                          <button
+                            className="button button-secondary"
+                            disabled={update.isPending}
+                            onClick={() => setConfirmRevoke(null)}
+                          >
+                            Keep access
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          className="button button-secondary"
+                          aria-label={"Revoke access for " + player.displayName}
+                          disabled={update.isPending}
+                          onClick={() => setConfirmRevoke(player.uid)}
+                        >
+                          Revoke access
+                        </button>
+                      )
+                    ) : (
+                      canReopen && (
+                        <button
+                          className="button button-secondary"
+                          aria-label={
+                            "Reopen " + player.displayName + "’s request"
+                          }
+                          disabled={update.isPending}
+                          onClick={() =>
+                            update.mutate({ uid: player.uid, action: "reset" })
+                          }
+                        >
+                          Reopen request
+                        </button>
+                      )
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {roster.hasNextPage && (
+            <button
+              className="text-link access-more"
+              type="button"
+              disabled={roster.isFetchingNextPage}
+              onClick={() => void roster.fetchNextPage()}
+            >
+              Load more players
+            </button>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
