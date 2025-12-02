@@ -37,6 +37,14 @@ Accepted on 2026-11-29 for emulator development. Sporting, privacy, and release 
 
 These decisions establish the initial schema, so production migration is unnecessary at bootstrap. M2 must include a draft-schema migration fixture. For later changes, preserve stored IDs, accept the previous schema during rollout where needed, and verify rollback with synthetic data before changing any deployed Rules or discarding a draft.
 
+## M2 storage details
+
+**ADR-024, 2026-11-29.** Keep the approved version 1 Firestore contract. A tee holds up to six named segments, enough for the three standard segments and alternate layouts. Standard segments carry their actual hole numbers. Pars have a defensive range of two through seven. A supplied rating is bounded to 20 through 80 tenths per played hole. Template edits advance the tee version. Archived templates stay available to coaches for review. A saved practice round keeps its copied snapshot, including when its original template is edited or archived.
+
+Practice result and detail revisions start at one and advance together. A terminal deletion marker reserves the same ID. Draft database version two retains the compound primary key and adds a local revision initialized to zero for a valid version one draft. The migration is transactional and preserves score input and operation state. If it fails validation, IndexedDB retains the previous version. A rollback after a successful upgrade requires a version-two-compatible reader. There are no deployed round records to migrate for this milestone.
+
+The emulator enforces a 1,000-expression Rules budget. Practice Rules enforce ownership, active-season writes, revisions, server audit timestamps, gross agreement, basic quick count pairs and exact allowed fields on every detailed hole. Zod checks the nested values, exact segment mapping, full stroke sum and cross-stat consistency before writing and again on reads. A direct write with inconsistent hole arithmetic can fit the Rules shape. The practice repository counts such a record for review and excludes it from analytics. The official-result decoder also validates player detail separately from the coach-confirmed total. Players have no write access to official slots in M2.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

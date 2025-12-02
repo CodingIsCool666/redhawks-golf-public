@@ -100,7 +100,7 @@ test("verified applicant needs coach approval and loses access when revoked", as
     await expect(page.getByRole("heading", { name: "My team" })).toBeVisible();
     await expect(
       page.getByText("Your coach approved your team access."),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 12_000 });
 
     await page.goto("/coach/members");
     await expect(

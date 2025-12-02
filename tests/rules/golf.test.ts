@@ -1,0 +1,532 @@
+import { readFile } from "node:fs/promises";
+import { deleteApp, initializeApp } from "firebase/app";
+import type { FirebaseApp } from "firebase/app";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import {
+  collection,
+  connectFirestoreEmulator,
+  deleteDoc,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  initializeFirestore,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { copyCourseSnapshot } from "../../src/domain/golf/course";
+import { golfMetrics } from "../../src/domain/golf/metrics";
+import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
+import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLibrary";
+import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
+import {
+  fixtureDetailed,
+  fixtureSeason,
+  fixtureSegment,
+  fixtureSubmission,
+} from "../fixtures/golf";
+
+const team = "golf-rules-team";
+const player = "golf-player";
+const other = "golf-other";
+const coach = "golf-coach";
+const clock = () => new Date("2026-09-25T18:00:00Z");
+let environment: RulesTestEnvironment | undefined;
+const apps: FirebaseApp[] = [];
+
+function dbFor(uid: string, verified = true) {
+  if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080")
+    throw new Error("Run through test:rules.");
+  const app = initializeApp(
+    { projectId: "demo-redhawks-golf" },
+    "golf-rules-" + apps.length,
+  );
+  apps.push(app);
+  const db = initializeFirestore(app, {});
+  connectFirestoreEmulator(db, "127.0.0.1", 8080, {
+    mockUserToken: { sub: uid, email_verified: verified },
+  });
+  return db;
+}
+
+beforeAll(async () => {
+  if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080")
+    throw new Error("Run through test:rules.");
+  environment = await initializeTestEnvironment({
+    projectId: "demo-redhawks-golf",
+    firestore: {
+      host: "127.0.0.1",
+      port: 8080,
+      rules: await readFile(
+        new URL("../../firestore.rules", import.meta.url),
+        "utf8",
+      ),
+    },
+  });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const ref = doc(db, "teams", team);
+    const audit = {
+      schemaVersion: 1,
+      createdBy: coach,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(ref, {
+      ...audit,
+      name: "Golf Rules Team",
+      timezone: "America/Chicago",
+      activeSeasonId: fixtureSeason,
+      rankingVisibility: "coachOnly",
+      activePolicyId: null,
+    });
+    await setDoc(doc(ref, "seasons", fixtureSeason), {
+      ...audit,
+      name: "Fall",
+      startsOn: "2026-08-20",
+      endsOn: "2026-11-30",
+      status: "active",
+    });
+    await setDoc(doc(ref, "seasons", "golf-archive"), {
+      ...audit,
+      name: "Past",
+      startsOn: "2025-08-20",
+      endsOn: "2025-11-30",
+      status: "archived",
+    });
+    for (const uid of [player, other, coach, "golf-revoked"]) {
+      await setDoc(doc(ref, "members", uid), {
+        ...audit,
+        uid,
+        status: uid === "golf-revoked" ? "revoked" : "active",
+        role: uid === coach ? "coach" : "player",
+        group: "unassigned",
+        joinedAt: serverTimestamp(),
+        approvedBy: coach,
+        revokedBy: null,
+        revokedAt: null,
+      });
+    }
+    await setDoc(doc(db, "teams/golf-other-team/members/foreign-coach"), {
+      ...audit,
+      uid: "foreign-coach",
+      status: "active",
+      role: "coach",
+      group: "unassigned",
+      joinedAt: serverTimestamp(),
+      approvedBy: "foreign-coach",
+      revokedBy: null,
+      revokedAt: null,
+    });
+  });
+});
+
+afterAll(async () => {
+  await Promise.all(apps.map(deleteApp));
+  await environment?.cleanup();
+});
+
+it("creates and advances an 18-hole practice card within the Rules budget", async () => {
+  const playerDb = dbFor(player);
+  const owner = createPracticeRepository(playerDb, team, clock);
+  const submitted = { ...fixtureSubmission(1), detail: fixtureDetailed() };
+  await assertFails(
+    getDocFromServer(doc(playerDb, "teams", team, "rounds", submitted.roundId)),
+  );
+  await owner.savePractice(player, submitted);
+  await owner.savePractice(player, submitted);
+  const original = await owner.getPractice(submitted.roundId);
+  expect(original).toMatchObject({
+    recordState: "active",
+    resultRevision: 1,
+    detailRevision: 1,
+  });
+  expect(
+    original?.recordState === "active" ? original.result.grossScore : null,
+  ).toBe(76);
+  if (submitted.detail.mode !== "detailed" || !submitted.detail.holes.h01)
+    throw new Error("Expected a full card.");
+  const edit = {
+    ...submitted,
+    baseResultRevision: 1,
+    baseDetailRevision: 1,
+    detail: {
+      ...submitted.detail,
+      holes: {
+        ...submitted.detail.holes,
+        h01: { ...submitted.detail.holes.h01, putts: 1 },
+      },
+    },
+  };
+  await owner.savePractice(player, edit);
+  await owner.savePractice(player, edit);
+  expect(await owner.getPractice(submitted.roundId)).toMatchObject({
+    resultRevision: 2,
+    detailRevision: 2,
+  });
+  await expect(
+    owner.savePractice(player, { ...edit, detail: scoreOnlyDetail(79) }),
+  ).rejects.toMatchObject({ code: "conflict" });
+});
+
+it("restricts ownership, challenge writes, queries and terminal deletion", async () => {
+  const playerDb = dbFor(player);
+  const otherDb = dbFor(other);
+  const coachDb = dbFor(coach);
+  const owner = createPracticeRepository(playerDb, team, clock);
+  const submitted = fixtureSubmission(2);
+  await owner.savePractice(player, submitted);
+  const reference = (db: typeof playerDb, id = submitted.roundId) =>
+    doc(db, "teams", team, "rounds", id);
+  await assertFails(getDocFromServer(reference(otherDb)));
+  await assertFails(getDocFromServer(reference(dbFor("foreign-coach"))));
+  await assertFails(getDocFromServer(reference(dbFor(player, false))));
+  await assertFails(getDocFromServer(reference(dbFor("applicant"))));
+  await assertFails(getDocFromServer(reference(dbFor("golf-revoked"))));
+  await assertSucceeds(getDocFromServer(reference(coachDb)));
+
+  const snapshot = await getDocFromServer(reference(playerDb));
+  const data = snapshot.data();
+  const first = {
+    ...data,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    detailUpdatedAt: serverTimestamp(),
+    resultUpdatedAt: serverTimestamp(),
+  };
+  await assertFails(
+    setDoc(reference(playerDb, fixtureSubmission(3).roundId), {
+      ...first,
+      kind: "tournament",
+    }),
+  );
+  await assertFails(
+    setDoc(reference(playerDb, fixtureSubmission(4).roundId), {
+      ...first,
+      playerId: other,
+    }),
+  );
+  await assertFails(
+    setDoc(reference(playerDb, fixtureSubmission(5).roundId), {
+      ...first,
+      seasonId: "golf-archive",
+      playedOn: "2025-09-22",
+    }),
+  );
+  await assertFails(
+    setDoc(reference(playerDb, fixtureSubmission(6).roundId), {
+      ...first,
+      detail: {
+        mode: "quick",
+        reportedGross: 77,
+        counts:
+          submitted.detail.mode === "quick" ? submitted.detail.counts : {},
+      },
+    }),
+  );
+  await assertFails(
+    setDoc(reference(playerDb, fixtureSubmission(20).roundId), {
+      ...first,
+      playedOn: "2026-08-19",
+    }),
+  );
+  await assertFails(
+    setDoc(reference(playerDb, fixtureSubmission(21).roundId), {
+      ...first,
+      approvalState: "confirmed",
+    }),
+  );
+  await assertFails(
+    updateDoc(reference(coachDb), {
+      "result.grossScore": 72,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(reference(playerDb), {
+      "result.confirmedBy": player,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(deleteDoc(reference(playerDb)));
+  await assertFails(
+    getDocsFromServer(
+      query(collection(playerDb, "teams", team, "rounds"), limit(25)),
+    ),
+  );
+  await assertFails(
+    getDocsFromServer(
+      query(
+        collection(otherDb, "teams", team, "rounds"),
+        where("playerId", "==", player),
+        limit(25),
+      ),
+    ),
+  );
+  expect(
+    (await owner.listPractice(fixtureSeason, player, null)).records.some(
+      (round) => round.id === submitted.roundId,
+    ),
+  ).toBe(true);
+  expect(
+    (
+      await createPracticeRepository(coachDb, team, clock).listPractice(
+        fixtureSeason,
+        null,
+        null,
+      )
+    ).records.length,
+  ).toBeGreaterThan(0);
+  await owner.removePractice(player, submitted.roundId, fixtureSeason, 1, 1);
+  await owner.removePractice(player, submitted.roundId, fixtureSeason, 1, 1);
+  expect(await owner.getPractice(submitted.roundId)).toMatchObject({
+    recordState: "deleted",
+  });
+  await expect(owner.savePractice(player, submitted)).rejects.toMatchObject({
+    code: "conflict",
+  });
+  expect(
+    (await owner.listPractice(fixtureSeason, player, null)).records.some(
+      (round) => round.id === submitted.roundId,
+    ),
+  ).toBe(false);
+});
+
+it("validates populated quick counts and quarantines inconsistent scorecard arithmetic", async () => {
+  const playerDb = dbFor(player);
+  const owner = createPracticeRepository(playerDb, team, clock);
+  const submitted = fixtureSubmission(11);
+  const validCounts = {
+    ...emptyQuickCounts,
+    firHits: 7,
+    firOpportunities: 14,
+    girHits: 8,
+    girRecordedHoles: 18,
+    putts: 30,
+    puttingRecordedHoles: 18,
+    threePuttHoles: 1,
+    threePuttRecordedHoles: 18,
+    scrambleSuccesses: 3,
+    scrambleOpportunities: 10,
+    penalties: 0,
+    penaltyRecordedHoles: 18,
+  };
+  await owner.savePractice(player, {
+    ...submitted,
+    detail: { mode: "quick", reportedGross: 76, counts: validCounts },
+  });
+  const ref = (number: number) =>
+    doc(playerDb, "teams", team, "rounds", fixtureSubmission(number).roundId);
+  const stored = (await getDocFromServer(ref(11))).data();
+  const raw = {
+    ...stored,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    detailUpdatedAt: serverTimestamp(),
+    resultUpdatedAt: serverTimestamp(),
+  };
+  await assertFails(
+    setDoc(ref(12), {
+      ...raw,
+      detail: {
+        mode: "quick",
+        reportedGross: 76,
+        counts: { ...validCounts, extraField: true },
+      },
+    }),
+  );
+  await assertFails(
+    setDoc(ref(13), {
+      ...raw,
+      detail: {
+        mode: "quick",
+        reportedGross: 76,
+        counts: { ...validCounts, threePuttHoles: 19 },
+      },
+    }),
+  );
+  const detailed = fixtureDetailed();
+  if (detailed.mode !== "detailed" || !detailed.holes.h01)
+    throw new Error("Expected a full scorecard.");
+  await assertFails(
+    setDoc(ref(14), {
+      ...raw,
+      detail: {
+        ...detailed,
+        holes: {
+          ...detailed.holes,
+          h01: { ...detailed.holes.h01, unknownField: true },
+        },
+      },
+    }),
+  );
+  const selection = {
+    kind: "practice",
+    length: 18,
+    seasonId: fixtureSeason,
+  } as const;
+  const before = golfMetrics(
+    (await owner.listPractice(fixtureSeason, player, null)).records,
+    selection,
+  );
+  // The sum requires more expressions than Rules allow for a full card. Authorized writes still have a fixed field set.
+  await assertSucceeds(
+    setDoc(ref(15), {
+      ...raw,
+      detail: {
+        ...detailed,
+        holes: {
+          ...detailed.holes,
+          h01: {
+            ...detailed.holes.h01,
+            strokes: detailed.holes.h01.strokes + 2,
+          },
+        },
+      },
+    }),
+  );
+  const page = await owner.listPractice(fixtureSeason, player, null);
+  expect(page.invalidCount).toBe(1);
+  expect(page.records.map((round) => round.id)).not.toContain(ref(15).id);
+  expect(golfMetrics(page.records, selection)).toEqual(before);
+  await expect(owner.getPractice(ref(15).id)).rejects.toThrow(
+    "Round values are inconsistent.",
+  );
+});
+
+it("pages same-day rounds by stable ID and keeps an archived season read-only", async () => {
+  const idOf = (number: number) =>
+    fixtureSubmission(100 + number, other).roundId;
+  const input = fixtureSubmission(10, other);
+  const db = dbFor(other);
+  const owner = createPracticeRepository(db, team, clock);
+  await owner.savePractice(other, input);
+  const raw = (
+    await getDocFromServer(doc(db, "teams", team, "rounds", input.roundId))
+  ).data();
+  if (!environment || !raw)
+    throw new Error("Round emulator fixture was not saved.");
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const setupDb = context.firestore();
+    const batch = writeBatch(setupDb);
+    for (let index = 1; index <= 26; index += 1) {
+      batch.set(doc(setupDb, "teams", team, "rounds", idOf(index)), raw);
+    }
+    batch.set(doc(setupDb, "teams", team, "rounds", idOf(27)), {
+      ...raw,
+      seasonId: "golf-archive",
+      playedOn: "2025-09-20",
+    });
+    await batch.commit();
+  });
+  const first = await owner.listPractice(fixtureSeason, other, null);
+  expect(first.records.map((round) => round.id)).toEqual(
+    Array.from({ length: 25 }, (_, index) => idOf(26 - index)),
+  );
+  expect(first.nextCursor).toEqual({ playedOn: input.playedOn, id: idOf(2) });
+  const last = await owner.listPractice(fixtureSeason, other, first.nextCursor);
+  expect(last.records.map((round) => round.id)).toEqual([
+    idOf(1),
+    input.roundId,
+  ]);
+  expect(last.nextCursor).toBeNull();
+  expect(
+    (await owner.listPractice("golf-archive", other, null)).records.map(
+      (round) => round.id,
+    ),
+  ).toEqual([idOf(27)]);
+  await expect(
+    owner.removePractice(other, idOf(27), "golf-archive", 1, 1),
+  ).rejects.toMatchObject({ code: "ineligible" });
+});
+
+it("lets the coach manage course versions while rounds keep their played snapshot", async () => {
+  const coachDb = dbFor(coach);
+  const playerDb = dbFor(player);
+  const library = createCourseLibrary(coachDb, team);
+  const picker = createCourseLibrary(playerDb, team);
+  const courseId = "cedar-course";
+  const teeId = "cedar-blue";
+  const courses = collection(coachDb, "teams", team, "courses");
+  await assertFails(
+    setDoc(doc(playerDb, "teams", team, "courses", courseId), {
+      name: "Unauthorized",
+      active: true,
+    }),
+  );
+  await library.saveCourse(
+    coach,
+    courseId,
+    { name: "Cedar Bluff", active: true },
+    null,
+  );
+  const populatedNine = (key: "front9" | "back9") => ({
+    ...fixtureSegment(key),
+    courseRatingTenths: 365,
+    slopeRating: 125,
+  });
+  const tee = {
+    courseId,
+    label: "Blue tees",
+    ratingCategory: null,
+    active: true,
+    segments: {
+      full18: fixtureSegment("full18"),
+      front9: populatedNine("front9"),
+      back9: populatedNine("back9"),
+      alternateA: populatedNine("front9"),
+      alternateB: populatedNine("back9"),
+      alternateC: fixtureSegment("full18"),
+    },
+  };
+  await library.saveTee(coach, teeId, tee, null);
+  const pickedTee = (await picker.listTees(courseId, "active", null))
+    .records[0];
+  const pickedCourse = (await picker.listCourses("active", null)).records[0];
+  if (!pickedTee || !pickedCourse)
+    throw new Error("Course templates were not saved.");
+  expect(pickedTee.version).toBe(1);
+  const owner = createPracticeRepository(playerDb, team, clock);
+  const submitted = {
+    ...fixtureSubmission(7),
+    courseSnapshot: copyCourseSnapshot(pickedCourse, pickedTee, "full18"),
+  };
+  await owner.savePractice(player, submitted);
+  await library.saveTee(
+    coach,
+    teeId,
+    { ...tee, label: "Updated Blue tees" },
+    1,
+  );
+  expect(
+    (await library.listTees(courseId, "all", null)).records[0]?.version,
+  ).toBe(2);
+  expect(await owner.getPractice(submitted.roundId)).toMatchObject({
+    courseSnapshot: { teeLabel: "Blue tees", teeVersion: 1 },
+  });
+  const saved = (await library.listCourses("all", null)).records.find(
+    (course) => course.id === courseId,
+  );
+  if (!saved) throw new Error("Course fixture was not saved.");
+  await library.saveCourse(
+    coach,
+    courseId,
+    { name: saved.name, active: false },
+    saved.updatedAt,
+  );
+  expect((await picker.listCourses("active", null)).records).toHaveLength(0);
+  await assertFails(
+    getDocFromServer(doc(playerDb, "teams", team, "tees", teeId)),
+  );
+  await assertFails(deleteDoc(doc(courses, courseId)));
+});

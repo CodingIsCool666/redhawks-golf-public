@@ -1,6 +1,6 @@
-import { Timestamp } from "firebase/firestore";
 import type { DocumentSnapshot } from "firebase/firestore";
-import { z } from "zod";
+import type { z } from "zod";
+import { timestampFields } from "./timestamps";
 
 const fields = [
   "createdAt",
@@ -9,7 +9,6 @@ const fields = [
   "decidedAt",
   "revokedAt",
 ] as const;
-const record = z.record(z.string(), z.unknown());
 
 export class InvalidIdentityRecord extends Error {
   constructor() {
@@ -23,15 +22,8 @@ export function decodeIdentity<T>(
   schema: z.ZodType<T>,
   uid?: string,
 ): T {
-  const decoded = record.safeParse(raw);
-  if (!decoded.success) throw new InvalidIdentityRecord();
-  const mapped = { ...decoded.data };
-  for (const field of fields) {
-    if (!Object.hasOwn(mapped, field) || mapped[field] === null) continue;
-    const value = mapped[field];
-    if (!(value instanceof Timestamp)) throw new InvalidIdentityRecord();
-    mapped[field] = value.toMillis();
-  }
+  const mapped = timestampFields(raw, fields);
+  if (!mapped) throw new InvalidIdentityRecord();
   const validated = schema.safeParse(mapped);
   if (!validated.success || (uid !== undefined && mapped.uid !== uid)) {
     throw new InvalidIdentityRecord();
