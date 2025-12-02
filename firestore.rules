@@ -176,6 +176,168 @@ service cloud.firestore {
         && revokedNow(member.data, uid) && !data.active && data.group == member.data.group;
     }
 
+    function holeKeys() {
+      return ['h01', 'h02', 'h03', 'h04', 'h05', 'h06', 'h07', 'h08', 'h09',
+        'h10', 'h11', 'h12', 'h13', 'h14', 'h15', 'h16', 'h17', 'h18'];
+    }
+
+    function golfText(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength
+        && value.matches('^\\S([^\\r\\n\\t]*\\S)?$');
+    }
+
+    function golfId(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+
+    function intBetween(value, low, high) {
+      return value is int && value >= low && value <= high;
+    }
+
+    function segmentKey(key) {
+      return key.matches('^[A-Za-z][A-Za-z0-9-]{0,23}$');
+    }
+
+    function teeSegment(segments, keys, index, fields) {
+      let key = keys[index];
+      let data = segments[key];
+      return data.keys().toSet() == fields
+        && segmentKey(key) && data.length in [9, 18] && data.holeNumbers is list
+        && data.holeNumbers.size() == data.length && data.pars is map && data.pars.size() == data.length;
+    }
+
+    function validTeeSegments(segments) {
+      let keys = segments.keys();
+      let count = keys.size();
+      let fields = ['holeNumbers', 'pars', 'length', 'parTotal', 'courseRatingTenths', 'slopeRating',
+        'ratingCategory', 'ratingSourceLabel'].toSet();
+      return count > 0 && count <= 6 && teeSegment(segments, keys, 0, fields)
+        && (count < 2 || teeSegment(segments, keys, 1, fields)) && (count < 3 || teeSegment(segments, keys, 2, fields))
+        && (count < 4 || teeSegment(segments, keys, 3, fields)) && (count < 5 || teeSegment(segments, keys, 4, fields))
+        && (count < 6 || teeSegment(segments, keys, 5, fields));
+    }
+
+    function validCourse(data) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'name', 'active'])
+        && golfText(data.name, 120) && data.active is bool;
+    }
+
+    function courseActive(teamId, courseId) {
+      let course = get(/databases/$(database)/documents/teams/$(teamId)/courses/$(courseId));
+      return course != null && course.data.active == true;
+    }
+
+    function validTee(data) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'courseId',
+        'label', 'ratingCategory', 'segments', 'active', 'version'])
+        && golfId(data.courseId) && validName(data.label) && data.active is bool
+        && (data.ratingCategory == null || golfText(data.ratingCategory, 60))
+        && data.version is int && data.version > 0
+        && data.segments is map && validTeeSegments(data.segments);
+    }
+
+    function validSnapshot(data) {
+      return data.size() == 14 && data.keys().hasOnly(['courseId', 'teeId', 'teeVersion', 'courseName', 'teeLabel',
+        'segmentKey', 'holeNumbers', 'pars', 'length', 'parTotal', 'courseRatingTenths', 'slopeRating', 'ratingCategory', 'ratingSourceLabel'])
+        && golfText(data.courseName, 120) && (data.teeLabel == null || validName(data.teeLabel))
+        && (data.courseId == null ? data.teeId == null && data.teeVersion == null
+          : golfId(data.courseId) && golfId(data.teeId) && data.teeVersion is int && data.teeVersion > 0
+            && data.teeLabel != null && data.pars != null)
+        && segmentKey(data.segmentKey) && data.length in [9, 18] && data.holeNumbers is list
+        && data.holeNumbers.size() == data.length
+        && (data.pars == null ? data.parTotal == null
+          : data.pars is map && data.pars.size() == data.length && data.pars.keys().hasOnly(holeKeys()));
+    }
+
+    function activeSeason(teamId, seasonId, playedOn) {
+      let team = get(/databases/$(database)/documents/teams/$(teamId));
+      let season = get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(seasonId));
+      return team != null && season != null && team.data.activeSeasonId == seasonId && season.data.status == 'active'
+        && (playedOn == null || (
+          playedOn is string && playedOn.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          && playedOn >= season.data.startsOn && playedOn <= season.data.endsOn
+        ));
+    }
+
+    function countPair(numerator, denominator, maxCoverage, maxTotal) {
+      return numerator == null ? denominator == null
+        : denominator is int && denominator >= 0 && denominator <= maxCoverage
+          && numerator is int && numerator >= 0 && numerator <= maxTotal
+          && (denominator > 0 || numerator == 0);
+    }
+
+    function ratioPair(numerator, denominator, maximum) {
+      return numerator == null ? denominator == null
+        : numerator is int && denominator is int && numerator >= 0 && numerator <= denominator && denominator <= maximum;
+    }
+
+    function validQuick(detail, snapshot) {
+      let counts = detail.counts;
+      let length = snapshot.length;
+      return detail.size() == 3 && detail.keys().hasOnly(['mode', 'reportedGross', 'counts'])
+        && counts.size() == 12 && counts.keys().hasOnly(['firHits', 'firOpportunities', 'girHits', 'girRecordedHoles', 'putts',
+          'puttingRecordedHoles', 'threePuttHoles', 'threePuttRecordedHoles', 'scrambleSuccesses',
+          'scrambleOpportunities', 'penalties', 'penaltyRecordedHoles'])
+        && ratioPair(counts.firHits, counts.firOpportunities, length)
+        && ratioPair(counts.girHits, counts.girRecordedHoles, length)
+        && countPair(counts.putts, counts.puttingRecordedHoles, length, detail.reportedGross)
+        && ratioPair(counts.threePuttHoles, counts.threePuttRecordedHoles, length)
+        && ratioPair(counts.scrambleSuccesses, counts.scrambleOpportunities, length)
+        && countPair(counts.penalties, counts.penaltyRecordedHoles, length, detail.reportedGross);
+    }
+
+    function validHoles(values, length) {
+      let fields = ['strokes', 'putts', 'fairway', 'gir', 'penaltyStrokes'].toSet();
+      return values[0].keys().toSet() == fields && values[1].keys().toSet() == fields && values[2].keys().toSet() == fields
+        && values[3].keys().toSet() == fields && values[4].keys().toSet() == fields && values[5].keys().toSet() == fields
+        && values[6].keys().toSet() == fields && values[7].keys().toSet() == fields && values[8].keys().toSet() == fields
+        && (length == 9 || (
+          values[9].keys().toSet() == fields && values[10].keys().toSet() == fields && values[11].keys().toSet() == fields
+          && values[12].keys().toSet() == fields && values[13].keys().toSet() == fields && values[14].keys().toSet() == fields
+          && values[15].keys().toSet() == fields && values[16].keys().toSet() == fields && values[17].keys().toSet() == fields
+        ));
+    }
+
+    function validDetailed(detail, snapshot) {
+      let holes = detail.holes;
+      let keys = holes.keys();
+      return detail.size() == 3 && detail.keys().hasOnly(['mode', 'reportedGross', 'holes'])
+        && snapshot.pars != null && keys.size() == snapshot.length && keys.hasOnly(snapshot.pars.keys())
+        && validHoles(holes.values(), snapshot.length);
+    }
+
+    function practiceId(id) {
+      return id.matches('^p_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    }
+
+    function validPractice(data) {
+      let result = data.result;
+      let detail = data.detail;
+      return data.size() == 22 && data.keys().hasOnly(['schemaVersion', 'recordState', 'playerId', 'seasonId', 'kind', 'playedOn',
+        'eventId', 'eventRoundId', 'eventSequence', 'groupAtPlay', 'courseSnapshot', 'result', 'resultRevision',
+        'detail', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'resultUpdatedAt', 'lastCorrectionId',
+        'createdAt', 'createdBy', 'updatedAt'])
+        && data.recordState == 'active' && data.kind == 'practice' && data.playerId == request.auth.uid
+        && golfId(data.seasonId) && data.createdBy == data.playerId
+        && data.eventId == null && data.eventRoundId == null && data.eventSequence == null
+        && data.groupAtPlay == null && data.lastCorrectionId == null && writtenNow(data)
+        && data.detailUpdatedAt == request.time && data.resultUpdatedAt == request.time && data.detailUpdatedBy == data.playerId
+        && data.resultRevision is int && data.detailRevision is int && data.detailRevision == data.resultRevision
+        && result.size() == 6 && result.keys().hasOnly(['outcome', 'grossScore', 'source', 'confirmedAt', 'confirmedBy', 'externalKey'])
+        && result.outcome == 'completed' && result.source == 'player' && intBetween(result.grossScore, 1, 500)
+        && result.confirmedAt == null && result.confirmedBy == null && result.externalKey == null
+        && detail is map && detail.reportedGross == result.grossScore && validSnapshot(data.courseSnapshot)
+        && (detail.mode == 'quick' && validQuick(detail, data.courseSnapshot)
+          || detail.mode == 'detailed' && validDetailed(detail, data.courseSnapshot));
+    }
+
+    function validDeletion(data) {
+      return exact(data, ['schemaVersion', 'recordState', 'playerId', 'seasonId', 'kind', 'deletedAt'])
+        && data.schemaVersion == 1 && data.recordState == 'deleted' && data.kind == 'practice'
+        && data.playerId == resource.data.playerId && data.seasonId == resource.data.seasonId
+        && data.deletedAt == request.time;
+    }
+
     match /users/{uid} {
       allow get: if self(uid);
       allow create: if self(uid) && validUser(request.resource.data) && createdNow(request.resource.data);
@@ -189,6 +351,53 @@ service cloud.firestore {
       match /seasons/{seasonId} {
         allow get: if active(teamId);
         allow list: if active(teamId) && bounded();
+      }
+
+      match /courses/{courseId} {
+        allow get: if coach(teamId) || (active(teamId) && resource.data.active == true);
+        allow list: if bounded() && (coach(teamId) || (active(teamId) && resource.data.active == true));
+        allow create: if coach(teamId) && golfId(courseId) && validCourse(request.resource.data)
+          && request.resource.data.active == true && createdNow(request.resource.data);
+        allow update: if coach(teamId) && validCourse(request.resource.data) && writtenNow(request.resource.data)
+          && changedOnly(['name', 'active', 'updatedAt']);
+      }
+
+      match /tees/{teeId} {
+        function visibleTee() {
+          return active(teamId) && resource.data.active == true && courseActive(teamId, resource.data.courseId);
+        }
+        allow get: if coach(teamId) || visibleTee();
+        allow list: if bounded() && (coach(teamId) || visibleTee());
+        allow create: if coach(teamId) && golfId(teeId) && validTee(request.resource.data)
+          && courseActive(teamId, request.resource.data.courseId) && createdNow(request.resource.data)
+          && request.resource.data.version == 1 && request.resource.data.active == true;
+        allow update: if coach(teamId) && validTee(request.resource.data)
+          && courseActive(teamId, resource.data.courseId) && writtenNow(request.resource.data)
+          && request.resource.data.version == resource.data.version + 1
+          && changedOnly(['label', 'ratingCategory', 'segments', 'active', 'version', 'updatedAt']);
+      }
+
+      match /rounds/{roundId} {
+        allow get: if active(teamId) && resource.data.kind == 'practice'
+          && (resource.data.playerId == request.auth.uid || (resource.data.recordState == 'active' && coach(teamId)));
+        allow list: if bounded() && active(teamId) && resource.data.kind == 'practice'
+          && resource.data.recordState == 'active' && (resource.data.playerId == request.auth.uid || coach(teamId));
+        allow create: if verified() && activeAs(teamId, ['player']) && practiceId(roundId)
+          && request.resource.data.resultRevision == 1 && request.resource.data.createdAt == request.time
+          && activeSeason(teamId, request.resource.data.seasonId, request.resource.data.playedOn)
+          && validPractice(request.resource.data);
+        allow update: if verified() && activeAs(teamId, ['player']) && practiceId(roundId)
+          && resource.data.recordState == 'active' && resource.data.kind == 'practice' && resource.data.playerId == request.auth.uid
+          && (
+            (request.resource.data.recordState == 'active' && changedOnly(['playedOn', 'courseSnapshot', 'detail', 'result',
+              'resultRevision', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'resultUpdatedAt', 'updatedAt'])
+              && activeSeason(teamId, resource.data.seasonId, request.resource.data.playedOn)
+              && request.resource.data.resultRevision == resource.data.resultRevision + 1
+              && request.resource.data.detailRevision == resource.data.detailRevision + 1
+              && validPractice(request.resource.data))
+            || (request.resource.data.recordState == 'deleted' && activeSeason(teamId, resource.data.seasonId, null)
+              && validDeletion(request.resource.data))
+          );
       }
 
       match /joinRequests/{uid} {

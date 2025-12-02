@@ -4,10 +4,19 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import type { CourseLibrary } from "../../application/golf/repositories";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import type { Member } from "../../domain/identity/schemas";
+import { CourseWorkspace } from "../courses/CourseWorkspace";
 import type {
   AuthService,
   AuthSession,
@@ -25,14 +34,17 @@ const memberPaths = new Set([
   "/player/home",
   "/coach/overview",
   "/coach/members",
+  "/coach/courses",
 ]);
 
 export function IdentityRoutes({
   auth,
   repository,
+  courses,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
+  courses: CourseLibrary;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -118,6 +130,7 @@ export function IdentityRoutes({
       returnTo={returnTo}
       repository={repository}
       auth={auth}
+      courses={courses}
     />
   );
 }
@@ -127,11 +140,13 @@ function VerifiedAccess({
   returnTo,
   repository,
   auth,
+  courses,
 }: {
   uid: string;
   returnTo: string | undefined;
   repository: IdentityRepository;
   auth: AuthService;
+  courses: CourseLibrary;
 }) {
   const { state, retry } = useIdentityRecord(uid, repository.watchMember);
   const [error, setError] = useState("");
@@ -172,6 +187,7 @@ function VerifiedAccess({
         returnTo={returnTo}
         repository={repository}
         auth={auth}
+        courses={courses}
       />
     );
   }
@@ -190,11 +206,13 @@ function AuthorizedWorkspace({
   returnTo,
   repository,
   auth,
+  courses,
 }: {
   member: Member;
   returnTo: string | undefined;
   repository: IdentityRepository;
   auth: AuthService;
+  courses: CourseLibrary;
 }) {
   const [queryClient] = useState(
     () =>
@@ -240,6 +258,16 @@ function AuthorizedWorkspace({
             />
           </div>
         </div>
+        {isCoach && (
+          <nav className="workspace-subnav" aria-label="Coach workspace">
+            <NavLink to="/coach/members" className="nav-link">
+              Team access
+            </NavLink>
+            <NavLink to="/coach/courses" className="nav-link">
+              Course library
+            </NavLink>
+          </nav>
+        )}
       </header>
       <main className="workspace-content" id="main-content" tabIndex={-1}>
         {error && (
@@ -255,6 +283,16 @@ function AuthorizedWorkspace({
                 denied()
               ) : (
                 <PlayerAccess uid={member.uid} repository={repository} />
+              )
+            }
+          />
+          <Route
+            path="/coach/courses"
+            element={
+              isCoach ? (
+                <CourseWorkspace uid={member.uid} library={courses} />
+              ) : (
+                denied()
               )
             }
           />

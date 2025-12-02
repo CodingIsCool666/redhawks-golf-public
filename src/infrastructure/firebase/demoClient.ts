@@ -14,6 +14,8 @@ import { parseDemoEnvironment } from "./demoEnvironment";
 import type { DemoEnvironment } from "./demoEnvironment";
 import { createAuthService } from "./authService";
 import { createIdentityRepository } from "./identityRepository";
+import { createCourseLibrary } from "./courseLibrary";
+import { demoTeamId } from "../../application/identity/repository";
 
 export function initializeDemoClient(environment: DemoEnvironment) {
   const config = parseDemoEnvironment(environment);
@@ -45,5 +47,6 @@ export function initializeDemoServices(environment: DemoEnvironment) {
   return {
     auth: createAuthService(auth),
     repository: createIdentityRepository(db),
+    courses: createCourseLibrary(db, demoTeamId),
   };
 }

@@ -1,8 +1,8 @@
 # Redhawks Golf
 
 Redhawks Golf is a private, installable team golf app in development. The local
-app supports verified sign-in and coach approval. Open **View sample app** to
-see the fictional player scorecard and coach dashboard.
+app supports verified sign-in, coach approval, and a coach course library. Open
+**View sample app** to see the fictional player scorecard and coach dashboard.
 
 ## Run locally
 
@@ -30,7 +30,8 @@ In a second terminal, run `npm run seed:emulator`. For manual Auth testing, set
 emulator session. Otherwise the script creates a random password and keeps it
 out of the logs. Repeat seeding keeps existing accounts and passwords.
 
-Sign in as `coach@example.test` to review requests. The verified
+Sign in as `coach@example.test` to review requests or manage course and tee
+templates under **Course library**. The verified
 `player@example.test` account can request access. You can also register a new
 fictional account and use the verification link printed by the Auth emulator.
 
