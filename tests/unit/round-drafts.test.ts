@@ -6,6 +6,7 @@ import { emptyQuickCounts } from "../../src/domain/golf/round";
 import {
   createDraftDatabase,
   createRoundDraftRepository,
+  nextDraftAttempt,
 } from "../../src/infrastructure/local/roundDrafts";
 import {
   fixtureDate,
@@ -71,6 +72,77 @@ function legacyDraft(number: number) {
 
 afterEach(() => {
   for (const db of openDatabases.splice(0)) db.close();
+});
+
+it("freezes a validated score, lets one tab send it and clears only the matching attempt", async () => {
+  const storage = options();
+  let currentTime = now();
+  const clock = () => currentTime;
+  const owner = createRoundDraftRepository(
+    track(createDraftDatabase("drafts-test", storage)),
+    scope,
+    clock,
+  );
+  const otherTab = createRoundDraftRepository(
+    track(createDraftDatabase("drafts-test", storage)),
+    scope,
+    clock,
+  );
+  const input = blankDraft(5);
+  const first = await owner.create(input);
+  await expect(
+    owner.freeze(first.roundId, 0, "operation-5"),
+  ).rejects.toMatchObject({ code: "invalid" });
+  const edited = await owner.saveEdits(first.roundId, 0, {
+    ...input,
+    draftDetail: {
+      mode: "quick",
+      reportedGross: 76,
+      counts: emptyQuickCounts,
+    },
+  });
+  const pending = await owner.freeze(
+    first.roundId,
+    edited.draftRevision,
+    "operation-5",
+  );
+  expect(pending).toMatchObject({
+    syncState: "pending",
+    frozenSubmission: { detail: { reportedGross: 76 } },
+  });
+  await expect(
+    otherTab.saveEdits(first.roundId, pending.draftRevision, input),
+  ).rejects.toMatchObject({ code: "conflict" });
+  const attempts = await Promise.all([
+    owner.startSync(first.roundId, pending.draftRevision),
+    otherTab.startSync(first.roundId, pending.draftRevision),
+  ]);
+  const firstAttempt = attempts.find((attempt) => attempt !== null);
+  expect(attempts.filter((attempt) => attempt !== null)).toHaveLength(1);
+  if (!firstAttempt) throw new Error("The draft was not claimed for sync.");
+  expect(
+    await otherTab.startSync(first.roundId, firstAttempt.draftRevision, true),
+  ).toBeNull();
+  const failed = await owner.recordSyncFailure(
+    first.roundId,
+    firstAttempt.draftRevision,
+    "failedRetryable",
+    "unavailable",
+  );
+  if (!failed) throw new Error("The sync failure was not recorded.");
+  expect(nextDraftAttempt(failed)).toBe(currentTime + 1_000);
+  expect(await owner.startSync(first.roundId, failed.draftRevision)).toBeNull();
+  currentTime += 1_000;
+  const retry = await otherTab.startSync(first.roundId, failed.draftRevision);
+  if (!retry) throw new Error("The due attempt was not claimed.");
+  expect(retry.frozenSubmission).toEqual(pending.frozenSubmission);
+  expect(
+    await owner.finishSync(first.roundId, firstAttempt.draftRevision),
+  ).toBe(false);
+  expect(await otherTab.finishSync(first.roundId, retry.draftRevision)).toBe(
+    true,
+  );
+  expect(await owner.get(first.roundId)).toBeNull();
 });
 
 it("migrates legacy drafts and preserves scope across database reopen", async () => {

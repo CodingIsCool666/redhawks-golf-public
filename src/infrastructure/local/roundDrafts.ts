@@ -1,6 +1,10 @@
 import Dexie from "dexie";
 import type { DexieOptions, Table } from "dexie";
-import { legacyDraftSchema, roundDraftSchema } from "../../domain/golf/draft";
+import {
+  legacyDraftSchema,
+  roundDraftSchema,
+  validateDraftSubmission,
+} from "../../domain/golf/draft";
 import type {
   NewRoundDraft,
   RoundDraft,
@@ -11,7 +15,19 @@ import { documentIdSchema, practiceIdSchema } from "../../domain/golf/values";
 const draftDatabaseName = "redhawks-golf-local";
 const draftKeys = "[teamId+uid+roundId],[teamId+uid],syncState,updatedAt";
 const updateOrder = "[teamId+uid+updatedAt]";
+const syncLeaseMs = 45_000;
 type DraftKey = [teamId: string, uid: string, roundId: string];
+
+export function nextDraftAttempt(draft: RoundDraft): number | null {
+  if (draft.syncState === "pending") return 0;
+  const lastAttempt = draft.lastAttemptAt ?? draft.updatedAt;
+  if (draft.syncState === "syncing") return lastAttempt + syncLeaseMs;
+  if (draft.syncState === "failedRetryable") {
+    const delay = 1_000 * 2 ** Math.min(5, Math.max(0, draft.attemptCount - 1));
+    return lastAttempt + Math.min(30_000, delay);
+  }
+  return null;
+}
 
 export class DraftRepositoryError extends Error {
   constructor(
@@ -118,6 +134,29 @@ export function createRoundDraftRepository(
     return draft;
   }
 
+  async function writeRevision(
+    draft: RoundDraft,
+    changes: Partial<RoundDraft>,
+  ) {
+    const updated = read({
+      ...draft,
+      ...changes,
+      draftRevision: draft.draftRevision + 1,
+      updatedAt: Math.max(now(), draft.updatedAt),
+    });
+    await table.put(updated);
+    return updated;
+  }
+
+  async function matchingSync(roundId: string, revision: number) {
+    const stored = await table.get(keyFor(roundId));
+    if (!stored) return null;
+    const draft = read(stored);
+    return draft.syncState === "syncing" && draft.draftRevision === revision
+      ? draft
+      : null;
+  }
+
   return {
     create(setup: NewRoundDraft) {
       return accessDrafts(async () => {
@@ -168,21 +207,100 @@ export function createRoundDraftRepository(
       return accessDrafts(() =>
         db.transaction("rw", table, async () => {
           const draft = await editing(roundId, revision);
-          const updated = read({
-            ...draft,
-            ...content,
-            draftRevision: revision + 1,
-            updatedAt: Math.max(now(), draft.updatedAt),
+          const { mode, playedOn, courseSnapshot, draftDetail } = content;
+          return writeRevision(draft, {
+            mode,
+            playedOn,
+            courseSnapshot,
+            draftDetail,
           });
-          await table.put(updated);
-          return updated;
+        }),
+      );
+    },
+    freeze(roundId: string, revision: number, operationId: string) {
+      return accessDrafts(() =>
+        db.transaction("rw", table, async () => {
+          const draft = await editing(roundId, revision);
+          const submission = validateDraftSubmission(draft);
+          if (!submission.success)
+            throw new DraftRepositoryError(
+              "invalid",
+              "Review the score and any stats before saving this round.",
+            );
+          return writeRevision(draft, {
+            syncState: "pending",
+            operationId,
+            frozenSubmission: submission.data,
+          });
+        }),
+      );
+    },
+    startSync(roundId: string, revision: number, immediate = false) {
+      return accessDrafts(() =>
+        db.transaction("rw", table, async () => {
+          const stored = await table.get(keyFor(roundId));
+          if (!stored) return null;
+          const draft = read(stored);
+          const due = nextDraftAttempt(draft);
+          const nowForDraft = now();
+          const manualRetry =
+            immediate && draft.syncState === "failedRetryable";
+          if (
+            draft.draftRevision !== revision ||
+            due === null ||
+            (due > nowForDraft && !manualRetry)
+          )
+            return null;
+          return writeRevision(draft, {
+            syncState: "syncing",
+            attemptCount: draft.attemptCount + 1,
+            lastAttemptAt: Math.max(nowForDraft, draft.updatedAt),
+            lastErrorCode: null,
+          });
+        }),
+      );
+    },
+    finishSync(roundId: string, revision: number) {
+      return accessDrafts(() =>
+        db.transaction("rw", table, async () => {
+          const draft = await matchingSync(roundId, revision);
+          if (!draft) return false;
+          await table.delete(keyFor(roundId));
+          return true;
+        }),
+      );
+    },
+    recordSyncFailure(
+      roundId: string,
+      revision: number,
+      state: "failedRetryable" | "blocked" | "conflict",
+      code: string,
+    ) {
+      return accessDrafts(() =>
+        db.transaction("rw", table, async () => {
+          const draft = await matchingSync(roundId, revision);
+          return draft
+            ? writeRevision(draft, { syncState: state, lastErrorCode: code })
+            : null;
         }),
       );
     },
     discard(roundId: string, revision: number) {
       return accessDrafts(() =>
         db.transaction("rw", table, async () => {
-          await editing(roundId, revision);
+          const stored = await table.get(keyFor(roundId));
+          if (!stored) return;
+          const current = read(stored);
+          if (
+            current.draftRevision !== revision ||
+            (current.syncState !== "editing" &&
+              current.syncState !== "conflict")
+          ) {
+            throw new DraftRepositoryError(
+              "conflict",
+              "This draft changed. Reopen it before discarding it.",
+            );
+          }
           await table.delete(keyFor(roundId));
         }),
       );

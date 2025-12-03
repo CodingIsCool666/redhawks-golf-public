@@ -111,3 +111,26 @@ export type NewRoundDraft = RoundDraftContent &
     RoundDraft,
     "seasonId" | "roundId" | "baseResultRevision" | "baseDetailRevision"
   >;
+
+export function validateDraftSubmission(draft: RoundDraft) {
+  const detail =
+    draft.draftDetail.mode === "quick"
+      ? draft.draftDetail
+      : {
+          ...draft.draftDetail,
+          reportedGross: Object.values(draft.draftDetail.holes).reduce(
+            (sum, hole) => sum + (hole.strokes ?? 0),
+            0,
+          ),
+        };
+  return practiceSubmissionSchema.safeParse({
+    roundId: draft.roundId,
+    playerId: draft.uid,
+    seasonId: draft.seasonId,
+    playedOn: draft.playedOn,
+    courseSnapshot: draft.courseSnapshot,
+    baseResultRevision: draft.baseResultRevision,
+    baseDetailRevision: draft.baseDetailRevision,
+    detail,
+  });
+}
