@@ -45,11 +45,17 @@ Practice result and detail revisions start at one and advance together. A termin
 
 The emulator enforces a 1,000-expression Rules budget. Practice Rules enforce ownership, active-season writes, revisions, server audit timestamps, gross agreement, basic quick count pairs and exact allowed fields on every detailed hole. Zod checks the nested values, exact segment mapping, full stroke sum and cross-stat consistency before writing and again on reads. A direct write with inconsistent hole arithmetic can fit the Rules shape. The practice repository counts such a record for review and excludes it from analytics. The official-result decoder also validates player detail separately from the coach-confirmed total. Players have no write access to official slots in M2.
 
+## M3 foreground draft access
+
+**ADR-025, 2026-11-29.** Keep local practice drafts accessible during a connection loss in the running player tab after the server has confirmed that account’s active membership. The workspace switches to device drafts while membership is unconfirmed. New round setup, synced history, stats and submission wait for the server check. Coach views still require confirmed membership. A confirmed revocation or identity change closes the workspace. This uses the last confirmed membership in memory and adds no persistent identity records. The post-reload offline identity policy and installed-device checks are deferred to M7. No Firestore schema or Rules migration is required.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
 
 Players reported that logging feels like extra work, they often forget to do it, and they usually remember only the total score. For M3, put score-only entry on the shortest path and let the player save with optional stats unset. Test the actual entry time and the player's ability to find the saved round before adding more inputs.
+
+The M3 editor defaults to the total score, keeps optional counts collapsed and offers hole-by-hole entry during setup. The separate entry paths follow workflows described in the public help for [18Birdies](https://help.18birdies.com/article/51-entering-a-past-round) and [TheGrint](https://thegrint.com/help/how-to-post-a-score).
 
 The owner found the sample UI visually generic. Review the product layout as one design pass with the first working practice slice. Establish a mobile score-entry hierarchy with the score control and save state in view, and a coach layout that makes player comparisons scannable in one aligned workspace. Use shared typography, spacing and interaction states. Review rendered loading, empty, error and populated screens at phone and laptop widths before advancing.
 

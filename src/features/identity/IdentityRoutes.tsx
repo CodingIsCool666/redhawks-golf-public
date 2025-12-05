@@ -1,9 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+  ChartNoAxesColumnIncreasing,
+  ClipboardList,
+  House,
+} from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Link,
   Navigate,
@@ -12,9 +13,12 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import type { CourseLibrary } from "../../application/golf/repositories";
-import { demoTeamId } from "../../application/identity/repository";
+import type {
+  CourseLibrary,
+  PracticeRepository,
+} from "../../application/golf/repositories";
 import type { IdentityRepository } from "../../application/identity/repository";
+import { practiceIdSchema } from "../../domain/golf/values";
 import type { Member } from "../../domain/identity/schemas";
 import { CourseWorkspace } from "../courses/CourseWorkspace";
 import type {
@@ -30,21 +34,42 @@ import { useIdentityRecord } from "./useIdentityRecord";
 type SessionState =
   | { status: "loading" | "unavailable" }
   | { status: "ready"; session: AuthSession | null };
+const PracticeRoutes = lazy(async () => ({
+  default: (await import("../practice/PracticeRoutes")).PracticeRoutes,
+}));
+const CoachPerformance = lazy(async () => ({
+  default: (await import("../practice/CoachPerformance")).CoachPerformance,
+}));
 const memberPaths = new Set([
   "/player/home",
+  "/player/rounds",
+  "/player/rounds/new",
+  "/player/stats",
   "/coach/overview",
   "/coach/members",
   "/coach/courses",
 ]);
 
+function isMemberPath(path: unknown): path is string {
+  return (
+    typeof path === "string" &&
+    (memberPaths.has(path) ||
+      (path.startsWith("/player/rounds/") &&
+        practiceIdSchema.safeParse(path.slice("/player/rounds/".length))
+          .success))
+  );
+}
+
 export function IdentityRoutes({
   auth,
   repository,
   courses,
+  practice,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
+  practice: PracticeRepository;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -54,9 +79,9 @@ export function IdentityRoutes({
     previous && typeof previous === "object" && "returnTo" in previous
       ? previous.returnTo
       : undefined;
-  const returnTo = memberPaths.has(location.pathname)
+  const returnTo = isMemberPath(location.pathname)
     ? location.pathname
-    : typeof remembered === "string" && memberPaths.has(remembered)
+    : isMemberPath(remembered)
       ? remembered
       : undefined;
 
@@ -131,6 +156,7 @@ export function IdentityRoutes({
       repository={repository}
       auth={auth}
       courses={courses}
+      practice={practice}
     />
   );
 }
@@ -141,15 +167,41 @@ function VerifiedAccess({
   repository,
   auth,
   courses,
+  practice,
 }: {
   uid: string;
   returnTo: string | undefined;
   repository: IdentityRepository;
   auth: AuthService;
   courses: CourseLibrary;
+  practice: PracticeRepository;
 }) {
-  const { state, retry } = useIdentityRecord(uid, repository.watchMember);
+  const { state, lastReady, retry } = useIdentityRecord(
+    uid,
+    repository.watchMember,
+  );
   const [error, setError] = useState("");
+  const localOnly = state.status !== "ready";
+  const confirmed =
+    state.status === "ready"
+      ? state.value
+      : lastReady?.role === "player"
+        ? lastReady
+        : null;
+  if (confirmed?.uid === uid && confirmed.status === "active") {
+    return (
+      <AuthorizedWorkspace
+        key={confirmed.role}
+        member={confirmed}
+        returnTo={returnTo}
+        repository={repository}
+        auth={auth}
+        courses={courses}
+        practice={practice}
+        localOnly={localOnly}
+      />
+    );
+  }
   if (state.status === "loading")
     return (
       <IdentityFrame title="Checking team access">
@@ -179,18 +231,6 @@ function VerifiedAccess({
       </IdentityFrame>
     );
   }
-  if (state.value?.status === "active") {
-    return (
-      <AuthorizedWorkspace
-        key={state.value.role}
-        member={state.value}
-        returnTo={returnTo}
-        repository={repository}
-        auth={auth}
-        courses={courses}
-      />
-    );
-  }
   return (
     <ApplicantAccess
       uid={uid}
@@ -207,12 +247,16 @@ function AuthorizedWorkspace({
   repository,
   auth,
   courses,
+  practice,
+  localOnly,
 }: {
   member: Member;
   returnTo: string | undefined;
   repository: IdentityRepository;
   auth: AuthService;
   courses: CourseLibrary;
+  practice: PracticeRepository;
+  localOnly: boolean;
 }) {
   const [queryClient] = useState(
     () =>
@@ -221,8 +265,10 @@ function AuthorizedWorkspace({
       }),
   );
   const [error, setError] = useState("");
+  const { pathname } = useLocation();
+  const isEntering = pathname.startsWith("/player/rounds/");
   const isCoach = member.role === "coach";
-  const home = isCoach ? "/coach/members" : "/player/home";
+  const home = isCoach ? "/coach/overview" : "/player/home";
   const known = returnTo?.startsWith(isCoach ? "/coach/" : "/player/")
     ? returnTo
     : undefined;
@@ -258,8 +304,11 @@ function AuthorizedWorkspace({
             />
           </div>
         </div>
-        {isCoach && (
+        {isCoach ? (
           <nav className="workspace-subnav" aria-label="Coach workspace">
+            <NavLink to="/coach/overview" className="nav-link">
+              Performance
+            </NavLink>
             <NavLink to="/coach/members" className="nav-link">
               Team access
             </NavLink>
@@ -267,9 +316,34 @@ function AuthorizedWorkspace({
               Course library
             </NavLink>
           </nav>
+        ) : (
+          <nav
+            className="workspace-subnav player-navigation"
+            aria-label="Player workspace"
+            data-entry={isEntering ? "true" : undefined}
+          >
+            <NavLink to="/player/home" className="nav-link">
+              <House size={18} aria-hidden="true" />
+              Home
+            </NavLink>
+            <NavLink to="/player/rounds" className="nav-link">
+              <ClipboardList size={18} aria-hidden="true" />
+              Rounds
+            </NavLink>
+            <NavLink to="/player/stats" className="nav-link">
+              <ChartNoAxesColumnIncreasing size={18} aria-hidden="true" />
+              Stats
+            </NavLink>
+          </nav>
         )}
       </header>
-      <main className="workspace-content" id="main-content" tabIndex={-1}>
+      <main
+        className={
+          isCoach ? "workspace-content" : "workspace-content player-content"
+        }
+        id="main-content"
+        tabIndex={-1}
+      >
         {error && (
           <p className="identity-error" role="alert">
             {error}
@@ -277,12 +351,40 @@ function AuthorizedWorkspace({
         )}
         <Routes>
           <Route
-            path="/player/home"
+            path="/player/*"
             element={
               isCoach ? (
                 denied()
               ) : (
-                <PlayerAccess uid={member.uid} repository={repository} />
+                <Suspense
+                  fallback={<p role="status">Opening your workspace…</p>}
+                >
+                  <PracticeRoutes
+                    uid={member.uid}
+                    identity={repository}
+                    courses={courses}
+                    practice={practice}
+                    localOnly={localOnly}
+                  />
+                </Suspense>
+              )
+            }
+          />
+          <Route
+            path="/coach/overview"
+            element={
+              isCoach ? (
+                <Suspense
+                  fallback={<p role="status">Opening player performance…</p>}
+                >
+                  <CoachPerformance
+                    uid={member.uid}
+                    identity={repository}
+                    rounds={practice}
+                  />
+                </Suspense>
+              ) : (
+                denied()
               )
             }
           />
@@ -310,55 +412,5 @@ function AuthorizedWorkspace({
         </Routes>
       </main>
     </QueryClientProvider>
-  );
-}
-
-function PlayerAccess({
-  uid,
-  repository,
-}: {
-  uid: string;
-  repository: IdentityRepository;
-}) {
-  const access = useQuery({
-    queryKey: ["identity", demoTeamId, uid, "team"],
-    queryFn: () => repository.getTeamContext(),
-  });
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <p className="page-context">
-            {access.data?.season?.name ?? "Player workspace"}
-          </p>
-          <h1>My team</h1>
-        </div>
-      </div>
-      <section className="panel player-access-panel">
-        {access.isPending ? (
-          <p role="status">Loading your team…</p>
-        ) : access.isError ? (
-          <>
-            <h2>Team details unavailable</h2>
-            <p className="identity-copy">
-              Check your connection and try again.
-            </p>
-            <button
-              className="button button-primary"
-              onClick={() => void access.refetch()}
-            >
-              Try again
-            </button>
-          </>
-        ) : (
-          <>
-            <h2>{access.data.team.name}</h2>
-            <p className="identity-copy">
-              Your coach approved your team access.
-            </p>
-          </>
-        )}
-      </section>
-    </>
   );
 }
