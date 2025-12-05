@@ -1,0 +1,253 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Plus } from "lucide-react";
+import { useMemo } from "react";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
+import type {
+  CourseLibrary,
+  PracticeRepository,
+} from "../../application/golf/repositories";
+import { demoTeamId } from "../../application/identity/repository";
+import type { IdentityRepository } from "../../application/identity/repository";
+import { DraftScore } from "./DraftScore";
+import { PracticeHistory } from "./PracticeHistory";
+import { LatestPractice, PracticeStats } from "./PracticeStats";
+import { RoundSetup } from "./RoundSetup";
+import { GolfDate } from "./ScorecardSummary";
+import { practiceDrafts } from "./practiceDrafts";
+import type { PracticeDrafts } from "./practiceDrafts";
+import { practiceDraftKey } from "./practiceQueryKeys";
+import { usePracticeSync } from "./usePracticeSync";
+import "./practice.css";
+
+export function PracticeRoutes({
+  uid,
+  identity,
+  courses,
+  practice,
+  localOnly,
+}: {
+  uid: string;
+  identity: IdentityRepository;
+  courses: CourseLibrary;
+  practice: PracticeRepository;
+  localOnly: boolean;
+}) {
+  const drafts = useMemo(() => practiceDrafts(uid), [uid]);
+  const retry = usePracticeSync(uid, drafts, practice, !localOnly);
+  const access = useQuery({
+    queryKey: ["identity", demoTeamId, uid, "team"],
+    queryFn: () => identity.getTeamContext(),
+    enabled: !localOnly,
+  });
+  const active =
+    !localOnly && access.data?.team.activeSeasonId && access.data.season
+      ? {
+          ...access.data,
+          season: access.data.season,
+          seasonId: access.data.team.activeSeasonId,
+        }
+      : null;
+  return (
+    <>
+      {localOnly && (
+        <p className="local-only-banner" role="status">
+          Team connection unavailable. You can still edit drafts on this device.
+        </p>
+      )}
+      <Routes>
+        <Route
+          path="home"
+          element={
+            <>
+              <header className="practice-heading">
+                <div>
+                  {active && (
+                    <p className="practice-overline">{active.season.name}</p>
+                  )}
+                  <h1>My team</h1>
+                </div>
+                {active && <LogRoundLink />}
+              </header>
+              {!localOnly && access.isPending && (
+                <p role="status">Loading your team…</p>
+              )}
+              {!localOnly && access.isError && (
+                <p role="alert">
+                  Team details couldn’t be loaded.{" "}
+                  <button
+                    className="text-link"
+                    onClick={() => void access.refetch()}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!localOnly && access.data && (
+                <section
+                  className="practice-intro"
+                  aria-labelledby="player-team-name"
+                >
+                  <div>
+                    <h2 id="player-team-name">{access.data.team.name}</h2>
+                    <p>Your coach approved your team access.</p>
+                  </div>
+                  {!active && (
+                    <p>Round logging opens when your coach starts a season.</p>
+                  )}
+                </section>
+              )}
+              <DraftList uid={uid} drafts={drafts} />
+              {active && (
+                <LatestPractice
+                  uid={uid}
+                  seasonId={active.seasonId}
+                  rounds={practice}
+                />
+              )}
+            </>
+          }
+        />
+        <Route
+          path="rounds"
+          element={
+            <>
+              <header className="practice-heading">
+                <h1>Rounds</h1>
+                {active && <LogRoundLink />}
+              </header>
+              <DraftList uid={uid} drafts={drafts} />
+              {active && (
+                <PracticeHistory
+                  uid={uid}
+                  seasonId={active.seasonId}
+                  rounds={practice}
+                />
+              )}
+            </>
+          }
+        />
+        <Route
+          path="stats"
+          element={
+            <>
+              <header className="practice-heading">
+                <h1>My stats</h1>
+                {active && <LogRoundLink />}
+              </header>
+              {active && (
+                <PracticeStats
+                  uid={uid}
+                  seasonId={active.seasonId}
+                  rounds={practice}
+                />
+              )}
+            </>
+          }
+        />
+        <Route
+          path="rounds/new"
+          element={
+            active ? (
+              <RoundSetup
+                key={active.seasonId}
+                uid={uid}
+                seasonId={active.seasonId}
+                team={active.team}
+                season={active.season}
+                courses={courses}
+                drafts={drafts}
+              />
+            ) : (
+              <section className="entry-shell">
+                <h1>Log a round</h1>
+                <p role="status">
+                  {access.isPending
+                    ? "Checking the active season…"
+                    : "A connection and an active season are needed to start a round."}
+                </p>
+                {access.isError && (
+                  <button
+                    className="button button-secondary"
+                    onClick={() => void access.refetch()}
+                  >
+                    Try again
+                  </button>
+                )}
+                <Link className="text-link" to="/player/rounds">
+                  Back to rounds
+                </Link>
+              </section>
+            )
+          }
+        />
+        <Route
+          path="rounds/:roundId"
+          element={
+            <DraftScore
+              uid={uid}
+              drafts={drafts}
+              rounds={practice}
+              activeSeasonId={active?.seasonId ?? null}
+              localOnly={localOnly}
+              retry={retry}
+            />
+          }
+        />
+        <Route path="*" element={<Navigate to="/player/home" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+function LogRoundLink() {
+  return (
+    <Link className="button button-primary" to="/player/rounds/new">
+      <Plus size={17} aria-hidden="true" />
+      Log a round
+    </Link>
+  );
+}
+
+function DraftList({ uid, drafts }: { uid: string; drafts: PracticeDrafts }) {
+  const list = useQuery({
+    queryKey: practiceDraftKey(uid),
+    queryFn: drafts.list,
+    networkMode: "always",
+  });
+  if (list.isPending)
+    return <p role="status">Checking this device for drafts…</p>;
+  if (list.isError)
+    return (
+      <p role="alert">
+        Drafts couldn’t be opened on this device.{" "}
+        <button className="text-link" onClick={() => void list.refetch()}>
+          Try again
+        </button>
+      </p>
+    );
+  if (list.data.length === 0) return null;
+  return (
+    <section className="practice-drafts" aria-labelledby="draft-list-title">
+      <h2 id="draft-list-title">In progress</h2>
+      <ul className="practice-list">
+        {list.data.map((draft) => (
+          <li key={draft.roundId}>
+            <Link className="draft-row" to={"/player/rounds/" + draft.roundId}>
+              <div>
+                <strong>{draft.courseSnapshot.courseName}</strong>
+                <span>
+                  {draft.courseSnapshot.length} holes ·{" "}
+                  <GolfDate value={draft.playedOn} />
+                </span>
+              </div>
+              <span className="draft-row-action">
+                {draft.syncState === "editing" ? "Resume" : "View"}{" "}
+                <ArrowRight size={17} aria-hidden="true" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

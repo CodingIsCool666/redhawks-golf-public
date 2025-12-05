@@ -1,5 +1,8 @@
 import { Route, Routes } from "react-router-dom";
-import type { CourseLibrary } from "../application/golf/repositories";
+import type {
+  CourseLibrary,
+  PracticeRepository,
+} from "../application/golf/repositories";
 import type { IdentityRepository } from "../application/identity/repository";
 import { IdentityRoutes } from "../features/identity/IdentityRoutes";
 import type { AuthService } from "../infrastructure/firebase/authService";
@@ -9,10 +12,12 @@ export function App({
   auth,
   repository,
   courses,
+  practice,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
+  practice: PracticeRepository;
 }) {
   return (
     <Routes>
@@ -24,6 +29,7 @@ export function App({
             auth={auth}
             repository={repository}
             courses={courses}
+            practice={practice}
           />
         }
       />

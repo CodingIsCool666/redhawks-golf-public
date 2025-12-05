@@ -57,7 +57,7 @@ export function ApplicantAccess({
     void updateRequest("submit", name.data);
   }
 
-  if (state.status === "loading") {
+  if (state.status === "loading" && !revoked) {
     return (
       <IdentityFrame title="Checking team access">
         <p role="status">Loading your request…</p>
@@ -75,16 +75,16 @@ export function ApplicantAccess({
     return <Navigate to={route} replace />;
 
   const title =
-    state.status === "unavailable"
-      ? "Team access unavailable"
-      : pending
-        ? "Request pending"
-        : denied
-          ? "Request declined"
-          : canApply
-            ? "Request team access"
-            : revoked
-              ? "Access revoked"
+    revoked && !pending && !canApply
+      ? "Access revoked"
+      : state.status === "unavailable"
+        ? "Team access unavailable"
+        : pending
+          ? "Request pending"
+          : denied
+            ? "Request declined"
+            : canApply
+              ? "Request team access"
               : "Checking approval";
 
   return (
@@ -112,8 +112,7 @@ export function ApplicantAccess({
           </button>
         </>
       )}
-      {(denied ||
-        (revoked && !pending && !canApply && state.status === "ready")) && (
+      {(denied || (revoked && !pending && !canApply)) && (
         <p className="identity-copy">
           Ask your coach to reopen your request if you should have access.
         </p>

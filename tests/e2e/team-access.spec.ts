@@ -49,11 +49,30 @@ async function fillCredentials(page: Page, email: string, password: string) {
   await page.getByLabel("Password", { exact: true }).fill(password);
 }
 
-test("verified applicant needs coach approval and loses access when revoked", async ({
+async function playHoles(page: Page, first: number, scores: number[]) {
+  for (const [index, strokes] of scores.entries()) {
+    await expect(
+      page.getByRole("heading", {
+        name: "Hole " + (first + index),
+        exact: true,
+      }),
+    ).toBeVisible();
+    const score = page.getByRole("spinbutton", {
+      name: "Strokes",
+      exact: true,
+    });
+    await score.fill(String(strokes));
+    await score.press("Enter");
+  }
+}
+
+test("coach approval permits practice logging and revocation closes access", async ({
   page,
   browser,
   baseURL,
 }, testInfo) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(12_000);
   const password = process.env.REDHAWKS_E2E_PASSWORD;
   if (!password)
     throw new Error("The emulator fixture password was not initialized.");
@@ -63,6 +82,9 @@ test("verified applicant needs coach approval and loses access when revoked", as
   await page.goto("/coach/members");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Create an account" }),
+  ).toBeVisible();
   await fillCredentials(page, email, password);
   await page.getByRole("button", { name: "Create an account" }).click();
   await expect(
@@ -87,7 +109,10 @@ test("verified applicant needs coach approval and loses access when revoked", as
     page.getByRole("heading", { name: "Request pending" }),
   ).toBeVisible();
 
-  const coachContext = await browser.newContext({ baseURL });
+  const coachContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 900 },
+  });
   try {
     const coach = await coachContext.newPage();
     await coach.goto("/coach/members");
@@ -101,12 +126,207 @@ test("verified applicant needs coach approval and loses access when revoked", as
     await expect(
       page.getByText("Your coach approved your team access."),
     ).toBeVisible({ timeout: 12_000 });
+    await page
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Stats" })
+      .click();
+    await expect(
+      page.getByText("No 18-hole rounds in this view."),
+    ).toBeVisible();
+
+    const logStarted = Date.now();
+    await page.getByRole("link", { name: "Log a round" }).click();
+    await expect(
+      page.getByRole("radio", { name: "Total score" }),
+    ).toBeChecked();
+    await page
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption("$other");
+    await page.getByLabel("Course name").fill("Pecan Run");
+    await page
+      .getByRole("combobox", { name: "Holes played" })
+      .selectOption("full18");
+    await page.getByRole("button", { name: "Continue to score" }).click();
+    await page.getByRole("spinbutton", { name: "Total strokes" }).fill("76");
+    await page.getByRole("button", { name: "Review round" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Review round" }),
+    ).toBeVisible();
+    await testInfo.attach("total-entry-timing", {
+      body: JSON.stringify({ millisecondsToReview: Date.now() - logStarted }),
+      contentType: "application/json",
+    });
+    await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("spinbutton", { name: "Total strokes" }),
+    ).toHaveValue("76", { timeout: 12_000 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath("practice-total.png"),
+      fullPage: true,
+    });
+
+    await page.getByRole("button", { name: "Review round" }).click();
+    await page.context().setOffline(true);
+    try {
+      await page
+        .getByRole("button", { name: "Save round", exact: true })
+        .click();
+      await expect(
+        page.getByText("Saved on this device. Waiting to sync."),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Saved to the team", { exact: true }),
+      ).toHaveCount(0);
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await expect(
+      page.getByText("Saved to the team", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Edit score", exact: true }).click();
+    await page.getByRole("spinbutton", { name: "Total strokes" }).fill("74");
+    await page.getByText("Add round stats", { exact: false }).click();
+    const gir = page.getByRole("group", { name: "Greens in regulation" });
+    await gir.getByRole("spinbutton", { name: "Hit", exact: true }).fill("8");
+    await page.getByRole("button", { name: "Review round" }).click();
+    await expect(page.getByRole("alert")).toContainText("enter both numbers");
+    await gir.getByRole("spinbutton", { name: "Recorded holes" }).fill("12");
+    await page.getByRole("button", { name: "Review round" }).click();
+    await page.getByRole("button", { name: "Save round", exact: true }).click();
+    await expect(
+      page.getByText("Saved to the team", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("8 of 12", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.screenshot({
+      path: testInfo.outputPath("practice-saved.png"),
+      fullPage: true,
+    });
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Rounds", exact: true })
+      .click();
+    await expect(page.getByRole("link", { name: /Pecan Run/ })).toHaveCount(1);
+
+    await page.getByRole("link", { name: "Log a round" }).click();
+    await page
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption("$other");
+    await page.getByLabel("Course name").fill("Juniper Nine");
+    await page
+      .getByRole("combobox", { name: "Holes played" })
+      .selectOption("back9");
+    await page.getByRole("radio", { name: "Hole by hole" }).check();
+    await page.getByLabel("Pars in hole order").fill("4 5 3 4 4 5 3 4 4");
+    await page.getByRole("button", { name: "Continue to score" }).click();
+    await expect(page.getByRole("heading", { name: "Hole 10" })).toBeVisible();
+    await page
+      .getByRole("spinbutton", { name: "Strokes", exact: true })
+      .fill("4");
+    await page
+      .getByRole("spinbutton", { name: "Putts", exact: true })
+      .fill("0");
+    await page.getByRole("button", { name: "Next hole" }).click();
+    await expect(page.getByRole("heading", { name: "Hole 11" })).toBeVisible();
+    await page.getByRole("button", { name: "Previous" }).click();
+    await expect(
+      page.getByRole("spinbutton", { name: "Putts", exact: true }),
+    ).toHaveValue("0");
+    await page.getByRole("button", { name: "Next hole" }).click();
+    await playHoles(page, 11, [5, 3, 4, 4, 5, 3, 4, 4]);
+    await expect(
+      page.getByRole("table", { name: "Hole scores" }).getByRole("row"),
+    ).toHaveCount(10);
+    await page.getByRole("button", { name: "Save round", exact: true }).click();
+    await expect(
+      page.getByText("Saved to the team", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Rounds", exact: true })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Stats" })
+      .click();
+    await expect(page.getByText("66.7%", { exact: true })).toBeVisible();
+    await expect(page.getByText("74.0", { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath("player-stats.png"),
+    });
+    await page.getByRole("button", { name: "9 holes", exact: true }).click();
+    await expect(page.getByText("36.0", { exact: true })).toBeVisible();
+
+    await coach.getByRole("link", { name: "Performance", exact: true }).click();
+    const playerRow = coach
+      .getByRole("row")
+      .filter({ has: coach.getByRole("button", { name, exact: true }) });
+    await expect(
+      playerRow.getByRole("cell", { name: "74.0", exact: true }),
+    ).toBeVisible({ timeout: 12_000 });
+    await coach.screenshot({
+      path: testInfo.outputPath("coach-performance.png"),
+      fullPage: true,
+    });
+    await playerRow.getByRole("button", { name, exact: true }).click();
+    await expect(coach.getByText("66.7%", { exact: true })).toBeVisible();
+
+    await page
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Rounds" })
+      .click();
+    await page.getByRole("link", { name: /Juniper Nine/ }).click();
+    await page
+      .getByRole("button", { name: "Delete round", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Confirm deletion" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Rounds", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Juniper Nine/ })).toHaveCount(
+      0,
+    );
+
+    await page.getByRole("link", { name: "Log a round" }).click();
+    await page
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption("$other");
+    await page.getByLabel("Course name").fill("Elm Creek");
+    await page
+      .getByRole("combobox", { name: "Holes played" })
+      .selectOption("full18");
+    await page.getByRole("radio", { name: "Hole by hole" }).check();
+    const ninePars = [4, 5, 3, 4, 4, 5, 3, 4, 4];
+    const fullPars = [...ninePars, ...ninePars];
+    await page.getByLabel("Pars in hole order").fill(fullPars.join(" "));
+    await page.getByRole("button", { name: "Continue to score" }).click();
+    await playHoles(page, 1, fullPars);
+    await expect(
+      page.getByRole("table", { name: "Hole scores" }).getByRole("row"),
+    ).toHaveCount(19);
+    await page.getByRole("button", { name: "Save round", exact: true }).click();
+    await expect(
+      page.getByText("Saved to the team", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
 
     await page.goto("/coach/members");
     await expect(
       page.getByRole("heading", { name: "Coach access required" }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Return to team home" }).click();
+    await coach.getByRole("link", { name: "Team access", exact: true }).click();
     await coach
       .getByRole("button", { name: "Revoke access for " + name })
       .click();

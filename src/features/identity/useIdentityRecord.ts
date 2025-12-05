@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { IdentityRead } from "../../application/identity/repository";
 
 export function useIdentityRecord<T>(
@@ -8,9 +8,19 @@ export function useIdentityRecord<T>(
     receive: (result: IdentityRead<T>) => void,
   ) => () => void,
 ) {
-  const [state, setState] = useState<IdentityRead<T> | { status: "loading" }>({
-    status: "loading",
-  });
+  const [{ state, lastReady }, setRead] = useState<{
+    state: IdentityRead<T> | { status: "loading" };
+    lastReady: T | null;
+  }>({ state: { status: "loading" }, lastReady: null });
+  const setState = useCallback(
+    (next: IdentityRead<T> | { status: "loading" }) => {
+      setRead((previous) => ({
+        state: next,
+        lastReady: next.status === "ready" ? next.value : previous.lastReady,
+      }));
+    },
+    [],
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -32,10 +42,11 @@ export function useIdentityRecord<T>(
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
     };
-  }, [uid, watch, attempt]);
+  }, [uid, watch, attempt, setState]);
 
   return {
     state,
+    lastReady,
     retry() {
       setState({ status: "loading" });
       setAttempt((value) => value + 1);
