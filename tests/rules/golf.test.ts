@@ -28,11 +28,14 @@ import { copyCourseSnapshot } from "../../src/domain/golf/course";
 import { golfMetrics } from "../../src/domain/golf/metrics";
 import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
 import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLibrary";
+import { createEventRepository } from "../../src/infrastructure/firebase/eventRepository";
 import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
 import {
+  fixtureDate,
   fixtureDetailed,
   fixtureSeason,
   fixtureSegment,
+  fixtureSnapshot,
   fixtureSubmission,
 } from "../fixtures/golf";
 
@@ -529,4 +532,252 @@ it("lets the coach manage course versions while rounds keep their played snapsho
     getDocFromServer(doc(playerDb, "teams", team, "tees", teeId)),
   );
   await assertFails(deleteDoc(doc(courses, courseId)));
+});
+
+it("limits event writes and lists to verified coaches while exposing exact safe metadata to active members", async () => {
+  const db = dbFor(coach);
+  const playerDb = dbFor(player);
+  const events = createEventRepository(db, team);
+  const input = { name: "Fall Invitational", type: "tournament" } as const;
+  const id = "fall-invitational";
+  const event = (client: typeof db) => doc(client, "teams", team, "events", id);
+  const raw = {
+    ...input,
+    seasonId: fixtureSeason,
+    status: "open",
+    format: "individualStrokePlay",
+    schemaVersion: 1,
+    createdBy: player,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  await assertFails(setDoc(event(playerDb), raw));
+  await events.saveEvent(coach, id, fixtureSeason, input, null);
+  const opened = await events.getEvent(id);
+  if (!opened) throw new Error("Event fixture missing.");
+  await assertSucceeds(getDocFromServer(event(playerDb)));
+  await assertFails(getDocFromServer(event(dbFor(player, false))));
+  await assertFails(getDocFromServer(event(dbFor("golf-applicant"))));
+  await assertFails(getDocFromServer(event(dbFor("golf-revoked"))));
+  await assertFails(getDocFromServer(event(dbFor("foreign-coach"))));
+  await assertFails(
+    getDocsFromServer(
+      query(collection(playerDb, "teams", team, "events"), limit(10)),
+    ),
+  );
+  await assertFails(getDocsFromServer(collection(db, "teams", team, "events")));
+  await assertFails(
+    updateDoc(event(db), {
+      expectedPlayerIds: [player],
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(event(db), { type: "qualifier", updatedAt: serverTimestamp() }),
+  );
+  await assertFails(
+    setDoc(doc(db, "teams", team, "events", "archived-event"), {
+      ...raw,
+      seasonId: "golf-archive",
+      createdBy: coach,
+    }),
+  );
+  await assertFails(deleteDoc(event(db)));
+
+  await events.saveEvent(
+    coach,
+    id,
+    fixtureSeason,
+    { ...input, name: "Clay Ridge Invitational" },
+    opened.updatedAt,
+  );
+  await expect(
+    events.saveEvent(
+      coach,
+      id,
+      fixtureSeason,
+      { ...input, name: "Old edit" },
+      opened.updatedAt,
+    ),
+  ).rejects.toMatchObject({ code: "conflict" });
+  const renamed = await events.getEvent(id);
+  if (!renamed) throw new Error("Renamed event fixture missing.");
+  await events.setStatus({ kind: "event", id }, "closed", renamed.updatedAt);
+  await assertFails(
+    updateDoc(event(db), { name: "Closed edit", updatedAt: serverTimestamp() }),
+  );
+  await assertFails(
+    updateDoc(event(db), { status: "cancelled", updatedAt: serverTimestamp() }),
+  );
+  const closed = await events.getEvent(id);
+  if (!closed) throw new Error("Closed event fixture missing.");
+  await events.setStatus({ kind: "event", id }, "open", closed.updatedAt);
+  expect((await events.listEvents(fixtureSeason, null)).records).toContainEqual(
+    expect.objectContaining({
+      id,
+      name: "Clay Ridge Invitational",
+      status: "open",
+    }),
+  );
+});
+
+it("orders same-day event rounds and checks exact tee versions and snapshots", async () => {
+  const db = dbFor(coach);
+  const playerDb = dbFor(player);
+  const events = createEventRepository(db, team);
+  const courses = createCourseLibrary(db, team);
+  const parentId = "two-round-qualifier";
+  const courseId = "cypress-links";
+  const teeId = "cypress-blue";
+  const tee = {
+    courseId,
+    label: "Blue tees",
+    ratingCategory: "Sample category",
+    active: true,
+    segments: {
+      full18: fixtureSegment("full18"),
+      back9: fixtureSegment("back9"),
+    },
+  };
+  const setup = {
+    sequence: 1,
+    playedOn: fixtureDate,
+    tee: { courseId, teeId, segmentKey: "full18", teeVersion: 1 },
+  };
+  await courses.saveCourse(
+    coach,
+    courseId,
+    { name: "Cypress Links", active: true },
+    null,
+  );
+  await courses.saveTee(coach, teeId, tee, null);
+  await events.saveEvent(
+    coach,
+    parentId,
+    fixtureSeason,
+    { name: "Two-round Qualifier", type: "qualifier" },
+    null,
+  );
+  await events.saveRound(
+    coach,
+    "second-round",
+    parentId,
+    { ...setup, sequence: 2, tee: { ...setup.tee, segmentKey: "back9" } },
+    null,
+  );
+  await events.saveRound(coach, "first-round", parentId, setup, null);
+
+  const page = await events.listRounds(parentId, null);
+  expect(page.invalidCount).toBe(0);
+  expect(
+    page.records.map((round) => [round.id, round.sequence, round.playedOn]),
+  ).toEqual([
+    ["first-round", 1, fixtureDate],
+    ["second-round", 2, fixtureDate],
+  ]);
+  expect(page.records[1]?.courseSnapshot.holeNumbers[0]).toBe(10);
+  const first = page.records[0];
+  if (!first) throw new Error("Event round fixture missing.");
+  const current = doc(db, "teams", team, "eventRounds", first.id);
+  await assertSucceeds(
+    getDocFromServer(doc(playerDb, "teams", team, "eventRounds", first.id)),
+  );
+  await assertFails(
+    updateDoc(doc(playerDb, "teams", team, "eventRounds", first.id), {
+      sequence: 3,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(current, {
+      eventId: "fall-invitational",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(current, {
+      playedOn: "2027-01-01",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(current, {
+      setupLockedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(current, {
+      playedOn: "2026-09-31",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(current, {
+      "courseSnapshot.slopeRating": 155,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(current, {
+      "courseSnapshot.teeLabel": "Incorrect tee",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(deleteDoc(current));
+
+  await courses.saveTee(coach, teeId, { ...tee, label: "Renamed tees" }, 1);
+  await expect(
+    events.saveRound(coach, "stale-tee", parentId, setup, null),
+  ).rejects.toMatchObject({ code: "conflict" });
+  await events.saveRound(
+    coach,
+    first.id,
+    parentId,
+    { ...setup, playedOn: "2026-09-23", tee: null },
+    first.updatedAt,
+  );
+  const updated = (await events.listRounds(parentId, null)).records[0];
+  expect(updated).toMatchObject({
+    playedOn: "2026-09-23",
+    courseSnapshot: { teeLabel: "Blue tees", teeVersion: 1 },
+  });
+  if (!updated) throw new Error("Updated event round fixture missing.");
+  await events.setStatus(
+    { kind: "round", id: updated.id },
+    "cancelled",
+    updated.updatedAt,
+  );
+  await assertFails(
+    updateDoc(current, { sequence: 4, updatedAt: serverTimestamp() }),
+  );
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, "teams", team, "events", parentId), {
+    status: "closed",
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, "teams", team, "eventRounds", "during-close"), {
+    schemaVersion: 1,
+    createdBy: coach,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    eventId: parentId,
+    seasonId: fixtureSeason,
+    sequence: 3,
+    playedOn: fixtureDate,
+    status: "open",
+    setupLockedAt: null,
+    courseSnapshot: {
+      ...fixtureSnapshot(),
+      courseId,
+      courseName: "Cypress Links",
+      teeId,
+      teeLabel: "Renamed tees",
+      teeVersion: 2,
+    },
+  });
+  await assertFails(batch.commit());
+  expect((await events.getEvent(parentId))?.status).toBe("open");
 });

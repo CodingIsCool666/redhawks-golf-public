@@ -15,10 +15,11 @@ import {
 } from "react-router-dom";
 import type {
   CourseLibrary,
+  EventRepository,
   PracticeRepository,
 } from "../../application/golf/repositories";
 import type { IdentityRepository } from "../../application/identity/repository";
-import { practiceIdSchema } from "../../domain/golf/values";
+import { eventIdSchema, practiceIdSchema } from "../../domain/golf/values";
 import type { Member } from "../../domain/identity/schemas";
 import { CourseWorkspace } from "../courses/CourseWorkspace";
 import type {
@@ -40,12 +41,16 @@ const PracticeRoutes = lazy(async () => ({
 const CoachPerformance = lazy(async () => ({
   default: (await import("../practice/CoachPerformance")).CoachPerformance,
 }));
+const CoachEvents = lazy(async () => ({
+  default: (await import("../events/CoachEvents")).CoachEvents,
+}));
 const memberPaths = new Set([
   "/player/home",
   "/player/rounds",
   "/player/rounds/new",
   "/player/stats",
   "/coach/overview",
+  "/coach/events",
   "/coach/members",
   "/coach/courses",
 ]);
@@ -56,7 +61,9 @@ function isMemberPath(path: unknown): path is string {
     (memberPaths.has(path) ||
       (path.startsWith("/player/rounds/") &&
         practiceIdSchema.safeParse(path.slice("/player/rounds/".length))
-          .success))
+          .success) ||
+      (path.startsWith("/coach/events/") &&
+        eventIdSchema.safeParse(path.slice("/coach/events/".length)).success))
   );
 }
 
@@ -65,11 +72,13 @@ export function IdentityRoutes({
   repository,
   courses,
   practice,
+  events,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
   practice: PracticeRepository;
+  events: EventRepository;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -157,6 +166,7 @@ export function IdentityRoutes({
       auth={auth}
       courses={courses}
       practice={practice}
+      events={events}
     />
   );
 }
@@ -168,6 +178,7 @@ function VerifiedAccess({
   auth,
   courses,
   practice,
+  events,
 }: {
   uid: string;
   returnTo: string | undefined;
@@ -175,6 +186,7 @@ function VerifiedAccess({
   auth: AuthService;
   courses: CourseLibrary;
   practice: PracticeRepository;
+  events: EventRepository;
 }) {
   const { state, lastReady, retry } = useIdentityRecord(
     uid,
@@ -198,6 +210,7 @@ function VerifiedAccess({
         auth={auth}
         courses={courses}
         practice={practice}
+        events={events}
         localOnly={localOnly}
       />
     );
@@ -248,6 +261,7 @@ function AuthorizedWorkspace({
   auth,
   courses,
   practice,
+  events,
   localOnly,
 }: {
   member: Member;
@@ -256,6 +270,7 @@ function AuthorizedWorkspace({
   auth: AuthService;
   courses: CourseLibrary;
   practice: PracticeRepository;
+  events: EventRepository;
   localOnly: boolean;
 }) {
   const [queryClient] = useState(
@@ -305,9 +320,15 @@ function AuthorizedWorkspace({
           </div>
         </div>
         {isCoach ? (
-          <nav className="workspace-subnav" aria-label="Coach workspace">
+          <nav
+            className="workspace-subnav coach-navigation"
+            aria-label="Coach workspace"
+          >
             <NavLink to="/coach/overview" className="nav-link">
               Performance
+            </NavLink>
+            <NavLink to="/coach/events" className="nav-link">
+              Events
             </NavLink>
             <NavLink to="/coach/members" className="nav-link">
               Team access
@@ -381,6 +402,23 @@ function AuthorizedWorkspace({
                     uid={member.uid}
                     identity={repository}
                     rounds={practice}
+                  />
+                </Suspense>
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/events/*"
+            element={
+              isCoach ? (
+                <Suspense fallback={<p role="status">Opening events…</p>}>
+                  <CoachEvents
+                    uid={member.uid}
+                    identity={repository}
+                    courses={courses}
+                    events={events}
                   />
                 </Suspense>
               ) : (

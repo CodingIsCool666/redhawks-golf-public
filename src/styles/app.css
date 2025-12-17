@@ -750,6 +750,20 @@ h2 {
   padding: 0 clamp(21px, 4vw, 45px) 8px;
 }
 
+@media (max-width: 580px) {
+  .coach-navigation {
+    gap: 4px;
+    padding-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
+  }
+
+  .coach-navigation .nav-link {
+    padding-inline: 8px;
+    font-size: 0.81rem;
+    white-space: nowrap;
+  }
+}
+
 .course-workspace {
   display: grid;
   grid-template-columns: minmax(0, 240px) minmax(0, 1fr);

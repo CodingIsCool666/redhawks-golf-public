@@ -259,6 +259,61 @@ service cloud.firestore {
         ));
     }
 
+    function eventId(value) {
+      return value is string && value.matches('^[A-Za-z0-9-]{1,80}$');
+    }
+
+    function validEventStatus(value) {
+      return value in ['open', 'closed', 'cancelled'];
+    }
+
+    function eventStatusTransition(previous, next) {
+      return previous != next && (previous == 'open' || next == 'open');
+    }
+
+    function validEvent(data) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy',
+        'seasonId', 'name', 'type', 'format', 'status'])
+        && golfId(data.seasonId) && golfText(data.name, 120)
+        && data.type in ['tournament', 'qualifier'] && data.format == 'individualStrokePlay'
+        && validEventStatus(data.status);
+    }
+
+    function calendarDate(value) {
+      let year = int(value[0:4]);
+      let month = int(value[5:7]);
+      let day = int(value[8:10]);
+      let date = timestamp.date(year, month, day);
+      return date.year() == year && date.month() == month && date.day() == day;
+    }
+
+    function validEventRound(data) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy',
+        'eventId', 'seasonId', 'sequence', 'playedOn', 'courseSnapshot', 'setupLockedAt', 'status'])
+        && eventId(data.eventId) && golfId(data.seasonId) && intBetween(data.sequence, 1, 999)
+        && data.playedOn is string && calendarDate(data.playedOn) && validEventStatus(data.status)
+        && (data.setupLockedAt == null || data.setupLockedAt is timestamp)
+        && data.courseSnapshot is map && validSnapshot(data.courseSnapshot)
+        && data.courseSnapshot.courseId != null;
+    }
+
+    function openEventForRound(teamId, data) {
+      let event = getAfter(/databases/$(database)/documents/teams/$(teamId)/events/$(data.eventId));
+      return event != null && event.data.status == 'open' && event.data.seasonId == data.seasonId;
+    }
+
+    function matchesActiveEventTee(teamId, snapshot) {
+      let course = getAfter(/databases/$(database)/documents/teams/$(teamId)/courses/$(snapshot.courseId));
+      let tee = getAfter(/databases/$(database)/documents/teams/$(teamId)/tees/$(snapshot.teeId));
+      let segment = tee != null ? tee.data.segments.get(snapshot.segmentKey, null) : null;
+      return course != null && course.data.active == true && snapshot.courseName == course.data.name
+        && tee != null && tee.data.active == true && tee.data.courseId == snapshot.courseId
+        && tee.data.version == snapshot.teeVersion && tee.data.label == snapshot.teeLabel
+        && segment is map && snapshot.diff(segment).affectedKeys().hasOnly([
+          'courseId', 'courseName', 'teeId', 'teeLabel', 'teeVersion', 'segmentKey'
+        ]);
+    }
+
     function countPair(numerator, denominator, maxCoverage, maxTotal) {
       return numerator == null ? denominator == null
         : denominator is int && denominator >= 0 && denominator <= maxCoverage
@@ -375,6 +430,38 @@ service cloud.firestore {
           && courseActive(teamId, resource.data.courseId) && writtenNow(request.resource.data)
           && request.resource.data.version == resource.data.version + 1
           && changedOnly(['label', 'ratingCategory', 'segments', 'active', 'version', 'updatedAt']);
+      }
+
+      match /events/{id} {
+        allow get: if active(teamId);
+        allow list: if coach(teamId) && bounded();
+        allow create: if coach(teamId) && eventId(id) && validEvent(request.resource.data)
+          && request.resource.data.status == 'open' && createdNow(request.resource.data)
+          && activeSeason(teamId, request.resource.data.seasonId, null);
+        allow update: if coach(teamId) && validEvent(request.resource.data) && writtenNow(request.resource.data)
+          && activeSeason(teamId, resource.data.seasonId, null)
+          && ((resource.data.status == 'open' && changedOnly(['name', 'updatedAt']))
+            || (eventStatusTransition(resource.data.status, request.resource.data.status)
+              && changedOnly(['status', 'updatedAt'])));
+      }
+
+      match /eventRounds/{id} {
+        allow get: if active(teamId);
+        allow list: if coach(teamId) && bounded();
+        allow create: if coach(teamId) && eventId(id) && validEventRound(request.resource.data)
+          && request.resource.data.status == 'open' && request.resource.data.setupLockedAt == null
+          && createdNow(request.resource.data) && openEventForRound(teamId, request.resource.data)
+          && activeSeason(teamId, request.resource.data.seasonId, request.resource.data.playedOn)
+          && matchesActiveEventTee(teamId, request.resource.data.courseSnapshot);
+        allow update: if coach(teamId) && validEventRound(request.resource.data) && writtenNow(request.resource.data)
+          && openEventForRound(teamId, resource.data)
+          && activeSeason(teamId, resource.data.seasonId, request.resource.data.playedOn)
+          && ((resource.data.status == 'open' && resource.data.setupLockedAt == null
+              && changedOnly(['sequence', 'playedOn', 'courseSnapshot', 'updatedAt'])
+              && (resource.data.courseSnapshot == request.resource.data.courseSnapshot
+                || matchesActiveEventTee(teamId, request.resource.data.courseSnapshot)))
+            || (eventStatusTransition(resource.data.status, request.resource.data.status)
+              && changedOnly(['status', 'updatedAt'])));
       }
 
       match /rounds/{roundId} {
