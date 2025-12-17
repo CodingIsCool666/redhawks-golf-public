@@ -156,11 +156,17 @@ test("coach approval permits practice logging and revocation closes access", asy
       body: JSON.stringify({ millisecondsToReview: Date.now() - logStarted }),
       contentType: "application/json",
     });
+    await page.getByRole("button", { name: "Edit score", exact: true }).click();
+    const total = page.getByRole("spinbutton", { name: "Total strokes" });
+    await total.fill("501");
+    await expect(page.getByRole("status")).toContainText(
+      "Fix the invalid number to save these changes.",
+    );
+    await total.fill("77");
     await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    await expect(total).toBeFocused();
     await page.reload();
-    await expect(
-      page.getByRole("spinbutton", { name: "Total strokes" }),
-    ).toHaveValue("76", { timeout: 12_000 });
+    await expect(total).toHaveValue("77", { timeout: 12_000 });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -230,15 +236,14 @@ test("coach approval permits practice logging and revocation closes access", asy
     await page
       .getByRole("spinbutton", { name: "Strokes", exact: true })
       .fill("4");
-    await page
-      .getByRole("spinbutton", { name: "Putts", exact: true })
-      .fill("0");
-    await page.getByRole("button", { name: "Next hole" }).click();
+    const putts = page.getByRole("spinbutton", { name: "Putts", exact: true });
+    await putts.fill("0");
+    await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    await expect(putts).toBeFocused();
+    await page.reload();
     await expect(page.getByRole("heading", { name: "Hole 11" })).toBeVisible();
     await page.getByRole("button", { name: "Previous" }).click();
-    await expect(
-      page.getByRole("spinbutton", { name: "Putts", exact: true }),
-    ).toHaveValue("0");
+    await expect(putts).toHaveValue("0");
     await page.getByRole("button", { name: "Next hole" }).click();
     await playHoles(page, 11, [5, 3, 4, 4, 5, 3, 4, 4]);
     await expect(

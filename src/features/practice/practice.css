@@ -256,8 +256,17 @@
   color: var(--muted);
 }
 
-.entry-save-status svg {
+.entry-save-status[data-save-state="saved"] svg {
   color: var(--focus);
+}
+
+.entry-save-status[data-save-state="invalid"],
+.entry-save-status[data-save-state="failed"] {
+  color: var(--brand);
+}
+
+.entry-form input[type="number"]:out-of-range {
+  border-color: var(--brand);
 }
 
 .total-score-field > input[name="reportedGross"] {
