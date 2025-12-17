@@ -15,6 +15,7 @@ import type { DemoEnvironment } from "./demoEnvironment";
 import { createAuthService } from "./authService";
 import { createIdentityRepository } from "./identityRepository";
 import { createCourseLibrary } from "./courseLibrary";
+import { createEventRepository } from "./eventRepository";
 import { createPracticeRepository } from "./practiceRepository";
 import { demoTeamId } from "../../application/identity/repository";
 
@@ -50,5 +51,6 @@ export function initializeDemoServices(environment: DemoEnvironment) {
     repository: createIdentityRepository(db),
     courses: createCourseLibrary(db, demoTeamId),
     practice: createPracticeRepository(db, demoTeamId),
+    events: createEventRepository(db, demoTeamId),
   };
 }

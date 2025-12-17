@@ -1,7 +1,8 @@
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import { courseSchema, teeSchema } from "../../domain/golf/course";
+import { eventRoundSchema, eventSchema } from "../../domain/golf/event";
 import { decodeRound } from "../../domain/golf/round";
-import { documentIdSchema } from "../../domain/golf/values";
+import { documentIdSchema, eventIdSchema } from "../../domain/golf/values";
 import { timestampFields } from "./timestamps";
 
 const auditTimes = ["createdAt", "updatedAt"];
@@ -17,6 +18,22 @@ export function firestoreTee(id: string, data: unknown) {
   return {
     ...teeSchema.parse(timestampFields(data, auditTimes)),
     id: documentIdSchema.parse(id),
+  };
+}
+
+export function firestoreEvent(id: string, data: unknown) {
+  return {
+    ...eventSchema.parse(timestampFields(data, auditTimes)),
+    id: eventIdSchema.parse(id),
+  };
+}
+
+export function firestoreEventRound(id: string, data: unknown) {
+  return {
+    ...eventRoundSchema.parse(
+      timestampFields(data, [...auditTimes, "setupLockedAt"]),
+    ),
+    id: eventIdSchema.parse(id),
   };
 }
 

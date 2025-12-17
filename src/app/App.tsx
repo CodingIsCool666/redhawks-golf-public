@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 import type {
   CourseLibrary,
+  EventRepository,
   PracticeRepository,
 } from "../application/golf/repositories";
 import type { IdentityRepository } from "../application/identity/repository";
@@ -13,11 +14,13 @@ export function App({
   repository,
   courses,
   practice,
+  events,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
   practice: PracticeRepository;
+  events: EventRepository;
 }) {
   return (
     <Routes>
@@ -30,6 +33,7 @@ export function App({
             repository={repository}
             courses={courses}
             practice={practice}
+            events={events}
           />
         }
       />

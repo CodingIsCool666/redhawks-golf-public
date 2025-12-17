@@ -1,0 +1,132 @@
+import { expect, test } from "@playwright/test";
+
+test("a coach schedules and manages distinct rounds on the same day", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const password = process.env.REDHAWKS_E2E_PASSWORD;
+  if (!password)
+    throw new Error("The emulator fixture password was not initialized.");
+  const webkit = testInfo.project.name === "webkit";
+  const course = webkit ? "Cypress Glen" : "Cedar Creek";
+  const event = webkit ? "Autumn Invitational" : "Fall Invitational";
+
+  await page.goto("/coach/events/new");
+  await page.getByLabel("Email", { exact: true }).fill("coach@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
+  await page.getByLabel("Event name").fill(event);
+  await page.getByLabel("Event type").selectOption("tournament");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page.getByRole("heading", { name: event })).toBeVisible();
+
+  await page.getByRole("link", { name: "Course library" }).click();
+  await page.getByRole("button", { name: "New course" }).click();
+  await page.getByLabel("Course name").fill(course);
+  await page.getByRole("button", { name: "Save course" }).click();
+  await expect(page.getByRole("heading", { name: course })).toBeVisible();
+  await page.getByRole("button", { name: "Add tee" }).click();
+  await page.getByLabel("Tee label").fill("Blue tees");
+  await page
+    .getByRole("group", { name: "Full 18" })
+    .getByLabel("Pars in hole order")
+    .fill("4 5 3 4 4 5 3 4 4 4 5 3 4 4 5 3 4 4");
+  await page.getByRole("combobox", { name: "Segment" }).selectOption("back9");
+  await page.getByRole("button", { name: "Add segment" }).click();
+  await page.getByRole("button", { name: "Save tee" }).click();
+  await expect(page.getByRole("heading", { name: "Blue tees" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Events", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(event) }).click();
+  await expect(
+    page.getByRole("heading", { name: "No rounds scheduled" }),
+  ).toBeVisible();
+
+  for (const [index, segment] of ["Full 18", "Back nine"].entries()) {
+    await page.getByRole("button", { name: "Add round", exact: true }).click();
+    await expect(page.getByLabel("Round number")).toHaveValue(
+      String(index + 1),
+    );
+    await page.getByLabel("Round date").fill("2026-11-30");
+    await page
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption({ label: course });
+    await page
+      .getByRole("combobox", { name: "Tee", exact: true })
+      .selectOption({ label: "Blue tees" });
+    await page
+      .getByRole("combobox", { name: "Holes", exact: true })
+      .selectOption({ label: segment });
+    if (index === 0)
+      await page.screenshot({
+        path: testInfo.outputPath("event-round-form.png"),
+        fullPage: true,
+      });
+    await page.getByRole("button", { name: "Save round" }).click();
+    const savedRound = page.getByRole("article", {
+      name: `Round ${index + 1}`,
+    });
+    await expect(savedRound.getByText(segment, { exact: false })).toBeVisible();
+  }
+  const roundOne = page.getByRole("article", { name: "Round 1" });
+  const roundTwo = page.getByRole("article", { name: "Round 2" });
+  for (const round of [roundOne, roundTwo]) {
+    await expect(round.getByText("Nov 30, 2026")).toBeVisible();
+    await expect(round.getByText(course, { exact: true })).toBeVisible();
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("coach-event.png"),
+    fullPage: true,
+  });
+
+  await roundOne.getByText("Manage round", { exact: true }).click();
+  await roundOne.getByRole("button", { name: "Edit round" }).click();
+  await expect(
+    page.getByRole("button", { name: "Change course or tee" }),
+  ).toBeVisible();
+  await page.getByLabel("Round date").fill("2026-12-01");
+  await page.getByRole("button", { name: "Save round" }).click();
+  await expect(roundOne.getByText("Dec 1, 2026")).toBeVisible();
+  await expect(roundOne.getByText("Blue tees · Full 18")).toBeVisible();
+
+  await roundTwo.getByText("Manage round", { exact: true }).click();
+  await roundTwo.getByRole("button", { name: "Cancel round" }).click();
+  await roundTwo.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(roundTwo.getByText("Cancelled", { exact: true })).toBeVisible();
+  await roundTwo.getByRole("button", { name: "Reopen round" }).click();
+  await expect(roundTwo.getByText("Open", { exact: true })).toBeVisible();
+
+  const renamed = event + " Golf";
+  await page.getByRole("button", { name: "Edit event name" }).click();
+  await page.getByRole("textbox", { name: "Event name" }).fill(renamed);
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(
+    page.getByRole("heading", { name: renamed, exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close event" }).click();
+  const confirm = page.getByRole("button", { name: "Confirm close" });
+  await confirm.click();
+  await expect(confirm).toBeVisible();
+  await page
+    .getByRole("checkbox", {
+      name: "I’ve reviewed any outstanding entries and scores.",
+    })
+    .check();
+  await confirm.click();
+  await expect(
+    page.getByRole("button", { name: "Add round", exact: true }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Closed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Reopen event" }).click();
+  await expect(
+    page.getByRole("button", { name: "Add round", exact: true }),
+  ).toBeEnabled();
+});

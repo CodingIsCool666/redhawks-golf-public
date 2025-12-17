@@ -1,4 +1,11 @@
 import type {
+  EventInput,
+  EventRoundInput,
+  EventStatus,
+  GolfEvent,
+  GolfEventRound,
+} from "../../domain/golf/event";
+import type {
   Course,
   CourseInput,
   Tee,
@@ -12,6 +19,8 @@ import type {
 
 export type CourseCursor = { label: string; id: string };
 export type PracticeCursor = { playedOn: string; id: string };
+export type EventCursor = { seconds: number; nanoseconds: number; id: string };
+export type EventRoundCursor = { sequence: number; id: string };
 export type GolfPage<T, Cursor> = {
   records: T[];
   invalidCount: number;
@@ -66,5 +75,36 @@ export interface PracticeRepository {
     seasonId: string,
     resultRevision: number,
     detailRevision: number,
+  ): Promise<void>;
+}
+
+export interface EventRepository {
+  listEvents(
+    seasonId: string,
+    cursor: EventCursor | null,
+  ): Promise<GolfPage<GolfEvent, EventCursor>>;
+  getEvent(eventId: string): Promise<GolfEvent | null>;
+  listRounds(
+    eventId: string,
+    cursor: EventRoundCursor | null,
+  ): Promise<GolfPage<GolfEventRound, EventRoundCursor>>;
+  saveEvent(
+    uid: string,
+    id: string,
+    seasonId: string,
+    input: EventInput,
+    baseUpdatedAt: number | null,
+  ): Promise<void>;
+  saveRound(
+    uid: string,
+    id: string,
+    eventId: string,
+    input: EventRoundInput,
+    baseUpdatedAt: number | null,
+  ): Promise<void>;
+  setStatus(
+    target: { kind: "event" | "round"; id: string },
+    status: EventStatus,
+    baseUpdatedAt: number,
   ): Promise<void>;
 }
