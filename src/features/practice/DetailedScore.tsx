@@ -4,23 +4,21 @@ import type { FormEvent } from "react";
 import type { RoundDraft } from "../../domain/golf/draft";
 import { draftHoleSchema } from "../../domain/golf/round";
 import { holeKey } from "../../domain/golf/values";
+import { hasInvalidScoreNumber, optionalNumber } from "./scoreFields";
 
 type DetailedDraft = Extract<RoundDraft["draftDetail"], { mode: "detailed" }>;
-
-function optionalNumber(data: FormData, name: string) {
-  const raw = data.get(name);
-  return typeof raw === "string" && raw !== "" ? Number(raw) : null;
-}
 
 export function DetailedScore({
   draft,
   initial,
   save,
+  onInvalidNumber,
   review,
 }: {
   draft: RoundDraft;
   initial: DetailedDraft;
   save: (detail: DetailedDraft) => Promise<void>;
+  onInvalidNumber: () => void;
   review: () => void;
 }) {
   const snapshot = draft.courseSnapshot;
@@ -47,6 +45,10 @@ export function DetailedScore({
   const last = position + 1 === snapshot.length;
 
   async function store(form: HTMLFormElement, requireScore: boolean) {
+    if (hasInvalidScoreNumber(form)) {
+      onInvalidNumber();
+      return false;
+    }
     const data = new FormData(form);
     const green = data.get("gir");
     const read = draftHoleSchema.safeParse({
@@ -99,15 +101,10 @@ export function DetailedScore({
           /* The draft error is displayed above the form. */
         })
       }
-      onBlur={(event) => {
-        if (
-          event.target instanceof HTMLInputElement ||
-          event.target instanceof HTMLSelectElement
-        ) {
-          void store(event.currentTarget, false).catch(() => {
-            /* The draft error is displayed above the form. */
-          });
-        }
+      onChange={(event) => {
+        void store(event.currentTarget, false).catch(() => {
+          /* The draft error is displayed above the form. */
+        });
       }}
     >
       <div className="hole-heading">

@@ -15,9 +15,16 @@ import { SavedRoundActions } from "./SavedRoundActions";
 import { GolfDate, ScorecardSummary } from "./ScorecardSummary";
 import type { PracticeDrafts } from "./practiceDrafts";
 import { practiceDraftKey, practiceRoundKey } from "./practiceQueryKeys";
+import { hasInvalidScoreNumber, optionalNumber } from "./scoreFields";
 
 type Counts = typeof emptyQuickCounts;
 type SaveDraft = (detail: RoundDraftContent["draftDetail"]) => Promise<void>;
+const draftSaveLabels = {
+  saved: "Draft saved on this device",
+  saving: "Saving draft…",
+  invalid: "Fix the invalid number to save these changes.",
+  failed: "Draft changes need attention",
+} as const;
 
 export function DraftScore({
   uid,
@@ -79,7 +86,11 @@ export function DraftScore({
             date={saved.playedOn}
             tee={saved.courseSnapshot.teeLabel}
           />
-          <p className="entry-save-status" role="status">
+          <p
+            className="entry-save-status"
+            data-save-state="saved"
+            role="status"
+          >
             <Check size={16} aria-hidden="true" /> Saved to the team
           </p>
           <ScorecardSummary
@@ -175,7 +186,7 @@ function RoundScoreEditor({
   const latest = useRef(draft);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const lastEdit = useRef(0);
-  const [status, setStatus] = useState<"saved" | "saving" | "failed">("saved");
+  const [status, setStatus] = useState<keyof typeof draftSaveLabels>("saved");
   const [failure, setFailure] = useState("");
   const [review, setReview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -220,6 +231,12 @@ function RoundScoreEditor({
       }
     });
     return save;
+  }
+
+  function markInvalidNumber() {
+    lastEdit.current += 1;
+    setStatus("invalid");
+    setFailure("");
   }
 
   async function submitRound() {
@@ -285,19 +302,21 @@ function RoundScoreEditor({
         date={draft.playedOn}
         tee={draft.courseSnapshot.teeLabel}
       />
-      <p className="entry-save-status" role="status">
+      <p
+        className="entry-save-status"
+        data-save-state={
+          draft.syncState === "editing" ? status : draft.syncState
+        }
+        role="status"
+      >
         {draft.syncState === "editing" && status === "saved" ? (
           <Check size={16} aria-hidden="true" />
         ) : (
           <HardDrive size={16} aria-hidden="true" />
         )}
-        {draft.syncState !== "editing"
-          ? syncLabel(draft)
-          : status === "saved"
-            ? "Draft saved on this device"
-            : status === "saving"
-              ? "Saving draft…"
-              : "Draft changes need attention"}
+        {draft.syncState === "editing"
+          ? draftSaveLabels[status]
+          : syncLabel(draft)}
       </p>
       {failure && (
         <p className="identity-error" role="alert">
@@ -376,6 +395,7 @@ function RoundScoreEditor({
           initial={draft.draftDetail}
           draft={draft}
           save={saveDraft}
+          onInvalidNumber={markInvalidNumber}
           review={() => setReview(true)}
         />
       ) : (
@@ -383,6 +403,7 @@ function RoundScoreEditor({
           draft={draft}
           initial={draft.draftDetail}
           save={saveDraft}
+          onInvalidNumber={markInvalidNumber}
           review={() => setReview(true)}
         />
       )}
@@ -489,21 +510,16 @@ const countFields = [
   coverageLabel: string;
 }>;
 
-function fieldNumber(form: FormData, name: string) {
-  const value = form.get(name);
-  return typeof value === "string" && value !== "" ? Number(value) : null;
-}
-
 function readQuick(form: HTMLFormElement) {
   const values = new FormData(form);
   const counts = { ...emptyQuickCounts };
   for (const field of countFields) {
-    counts[field.count] = fieldNumber(values, field.count);
-    counts[field.coverage] = fieldNumber(values, field.coverage);
+    counts[field.count] = optionalNumber(values, field.count);
+    counts[field.coverage] = optionalNumber(values, field.coverage);
   }
   return {
     mode: "quick" as const,
-    reportedGross: fieldNumber(values, "reportedGross"),
+    reportedGross: optionalNumber(values, "reportedGross"),
     counts,
   };
 }
@@ -512,11 +528,13 @@ function QuickScore({
   initial,
   draft,
   save,
+  onInvalidNumber,
   review,
 }: {
   initial: Extract<RoundDraft["draftDetail"], { mode: "quick" }>;
   draft: RoundDraft;
   save: SaveDraft;
+  onInvalidNumber: () => void;
   review: () => void;
 }) {
   const [error, setError] = useState("");
@@ -554,15 +572,15 @@ function QuickScore({
           /* The draft error is displayed above the form. */
         })
       }
-      onBlur={(event) => {
-        if (
-          event.target instanceof HTMLInputElement &&
-          (event.target.validity.valid || event.target.value === "")
-        ) {
-          void save(readQuick(event.currentTarget)).catch(() => {
-            /* The draft error is displayed above the form. */
-          });
+      onChange={(event) => {
+        const form = event.currentTarget;
+        if (hasInvalidScoreNumber(form)) {
+          onInvalidNumber();
+          return;
         }
+        void save(readQuick(form)).catch(() => {
+          /* The draft error is displayed above the form. */
+        });
       }}
     >
       <label className="total-score-field">
