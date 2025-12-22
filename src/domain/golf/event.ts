@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { courseSnapshotSchema, segmentKeySchema } from "./course";
+import type { OfficialRound } from "./round";
 import {
   documentAuditFields,
   documentIdSchema,
@@ -11,6 +12,15 @@ import {
 
 export const eventTypeSchema = z.enum(["tournament", "qualifier"]);
 export const eventStatusSchema = z.enum(["open", "closed", "cancelled"]);
+export const maxEventEntries = 60;
+export const expectedPlayerIdsSchema = z
+  .array(documentIdSchema)
+  .min(1)
+  .max(maxEventEntries)
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    "Choose each player once.",
+  );
 
 const eventInputFields = { name: trimmedText(120), type: eventTypeSchema };
 export const eventInputSchema = z.strictObject(eventInputFields);
@@ -52,12 +62,37 @@ export const eventRoundSchema = z.strictObject({
   status: eventStatusSchema,
 });
 
+export const eventRoundEntriesSchema = z.strictObject({
+  ...documentAuditFields,
+  expectedPlayerIds: expectedPlayerIdsSchema,
+  confirmedAt: instantSchema,
+  confirmedBy: documentIdSchema,
+});
+
 export type EventInput = z.infer<typeof eventInputSchema>;
 export type EventStatus = z.infer<typeof eventStatusSchema>;
 export type EventRoundInput = z.infer<typeof eventRoundInputSchema>;
 export type GolfEvent = z.infer<typeof eventSchema> & { id: string };
 export type GolfEventRound = z.infer<typeof eventRoundSchema> & { id: string };
+export type EventRoundEntries = z.infer<typeof eventRoundEntriesSchema>;
 
 export function canChangeEventStatus(current: EventStatus, next: EventStatus) {
   return current !== next && (current === "open" || next === "open");
+}
+
+export function summarizeEventSlots(
+  expectedPlayerIds: readonly string[],
+  slots: readonly OfficialRound[],
+) {
+  const byPlayer = new Map(slots.map((slot) => [slot.playerId, slot]));
+  const rows = expectedPlayerIds.map((playerId) => ({
+    playerId,
+    slot: byPlayer.get(playerId) ?? null,
+  }));
+  return {
+    rows,
+    missing: rows.filter(({ slot }) => slot === null).length,
+    pending: rows.filter(({ slot }) => slot?.result.outcome === "pending")
+      .length,
+  };
 }

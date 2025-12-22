@@ -25,8 +25,10 @@ import {
 } from "firebase/firestore";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { copyCourseSnapshot } from "../../src/domain/golf/course";
+import { summarizeEventSlots } from "../../src/domain/golf/event";
 import { golfMetrics } from "../../src/domain/golf/metrics";
 import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
+import { officialRoundId } from "../../src/domain/golf/values";
 import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLibrary";
 import { createEventRepository } from "../../src/infrastructure/firebase/eventRepository";
 import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
@@ -116,8 +118,8 @@ beforeAll(async () => {
         group: "unassigned",
         joinedAt: serverTimestamp(),
         approvedBy: coach,
-        revokedBy: null,
-        revokedAt: null,
+        revokedBy: uid === "golf-revoked" ? coach : null,
+        revokedAt: uid === "golf-revoked" ? serverTimestamp() : null,
       });
     }
     await setDoc(doc(db, "teams/golf-other-team/members/foreign-coach"), {
@@ -131,6 +133,280 @@ beforeAll(async () => {
       revokedBy: null,
       revokedAt: null,
     });
+  });
+});
+
+const slotEventId = "slot-fixture-event";
+
+async function seedSlotRound(roundId: string, seasonId = fixtureSeason) {
+  if (!environment) throw new Error("Rules emulator unavailable.");
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const audit = {
+      schemaVersion: 1,
+      createdBy: coach,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const eventId = slotEventId + "-" + roundId;
+    await setDoc(doc(db, "teams", team, "events", eventId), {
+      ...audit,
+      name: "Fictional Stroke Play",
+      seasonId,
+      type: "qualifier",
+      format: "individualStrokePlay",
+      status: "open",
+    });
+    await setDoc(doc(db, "teams", team, "eventRounds", roundId), {
+      ...audit,
+      eventId,
+      seasonId,
+      sequence: 1,
+      playedOn: seasonId === fixtureSeason ? fixtureDate : "2025-09-15",
+      courseSnapshot: fixtureSnapshot(),
+      setupLockedAt: null,
+      status: "open",
+    });
+  });
+  const db = dbFor(coach);
+  const events = createEventRepository(db, team);
+  const round = await events.getRound(roundId);
+  if (!round) throw new Error("Expected a round fixture.");
+  return { db, events, round };
+}
+
+function entriesPayload(expectedPlayerIds: unknown[]) {
+  return {
+    schemaVersion: 1,
+    expectedPlayerIds,
+    confirmedBy: coach,
+    confirmedAt: serverTimestamp(),
+    createdBy: coach,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+it("locks setup atomically with an immutable, bounded coach-only entrant list", async () => {
+  const id = "locked-entries";
+  const { db, events, round } = await seedSlotRound(id);
+  const entries = doc(db, "teams", team, "eventRoundEntries", id);
+  const roundRef = doc(db, "teams", team, "eventRounds", id);
+  const playerDb = dbFor(player);
+  await assertFails(setDoc(entries, entriesPayload([player])));
+  await assertFails(
+    updateDoc(roundRef, {
+      setupLockedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  for (const selection of [
+    [player, player],
+    [3],
+    [`${player},${other}`],
+    Array.from({ length: 61 }, (_, index) => `entrant-${index}`),
+  ]) {
+    const batch = writeBatch(db);
+    batch.set(entries, entriesPayload(selection));
+    batch.update(roundRef, {
+      setupLockedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  }
+  await expect(
+    events.confirmRoundEntries(
+      coach,
+      id,
+      [player, "golf-revoked"],
+      round.updatedAt,
+    ),
+  ).rejects.toMatchObject({ code: "ineligible" });
+  await expect(
+    events.confirmRoundEntries(coach, id, [player], round.updatedAt - 1),
+  ).rejects.toMatchObject({ code: "conflict" });
+  await expect(events.getRoundEntries(id)).resolves.toBeNull();
+  await events.confirmRoundEntries(coach, id, [other, player], round.updatedAt);
+  await events.confirmRoundEntries(coach, id, [player, other], round.updatedAt);
+  const confirmed = await events.getRoundEntries(id);
+  const locked = await events.getRound(id);
+  expect(confirmed?.expectedPlayerIds).toEqual([other, player].sort());
+  expect(locked?.setupLockedAt).toEqual(confirmed?.confirmedAt);
+  await expect(
+    events.confirmRoundEntries(coach, id, [other], round.updatedAt),
+  ).rejects.toMatchObject({ code: "conflict" });
+  for (const reader of [
+    playerDb,
+    dbFor(coach, false),
+    dbFor("golf-revoked"),
+    dbFor("foreign-coach"),
+  ]) {
+    await assertFails(
+      getDocFromServer(doc(reader, "teams", team, "eventRoundEntries", id)),
+    );
+  }
+  await assertFails(
+    updateDoc(entries, {
+      expectedPlayerIds: [player],
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(deleteDoc(entries));
+  await assertFails(
+    updateDoc(roundRef, { sequence: 2, updatedAt: serverTimestamp() }),
+  );
+  await assertFails(
+    updateDoc(roundRef, { setupLockedAt: null, updatedAt: serverTimestamp() }),
+  );
+
+  const archive = await seedSlotRound("archived-entries", "golf-archive");
+  await expect(
+    archive.events.confirmRoundEntries(
+      coach,
+      archive.round.id,
+      [player],
+      archive.round.updatedAt,
+    ),
+  ).rejects.toMatchObject({ code: "ineligible" });
+});
+
+it("creates only canonical pending slots and reconciles partial batches", async () => {
+  const id = "starting-slots";
+  const { db, events, round } = await seedSlotRound(id);
+  const playerDb = dbFor(player);
+  const anotherDb = dbFor(other);
+  const slot = (client: ReturnType<typeof dbFor>, uid: string) =>
+    doc(
+      client,
+      "teams",
+      team,
+      "rounds",
+      officialRoundId(round.eventId, id, uid),
+    );
+  const pending = (uid: string) => ({
+    schemaVersion: 1,
+    recordState: "active",
+    playerId: uid,
+    seasonId: fixtureSeason,
+    kind: "qualifier",
+    playedOn: round.playedOn,
+    eventId: round.eventId,
+    eventRoundId: id,
+    eventSequence: round.sequence,
+    groupAtPlay: null,
+    courseSnapshot: round.courseSnapshot,
+    result: {
+      outcome: "pending",
+      grossScore: null,
+      source: "coach",
+      confirmedAt: null,
+      confirmedBy: null,
+      externalKey: null,
+    },
+    resultRevision: 0,
+    resultUpdatedAt: serverTimestamp(),
+    lastCorrectionId: null,
+    detail: { mode: "none" },
+    detailRevision: 0,
+    detailUpdatedAt: null,
+    detailUpdatedBy: null,
+    createdBy: coach,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(setDoc(slot(db, player), pending(player)));
+  await events.confirmRoundEntries(coach, id, [player, other], round.updatedAt);
+  await assertFails(
+    setDoc(slot(playerDb, player), { ...pending(player), createdBy: player }),
+  );
+  await assertFails(
+    setDoc(slot(db, "golf-applicant"), pending("golf-applicant")),
+  );
+  await assertFails(
+    setDoc(
+      doc(db, "teams", team, "rounds", "o_forged_id_player"),
+      pending(player),
+    ),
+  );
+  await assertFails(
+    setDoc(slot(db, player), { ...pending(player), eventSequence: 2 }),
+  );
+  await assertFails(
+    setDoc(slot(db, player), {
+      ...pending(player),
+      courseSnapshot: { ...round.courseSnapshot, teeLabel: "Wrong tees" },
+    }),
+  );
+  await assertFails(
+    setDoc(slot(db, player), { ...pending(player), resultRevision: 1 }),
+  );
+
+  await events.createOfficialSlot(coach, id, player);
+  const firstId = officialRoundId(round.eventId, id, player);
+  const readFirst = await assertSucceeds(
+    getDocFromServer(slot(playerDb, player)),
+  );
+  const firstCreatedAt: unknown = readFirst.get("createdAt");
+  await assertFails(getDocFromServer(slot(anotherDb, player)));
+  for (const reader of [
+    dbFor(player, false),
+    dbFor("golf-revoked"),
+    dbFor("foreign-coach"),
+  ]) {
+    await assertFails(
+      getDocFromServer(doc(reader, "teams", team, "rounds", firstId)),
+    );
+  }
+  await assertFails(
+    updateDoc(slot(playerDb, player), {
+      detail: { mode: "none" },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(slot(db, player), {
+      "result.outcome": "dns",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(deleteDoc(slot(db, player)));
+  await assertFails(
+    getDocsFromServer(
+      query(
+        collection(playerDb, "teams", team, "rounds"),
+        where("kind", "==", "qualifier"),
+        where("recordState", "==", "active"),
+        limit(60),
+      ),
+    ),
+  );
+  const partial = await events.listOfficialSlots(round, "qualifier");
+  expect(partial.invalidCount).toBe(0);
+  expect(summarizeEventSlots([player, other], partial.records)).toMatchObject({
+    missing: 1,
+    pending: 1,
+  });
+
+  const closing = writeBatch(db);
+  closing.set(slot(db, other), pending(other));
+  closing.update(doc(db, "teams", team, "events", round.eventId), {
+    status: "closed",
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(closing.commit());
+  await events.createOfficialSlot(coach, id, other);
+  await events.createOfficialSlot(coach, id, player);
+  expect(
+    (await assertSucceeds(getDocFromServer(slot(db, player)))).get("createdAt"),
+  ).toEqual(firstCreatedAt);
+  const complete = await events.listOfficialSlots(round, "qualifier");
+  expect(complete.records.map((record) => record.id).sort()).toEqual(
+    [firstId, officialRoundId(round.eventId, id, other)].sort(),
+  );
+  expect(summarizeEventSlots([player, other], complete.records)).toMatchObject({
+    missing: 0,
+    pending: 2,
   });
 });
 

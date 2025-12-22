@@ -129,4 +129,53 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("button", { name: "Add round", exact: true }),
   ).toBeEnabled();
+
+  await roundOne.getByRole("link", { name: "Round 1 entries" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Round 1 entries" }),
+  ).toBeVisible();
+  const review = page.getByRole("button", { name: "Review selection" });
+  await expect(review).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Sample Player/ }).check();
+  await page.getByRole("checkbox", { name: /Sample Entrant/ }).check();
+  await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("select-entrants.png"),
+    fullPage: true,
+  });
+  await review.click();
+  await expect(
+    page.getByRole("heading", { name: "Confirm entrants and lock setup" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Confirm and lock" }).click();
+  await expect(page.getByText("Setup locked", { exact: true })).toBeVisible();
+  const slots = page.getByRole("list", { name: "Entrant score slots" });
+  await expect(slots.getByText("Slot missing", { exact: true })).toHaveCount(2);
+  await page.getByRole("button", { name: "Create missing slots" }).click();
+  await expect(slots.getByText("Result pending", { exact: true })).toHaveCount(
+    2,
+  );
+  await expect(slots.getByText("Slot missing", { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(slots.getByRole("listitem")).toHaveCount(2);
+  await expect(slots.getByText("Result pending", { exact: true })).toHaveCount(
+    2,
+  );
+  await expect(
+    page.getByRole("button", { name: "Create missing slots" }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("official-slots.png"),
+    fullPage: true,
+  });
+  await page.getByRole("link", { name: renamed, exact: true }).click();
+  await roundOne.getByText("Manage round", { exact: true }).click();
+  await expect(
+    roundOne.getByRole("button", { name: "Edit round" }),
+  ).toHaveCount(0);
 });

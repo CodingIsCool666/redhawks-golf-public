@@ -19,9 +19,10 @@ import type {
   PracticeRepository,
 } from "../../application/golf/repositories";
 import type { IdentityRepository } from "../../application/identity/repository";
-import { eventIdSchema, practiceIdSchema } from "../../domain/golf/values";
+import { practiceIdSchema } from "../../domain/golf/values";
 import type { Member } from "../../domain/identity/schemas";
 import { CourseWorkspace } from "../courses/CourseWorkspace";
+import { isCoachEventPath } from "../events/eventPaths";
 import type {
   AuthService,
   AuthSession,
@@ -62,8 +63,7 @@ function isMemberPath(path: unknown): path is string {
       (path.startsWith("/player/rounds/") &&
         practiceIdSchema.safeParse(path.slice("/player/rounds/".length))
           .success) ||
-      (path.startsWith("/coach/events/") &&
-        eventIdSchema.safeParse(path.slice("/coach/events/".length)).success))
+      isCoachEventPath(path))
   );
 }
 

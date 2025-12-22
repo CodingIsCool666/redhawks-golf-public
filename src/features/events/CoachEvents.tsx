@@ -28,17 +28,17 @@ import type {
 import { eventIdSchema } from "../../domain/golf/values";
 import type { Season, Team } from "../../domain/identity/schemas";
 import { GolfDate } from "../practice/ScorecardSummary";
+import { eventPath, eventsPath, roundEntriesPath } from "./eventPaths";
+import { eventsKey } from "./eventQueryKeys";
 import {
   EventForm,
   EventRoundForm,
   EventStatusActions,
   TeeDescription,
 } from "./EventForms";
+import { RoundEntries } from "./RoundEntries";
 import "./events.css";
 
-const eventsPath = "/coach/events";
-const eventPath = (id: string) => `${eventsPath}/${id}`;
-const eventsKey = (uid: string) => ["events", demoTeamId, uid];
 const statusLabels = { open: "Open", closed: "Closed", cancelled: "Cancelled" };
 const eventTypes = { tournament: "Tournament", qualifier: "Qualifier" };
 type ActiveSeason = { id: string; season: Season; timezone: Team["timezone"] };
@@ -123,6 +123,17 @@ export function CoachEvents({
               courses={courses}
               events={events}
               active={active}
+            />
+          }
+        />
+        <Route
+          path=":eventId/rounds/:roundId/entries"
+          element={
+            <RoundEntries
+              uid={uid}
+              events={events}
+              identity={identity}
+              activeSeasonId={active?.id ?? null}
             />
           }
         />
@@ -485,36 +496,46 @@ function EventSetup({
                       <TeeDescription snapshot={round.courseSnapshot} />
                       <EventStatusLabel status={round.status} />
                     </div>
-                    {editable && !rename && !roundEditor && (
-                      <details className="round-management">
-                        <summary>
-                          Manage round{" "}
-                          <ChevronDown size={16} aria-hidden="true" />
-                        </summary>
-                        {round.status === "open" &&
-                          round.setupLockedAt === null && (
-                            <button
-                              type="button"
-                              className="text-link"
-                              onClick={() => setRoundEditor(round)}
-                            >
-                              Edit round
-                            </button>
-                          )}
-                        <EventStatusActions
-                          label="round"
-                          status={round.status}
-                          update={async (status) => {
-                            await events.setStatus(
-                              { kind: "round", id: round.id },
-                              status,
-                              round.updatedAt,
-                            );
-                            await refresh();
-                          }}
-                        />
-                      </details>
-                    )}
+                    <div className="event-round-controls">
+                      <Link
+                        className="text-link"
+                        to={roundEntriesPath(event.id, round.id)}
+                        aria-label={`Round ${round.sequence} entries`}
+                      >
+                        Round entries{" "}
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                      {editable && !rename && !roundEditor && (
+                        <details className="round-management">
+                          <summary>
+                            Manage round{" "}
+                            <ChevronDown size={16} aria-hidden="true" />
+                          </summary>
+                          {round.status === "open" &&
+                            round.setupLockedAt === null && (
+                              <button
+                                type="button"
+                                className="text-link"
+                                onClick={() => setRoundEditor(round)}
+                              >
+                                Edit round
+                              </button>
+                            )}
+                          <EventStatusActions
+                            label="round"
+                            status={round.status}
+                            update={async (status) => {
+                              await events.setStatus(
+                                { kind: "round", id: round.id },
+                                status,
+                                round.updatedAt,
+                              );
+                              await refresh();
+                            }}
+                          />
+                        </details>
+                      )}
+                    </div>
                   </article>
                 </li>
               ))}

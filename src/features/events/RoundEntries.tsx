@@ -1,0 +1,618 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { GolfRepositoryError } from "../../application/golf/repositories";
+import type { EventRepository } from "../../application/golf/repositories";
+import { demoTeamId } from "../../application/identity/repository";
+import type { IdentityRepository } from "../../application/identity/repository";
+import { maxEventEntries, summarizeEventSlots } from "../../domain/golf/event";
+import type {
+  EventRoundEntries,
+  GolfEvent,
+  GolfEventRound,
+} from "../../domain/golf/event";
+import { eventIdSchema } from "../../domain/golf/values";
+import { GolfDate } from "../practice/ScorecardSummary";
+import { eventPath, eventsPath } from "./eventPaths";
+import { eventsKey } from "./eventQueryKeys";
+import { TeeDescription } from "./EventForms";
+import "./roundEntries.css";
+
+type EntryServices = {
+  uid: string;
+  events: EventRepository;
+  identity: IdentityRepository;
+};
+
+const groupNames = { varsity: "Varsity", jv: "JV", unassigned: "Unassigned" };
+const outcomeLabels = {
+  pending: "Result pending",
+  completed: "Score confirmed",
+  dns: "Did not start",
+  wd: "Withdrawn",
+  dq: "Disqualified",
+  cancelled: "Cancelled",
+};
+
+function writeError(error: unknown, fallback: string) {
+  return error instanceof GolfRepositoryError ? error.message : fallback;
+}
+
+function EntriesLoadError({
+  message,
+  retry,
+}: {
+  message: string;
+  retry: () => void;
+}) {
+  return (
+    <div className="event-empty" role="alert">
+      <p>{message}</p>
+      <button type="button" className="text-link" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+export function RoundEntries({
+  uid,
+  events,
+  identity,
+  activeSeasonId,
+}: EntryServices & {
+  activeSeasonId: string | null;
+}) {
+  const params = useParams();
+  const eventId = eventIdSchema.safeParse(params.eventId).data;
+  const roundId = eventIdSchema.safeParse(params.roundId).data;
+  const scope = eventsKey(uid);
+  const event = useQuery({
+    queryKey: [...scope, "detail", eventId],
+    queryFn: () => events.getEvent(eventIdSchema.parse(eventId)),
+    enabled: eventId !== undefined && roundId !== undefined,
+  });
+  const round = useQuery({
+    queryKey: [...scope, "setup", roundId],
+    queryFn: () => events.getRound(eventIdSchema.parse(roundId)),
+    enabled: eventId !== undefined && roundId !== undefined,
+    refetchOnMount: "always",
+  });
+  const ready = Boolean(
+    event.data &&
+    round.data &&
+    round.data.eventId === event.data.id &&
+    round.data.seasonId === event.data.seasonId,
+  );
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (ready) heading.current?.focus();
+  }, [ready, roundId]);
+
+  return (
+    <div className="round-entries-workspace">
+      <Link
+        className="back-link event-back"
+        to={eventId ? eventPath(eventId) : eventsPath}
+      >
+        <ArrowLeft size={17} aria-hidden="true" />{" "}
+        {event.data?.name ?? "Back to event"}
+      </Link>
+      {eventId && roundId && (event.isPending || round.isPending) ? (
+        <p className="event-empty" role="status">
+          Loading round setup…
+        </p>
+      ) : event.isError || round.isError ? (
+        <EntriesLoadError
+          message="The round setup couldn’t be loaded."
+          retry={() => {
+            void event.refetch();
+            void round.refetch();
+          }}
+        />
+      ) : ready && event.data && round.data ? (
+        <>
+          <header className="event-heading entry-page-heading">
+            <div>
+              <h1 className="event-title" ref={heading} tabIndex={-1}>
+                Round {round.data.sequence} entries
+              </h1>
+              <div className="entry-page-details">
+                <GolfDate value={round.data.playedOn} />
+                <TeeDescription snapshot={round.data.courseSnapshot} />
+              </div>
+            </div>
+            {round.data.setupLockedAt !== null && (
+              <span className="entry-lock-label">
+                <LockKeyhole size={15} aria-hidden="true" /> Setup locked
+              </span>
+            )}
+          </header>
+          <EntryWorkspace
+            key={round.data.id}
+            uid={uid}
+            events={events}
+            identity={identity}
+            event={event.data}
+            round={round.data}
+            editable={
+              activeSeasonId === round.data.seasonId &&
+              event.data.status === "open" &&
+              round.data.status === "open"
+            }
+            refreshingSetup={round.isFetching}
+            refreshSetup={() => void round.refetch()}
+          />
+        </>
+      ) : (
+        <h1 className="event-title">Round unavailable</h1>
+      )}
+    </div>
+  );
+}
+
+function EntryWorkspace({
+  uid,
+  events,
+  identity,
+  event,
+  round,
+  editable,
+  refreshingSetup,
+  refreshSetup,
+}: EntryServices & {
+  event: GolfEvent;
+  round: GolfEventRound;
+  editable: boolean;
+  refreshingSetup: boolean;
+  refreshSetup: () => void;
+}) {
+  const entries = useQuery({
+    queryKey: [...eventsKey(uid), "entries", round.id],
+    queryFn: () => events.getRoundEntries(round.id),
+    refetchOnMount: "always",
+  });
+  if (entries.isPending)
+    return (
+      <p className="event-empty" role="status">
+        Loading entrants…
+      </p>
+    );
+  if (entries.isError)
+    return (
+      <EntriesLoadError
+        message="The entrant list couldn’t be loaded."
+        retry={() => void entries.refetch()}
+      />
+    );
+  if ((entries.data?.confirmedAt ?? null) !== round.setupLockedAt) {
+    if (refreshingSetup || entries.isFetching) {
+      return (
+        <p className="event-empty" role="status">
+          Checking the round lock…
+        </p>
+      );
+    }
+    return (
+      <EntriesLoadError
+        message="The saved entrant list and round lock don’t match."
+        retry={() => {
+          refreshSetup();
+          void entries.refetch();
+        }}
+      />
+    );
+  }
+  if (entries.data) {
+    return (
+      <SlotGrid
+        entries={entries.data}
+        uid={uid}
+        events={events}
+        identity={identity}
+        event={event}
+        round={round}
+        editable={editable}
+      />
+    );
+  }
+  if (!editable)
+    return (
+      <p className="event-empty">
+        No entrants were confirmed for this round. Entry changes require an open
+        round in the active season.
+      </p>
+    );
+  return (
+    <SelectEntrants
+      uid={uid}
+      events={events}
+      identity={identity}
+      round={round}
+    />
+  );
+}
+
+function SelectEntrants({
+  uid,
+  events,
+  identity,
+  round,
+}: EntryServices & { round: GolfEventRound }) {
+  const client = useQueryClient();
+  const roster = useInfiniteQuery({
+    queryKey: ["identity", demoTeamId, uid, "roster"],
+    queryFn: ({ pageParam }) => identity.listRoster(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [reviewing, setReviewing] = useState(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const selectHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (reviewing) reviewHeading.current?.focus();
+  }, [reviewing]);
+
+  const players = (roster.data?.pages.flatMap((page) => page.entries) ?? [])
+    .filter((player) => player.active)
+    .sort(
+      (a, b) =>
+        a.displayName.localeCompare(b.displayName, "en-US") ||
+        a.uid.localeCompare(b.uid, "en-US"),
+    );
+  const chosen = players.filter((player) => selected.has(player.uid));
+  const mutation = useMutation({
+    mutationFn: async () => {
+      await events.confirmRoundEntries(
+        uid,
+        round.id,
+        [...selected],
+        round.updatedAt,
+      );
+      await client.invalidateQueries({ queryKey: eventsKey(uid) });
+    },
+  });
+  if (roster.isPending)
+    return (
+      <p className="event-empty" role="status">
+        Loading the roster…
+      </p>
+    );
+  if (roster.isError && !roster.isFetchNextPageError) {
+    return (
+      <EntriesLoadError
+        message="The roster couldn’t be loaded."
+        retry={() => void roster.refetch()}
+      />
+    );
+  }
+  if (!players.length && !roster.hasNextPage && !reviewing) {
+    return (
+      <div className="event-empty">
+        <h2>No active players</h2>
+        <p>
+          Approve players in{" "}
+          <Link className="text-link" to="/coach/members">
+            Team access
+          </Link>{" "}
+          before selecting entrants.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <section aria-labelledby="select-entrants-heading">
+      <h2
+        id="select-entrants-heading"
+        className="event-section-title"
+        ref={selectHeading}
+        tabIndex={-1}
+      >
+        Select entrants
+      </h2>
+      {reviewing ? (
+        <div className="event-form-panel entry-confirm-panel">
+          <h3 ref={reviewHeading} tabIndex={-1}>
+            Confirm entrants and lock setup
+          </h3>
+          <p className="event-hint">
+            Confirm when your list is final. This locks the entrants, round
+            date, tee and round number.
+          </p>
+          <ul className="entry-review-list">
+            {chosen.map((player) => (
+              <li key={player.uid}>{player.displayName}</li>
+            ))}
+          </ul>
+          {chosen.length !== selected.size && (
+            <p className="identity-error" role="alert">
+              Some selected players are no longer active. Review the roster
+              before continuing.
+            </p>
+          )}
+          {mutation.isError && (
+            <p className="identity-error event-message" role="alert">
+              {writeError(
+                mutation.error,
+                "Couldn’t confirm entrants. Check your connection and retry.",
+              )}
+            </p>
+          )}
+          <div className="event-actions">
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={mutation.isPending || chosen.length !== selected.size}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? "Confirming…" : "Confirm and lock"}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={mutation.isPending}
+              onClick={() => {
+                mutation.reset();
+                setReviewing(false);
+                selectHeading.current?.focus();
+              }}
+            >
+              Edit selection
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="entry-roster-panel">
+          <ul className="entry-roster-list" aria-label="Active players">
+            {players.map((player) => (
+              <li key={player.uid}>
+                <label className="entry-player-option">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(player.uid)}
+                    disabled={
+                      !selected.has(player.uid) &&
+                      selected.size >= maxEventEntries
+                    }
+                    onChange={(change) => {
+                      const checked = change.target.checked;
+                      setSelected((previous) => {
+                        const next = new Set(previous);
+                        if (checked) next.add(player.uid);
+                        else next.delete(player.uid);
+                        return next;
+                      });
+                    }}
+                  />
+                  <span className="entry-player-name">
+                    {player.displayName}
+                  </span>
+                  <span className="entry-player-group">
+                    {groupNames[player.group]}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {roster.hasNextPage && (
+            <button
+              type="button"
+              className="text-link entry-more-players"
+              disabled={roster.isFetching}
+              onClick={() => void roster.fetchNextPage()}
+            >
+              {roster.isFetchingNextPage
+                ? "Loading players…"
+                : roster.isFetchNextPageError
+                  ? "Retry loading players"
+                  : "Load more players"}
+            </button>
+          )}
+          <div className="entry-selection-actions">
+            <p className="event-hint" aria-live="polite">
+              {selected.size} selected
+            </p>
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={selected.size === 0}
+              onClick={() => setReviewing(true)}
+            >
+              Review selection
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SlotGrid({
+  uid,
+  events,
+  identity,
+  event,
+  round,
+  entries,
+  editable,
+}: EntryServices & {
+  event: GolfEvent;
+  round: GolfEventRound;
+  entries: EventRoundEntries;
+  editable: boolean;
+}) {
+  const scope = eventsKey(uid);
+  const slots = useQuery({
+    queryKey: [...scope, "slots", round.id],
+    queryFn: () => events.listOfficialSlots(round, event.type),
+  });
+  const roster = useQuery({
+    queryKey: [...scope, "entrant-roster", round.id],
+    queryFn: () =>
+      Promise.all(
+        entries.expectedPlayerIds.map((id) => identity.getRosterEntry(id)),
+      ),
+  });
+  const [processed, setProcessed] = useState(0);
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const create = useMutation({
+    mutationFn: async (players: string[]) => {
+      setProcessed(0);
+      setFailures(new Map());
+      const errors = new Map<string, string>();
+      const concurrency = 4;
+      for (let index = 0; index < players.length; index += concurrency) {
+        const chunk = players.slice(index, index + concurrency);
+        await Promise.all(
+          chunk.map(async (player) => {
+            try {
+              await events.createOfficialSlot(uid, round.id, player);
+            } catch (error) {
+              errors.set(
+                player,
+                writeError(
+                  error,
+                  "Slot creation failed. Retry the missing slots.",
+                ),
+              );
+            }
+          }),
+        );
+        setProcessed(index + chunk.length);
+      }
+      setFailures(errors);
+      await slots.refetch();
+    },
+  });
+  if (slots.isPending || roster.isPending)
+    return (
+      <p className="event-empty" role="status">
+        Loading score slots…
+      </p>
+    );
+  if (slots.isError || roster.isError) {
+    return (
+      <EntriesLoadError
+        message="The score slots or player records couldn’t be loaded."
+        retry={() => {
+          void slots.refetch();
+          void roster.refetch();
+        }}
+      />
+    );
+  }
+  const people = new Map(
+    roster.data.flatMap((player) =>
+      player ? [[player.uid, player] as const] : [],
+    ),
+  );
+  const { rows, missing, pending } = summarizeEventSlots(
+    entries.expectedPlayerIds,
+    slots.data.records,
+  );
+  rows.sort((a, b) =>
+    (people.get(a.playerId)?.displayName ?? "").localeCompare(
+      people.get(b.playerId)?.displayName ?? "",
+      "en-US",
+    ),
+  );
+  const eligible = rows
+    .filter(
+      ({ playerId, slot }) => slot === null && people.get(playerId)?.active,
+    )
+    .map(({ playerId }) => playerId);
+  const completeRead =
+    slots.data.invalidCount === 0 &&
+    slots.data.records.length === rows.length - missing;
+
+  return (
+    <section aria-labelledby="score-slots-heading" className="score-slots">
+      <header className="score-slots-header">
+        <h2 className="event-section-title" id="score-slots-heading">
+          Score slots
+        </h2>
+        {editable && completeRead && eligible.length > 0 && (
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={create.isPending || slots.isFetching}
+            onClick={() => create.mutate(eligible)}
+          >
+            {create.isPending ? "Creating slots…" : "Create missing slots"}
+          </button>
+        )}
+      </header>
+      {!editable && (
+        <p className="event-note">
+          Slot creation requires an open round in the active season.
+        </p>
+      )}
+      {!completeRead && (
+        <p className="identity-error event-message" role="alert">
+          Some slots couldn’t be matched to the confirmed entrants. Review the
+          round records before creating more.
+        </p>
+      )}
+      {create.isPending && (
+        <p className="event-hint slot-progress" role="status">
+          {processed} of {create.variables?.length ?? 0} attempted
+        </p>
+      )}
+      <dl className="slot-counts">
+        <div>
+          <dt>Expected entrants</dt>
+          <dd>{rows.length}</dd>
+        </div>
+        <div>
+          <dt>Missing slots</dt>
+          <dd>{completeRead ? missing : "—"}</dd>
+        </div>
+        <div>
+          <dt>Pending results</dt>
+          <dd>{completeRead ? pending : "—"}</dd>
+        </div>
+      </dl>
+      <ul
+        className="entry-roster-list entry-slot-list"
+        aria-label="Entrant score slots"
+      >
+        {rows.map(({ playerId, slot }) => {
+          const player = people.get(playerId);
+          const failure = slot === null ? failures.get(playerId) : undefined;
+          return (
+            <li key={playerId}>
+              <div className="entry-slot-row">
+                <span className="entry-player-name">
+                  {player?.displayName ?? "Player record unavailable"}
+                </span>
+                <span className="slot-row-status" data-missing={slot === null}>
+                  {slot ? outcomeLabels[slot.result.outcome] : "Slot missing"}
+                </span>
+                {slot === null && !player?.active && (
+                  <p className="event-hint">Player access is unavailable.</p>
+                )}
+                {failure && (
+                  <p className="identity-error event-message" role="alert">
+                    {failure}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

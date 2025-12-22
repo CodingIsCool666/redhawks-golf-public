@@ -115,6 +115,13 @@ export function createIdentityRepository(db: Firestore): IdentityRepository {
     listRequests: (cursor) =>
       listPage("joinRequests", cursor, joinRequestSchema),
     listRoster: (cursor) => listPage("roster", cursor, rosterSchema),
+    async getRosterEntry(uid) {
+      return readIdentity(
+        await getDocFromServer(recordRef("roster", uid)),
+        rosterSchema,
+        true,
+      );
+    },
     async submitRequest(uid, name) {
       const displayName = displayNameSchema.parse(name.trim());
       const ref = recordRef("joinRequests", uid);
