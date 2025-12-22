@@ -287,6 +287,8 @@ Coach creates each event and event round, confirms the expected entries in the c
 
 Event setup uses separate event and round IDs. Within an event, display rounds by sequence and use the round ID to break ties. Coaches can schedule a future date within the active season. Event type and season are fixed after creation. An unlocked open round can retain its saved tee snapshot during a date or sequence change. Selecting a new setup requires an active course and an exact match to the current tee version and segment. See ADR-026.
 
+In M4.02 the coach confirms one to 60 expected entrants and locks the setup together. The confirmed list is coach-only and immutable in this slice. The grid creates missing slots with the locked tee and leaves existing records intact. Report missing slots and pending results separately. Review late entrant changes and DNS handling with the coach before the pilot. See ADR-027.
+
 ### 5.7 Detailed and quick validation
 
 - Strokes integer ≥1, defensive upper bound (proposed 100 per hole, 500 per round; coach exception requires explicit supported policy, never silently cap score). Hole strokes include penalty strokes; never add penalties again. Putts integer 0..strokes or null; penalties integer 0..strokes-1 or null; if both known sum ≤strokes. Hole-in-one/holed chip can be 0 putts. GIR explicit (do not infer from strokes-putts: penalty strokes and non-putter shots can complicate interpretation); UI help states ball on putting green in ≤par-2 strokes. FIR N/A on par 3, hit/miss/unknown otherwise; no false auto-filled success. Par from snapshot; for custom detailed practice provide pars at setup.
@@ -400,6 +402,7 @@ For shape validation use `keys().hasAll` AND `keys().hasOnly`, type checks, immu
 | Roster | none | own get; no list by default | read/manage players | repair |
 | Safe team/season/course/tee | none | read | read/write validated | repair |
 | Events/event rounds | none | get authorized safe metadata (no private roster fields) | manage | repair |
+| Expected event round entries | none | none | get and confirm with round lock | repair |
 | Practice round | none | own create/read/edit/remove active season; read own approved history | team read; not edit player score | approved retention |
 | Official round | none | own read, detail-only update active season | create/confirm/correct/read | approved repair |
 | Corrections | none | own read if needed/approved | create/read; no update/delete | audited recovery |

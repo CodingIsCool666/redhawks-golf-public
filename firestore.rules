@@ -314,6 +314,77 @@ service cloud.firestore {
         ]);
     }
 
+    function validExpectedIds(ids) {
+      let joined = ids.join(',');
+      return joined.matches('^[A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128})*$')
+        && joined.split(',') == ids && ids.toSet().size() == ids.size();
+    }
+
+    function validRoundEntries(data) {
+      let ids = data.expectedPlayerIds;
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy',
+        'expectedPlayerIds', 'confirmedAt', 'confirmedBy'])
+        && ids is list && intBetween(ids.size(), 1, 60) && validExpectedIds(ids)
+        && data.confirmedAt == request.time && data.confirmedBy == request.auth.uid
+        && createdNow(data);
+    }
+
+    function hasEntryConfirmation(teamId, roundId) {
+      let entries = getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRoundEntries/$(roundId));
+      return entries != null && entries.data.confirmedAt == request.time
+        && entries.data.confirmedBy == request.auth.uid;
+    }
+
+    function locksRoundNow(teamId, roundId) {
+      let path = /databases/$(database)/documents/teams/$(teamId)/eventRounds/$(roundId);
+      let before = get(path);
+      let after = getAfter(path);
+      return before != null && before.data.status == 'open' && before.data.setupLockedAt == null
+        && after != null && after.data.status == 'open' && after.data.setupLockedAt == request.time;
+    }
+
+    function officialKind(value) {
+      return value in ['tournament', 'qualifier'];
+    }
+
+    function officialSlotId(value) {
+      return value.matches('^o_[A-Za-z0-9-]{1,80}_[A-Za-z0-9-]{1,80}_[A-Za-z0-9_-]{1,128}$');
+    }
+
+    function validPendingSlot(id, data) {
+      return exact(data, ['schemaVersion', 'recordState', 'playerId', 'seasonId', 'kind', 'playedOn',
+        'eventId', 'eventRoundId', 'eventSequence', 'groupAtPlay', 'courseSnapshot', 'result', 'resultRevision',
+        'detail', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'resultUpdatedAt', 'lastCorrectionId',
+        'createdAt', 'createdBy', 'updatedAt'])
+        && data.recordState == 'active' && officialKind(data.kind)
+        && golfId(data.playerId) && golfId(data.seasonId) && eventId(data.eventId) && eventId(data.eventRoundId)
+        && id == 'o_' + data.eventId + '_' + data.eventRoundId + '_' + data.playerId
+        && data.eventSequence is int && data.groupAtPlay == null && data.lastCorrectionId == null
+        && data.resultRevision is int && data.resultRevision == 0
+        && data.result == {'outcome': 'pending', 'grossScore': null, 'source': 'coach',
+          'confirmedAt': null, 'confirmedBy': null, 'externalKey': null}
+        && data.detailRevision is int && data.detailRevision == 0 && data.detail == {'mode': 'none'}
+        && data.detailUpdatedAt == null && data.detailUpdatedBy == null
+        && data.resultUpdatedAt == request.time && createdNow(data);
+    }
+
+    function belongsToLockedRound(teamId, data) {
+      let round = getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRounds/$(data.eventRoundId));
+      let entries = get(/databases/$(database)/documents/teams/$(teamId)/eventRoundEntries/$(data.eventRoundId));
+      let event = getAfter(/databases/$(database)/documents/teams/$(teamId)/events/$(data.eventId));
+      let player = getAfter(memberPath(teamId, data.playerId));
+      return round != null && round.data.status == 'open' && round.data.setupLockedAt is timestamp
+        && round.data.eventId == data.eventId && round.data.seasonId == data.seasonId
+        && round.data.sequence == data.eventSequence && round.data.playedOn == data.playedOn
+        && round.data.courseSnapshot == data.courseSnapshot
+        && entries != null && entries.data.confirmedAt == round.data.setupLockedAt
+        && data.playerId in entries.data.expectedPlayerIds
+        && event != null && event.data.status == 'open' && event.data.seasonId == data.seasonId
+        && event.data.type == data.kind
+        && player != null && player.data.uid == data.playerId
+        && player.data.status == 'active' && player.data.role == 'player';
+    }
+
     function countPair(numerator, denominator, maxCoverage, maxTotal) {
       return numerator == null ? denominator == null
         : denominator is int && denominator >= 0 && denominator <= maxCoverage
@@ -460,19 +531,38 @@ service cloud.firestore {
               && changedOnly(['sequence', 'playedOn', 'courseSnapshot', 'updatedAt'])
               && (resource.data.courseSnapshot == request.resource.data.courseSnapshot
                 || matchesActiveEventTee(teamId, request.resource.data.courseSnapshot)))
+            || (resource.data.status == 'open' && resource.data.setupLockedAt == null
+              && request.resource.data.setupLockedAt == request.time
+              && changedOnly(['setupLockedAt', 'updatedAt']) && hasEntryConfirmation(teamId, id))
             || (eventStatusTransition(resource.data.status, request.resource.data.status)
               && changedOnly(['status', 'updatedAt'])));
       }
 
+      match /eventRoundEntries/{id} {
+        allow get: if coach(teamId);
+        allow create: if coach(teamId) && eventId(id) && validRoundEntries(request.resource.data)
+          && locksRoundNow(teamId, id);
+      }
+
       match /rounds/{roundId} {
-        allow get: if active(teamId) && resource.data.kind == 'practice'
+        allow get: if resource != null && active(teamId) && resource.data.kind == 'practice'
           && (resource.data.playerId == request.auth.uid || (resource.data.recordState == 'active' && coach(teamId)));
+        allow get: if officialSlotId(roundId) && (
+          (resource == null && coach(teamId)) ||
+          (resource != null && officialKind(resource.data.kind) && resource.data.recordState == 'active'
+            && active(teamId) && (self(resource.data.playerId) || coach(teamId)))
+        );
         allow list: if bounded() && active(teamId) && resource.data.kind == 'practice'
           && resource.data.recordState == 'active' && (resource.data.playerId == request.auth.uid || coach(teamId));
+        allow list: if bounded() && coach(teamId) && officialKind(resource.data.kind)
+          && resource.data.recordState == 'active';
         allow create: if verified() && activeAs(teamId, ['player']) && practiceId(roundId)
           && request.resource.data.resultRevision == 1 && request.resource.data.createdAt == request.time
           && activeSeason(teamId, request.resource.data.seasonId, request.resource.data.playedOn)
           && validPractice(request.resource.data);
+        allow create: if officialSlotId(roundId) && coach(teamId) && validPendingSlot(roundId, request.resource.data)
+          && activeSeason(teamId, request.resource.data.seasonId, request.resource.data.playedOn)
+          && belongsToLockedRound(teamId, request.resource.data);
         allow update: if verified() && activeAs(teamId, ['player']) && practiceId(roundId)
           && resource.data.recordState == 'active' && resource.data.kind == 'practice' && resource.data.playerId == request.auth.uid
           && (

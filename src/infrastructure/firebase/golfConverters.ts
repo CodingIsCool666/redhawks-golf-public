@@ -1,6 +1,10 @@
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import { courseSchema, teeSchema } from "../../domain/golf/course";
-import { eventRoundSchema, eventSchema } from "../../domain/golf/event";
+import {
+  eventRoundEntriesSchema,
+  eventRoundSchema,
+  eventSchema,
+} from "../../domain/golf/event";
 import { decodeRound } from "../../domain/golf/round";
 import { documentIdSchema, eventIdSchema } from "../../domain/golf/values";
 import { timestampFields } from "./timestamps";
@@ -35,6 +39,12 @@ export function firestoreEventRound(id: string, data: unknown) {
     ),
     id: eventIdSchema.parse(id),
   };
+}
+
+export function firestoreEventEntries(data: unknown) {
+  return eventRoundEntriesSchema.parse(
+    timestampFields(data, [...auditTimes, "confirmedAt"]),
+  );
 }
 
 export function firestoreRound(id: string, data: unknown) {

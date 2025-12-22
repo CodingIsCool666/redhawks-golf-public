@@ -27,14 +27,27 @@ import {
   eventInputSchema,
   eventRoundInputSchema,
   eventStatusSchema,
+  expectedPlayerIdsSchema,
+  maxEventEntries,
 } from "../../domain/golf/event";
-import type { EventRoundInput } from "../../domain/golf/event";
-import { documentIdSchema, eventIdSchema } from "../../domain/golf/values";
-import { seasonSchema, teamSchema } from "../../domain/identity/schemas";
+import type { EventRoundInput, GolfEventRound } from "../../domain/golf/event";
+import type { OfficialRound } from "../../domain/golf/round";
+import {
+  documentIdSchema,
+  eventIdSchema,
+  officialRoundId,
+} from "../../domain/golf/values";
+import {
+  memberSchema,
+  seasonSchema,
+  teamSchema,
+} from "../../domain/identity/schemas";
 import {
   firestoreCourse,
   firestoreEvent,
+  firestoreEventEntries,
   firestoreEventRound,
+  firestoreRound,
   firestoreTee,
   sameGolfPayload,
 } from "./golfConverters";
@@ -86,6 +99,9 @@ export function createEventRepository(
   const rounds = collection(teamRef, "eventRounds");
   const eventRef = (id: string) => doc(events, eventIdSchema.parse(id));
   const roundRef = (id: string) => doc(rounds, eventIdSchema.parse(id));
+  const entriesRef = (id: string) =>
+    doc(teamRef, "eventRoundEntries", eventIdSchema.parse(id));
+  const slots = collection(teamRef, "rounds");
 
   async function requireSeason(
     transaction: Transaction,
@@ -132,6 +148,52 @@ export function createEventRepository(
       );
     }
     return event;
+  }
+
+  async function requireOpenSetup(
+    transaction: Transaction,
+    round: GolfEventRound,
+  ) {
+    if (round.status !== "open") {
+      throw new GolfRepositoryError(
+        "ineligible",
+        "Reopen this round before changing its entries.",
+      );
+    }
+    const event = await requireOpenEvent(transaction, round.eventId);
+    if (event.seasonId !== round.seasonId) {
+      throw new GolfRepositoryError(
+        "invalid-record",
+        "The event and round seasons don’t match.",
+      );
+    }
+    await requireSeason(transaction, round.seasonId, round.playedOn);
+    return event;
+  }
+
+  async function requireActivePlayer(
+    transaction: Transaction,
+    playerId: string,
+  ) {
+    const membership = readIdentity(
+      await transaction.get(doc(teamRef, "members", playerId)),
+      memberSchema,
+      true,
+    );
+    if (membership?.role !== "player" || membership.status !== "active") {
+      throw new GolfRepositoryError(
+        "ineligible",
+        "The selected player no longer has active team access.",
+      );
+    }
+  }
+
+  async function requireRound(transaction: Transaction, id: string) {
+    const snapshot = await transaction.get(roundRef(id));
+    if (!snapshot.exists()) {
+      throw new GolfRepositoryError("conflict", "This round is unavailable.");
+    }
+    return firestoreEventRound(id, snapshot.data());
   }
 
   async function readTemplate(
@@ -201,6 +263,13 @@ export function createEventRepository(
     async getEvent(id) {
       const record = await getDocFromServer(eventRef(id));
       return record.exists() ? firestoreEvent(record.id, record.data()) : null;
+    },
+
+    async getRound(id) {
+      const record = await getDocFromServer(roundRef(id));
+      return record.exists()
+        ? firestoreEventRound(record.id, record.data())
+        : null;
     },
 
     listRounds(eventId, cursor) {
@@ -355,6 +424,167 @@ export function createEventRepository(
           await requireOpenEvent(transaction, current.eventId);
         await requireSeason(transaction, current.seasonId);
         transaction.update(ref, { status, updatedAt: serverTimestamp() });
+      });
+    },
+
+    async getRoundEntries(roundId) {
+      const snapshot = await getDocFromServer(entriesRef(roundId));
+      return snapshot.exists() ? firestoreEventEntries(snapshot.data()) : null;
+    },
+
+    async confirmRoundEntries(uid, roundId, playerIds, baseUpdatedAt) {
+      const expectedPlayerIds = expectedPlayerIdsSchema.parse(playerIds).sort();
+      const ref = entriesRef(roundId);
+      await runTransaction(db, async (transaction) => {
+        const [round, existing] = await Promise.all([
+          requireRound(transaction, roundId),
+          transaction.get(ref),
+        ]);
+        if (existing.exists()) {
+          const entries = firestoreEventEntries(existing.data());
+          if (
+            round.setupLockedAt === entries.confirmedAt &&
+            sameGolfPayload(
+              entries.expectedPlayerIds.toSorted(),
+              expectedPlayerIds,
+            )
+          )
+            return;
+          throw new GolfRepositoryError(
+            "conflict",
+            "The entrant list was already confirmed. Reload the round to review it.",
+          );
+        }
+        requireVersion(round, baseUpdatedAt);
+        if (round.setupLockedAt !== null) {
+          throw new GolfRepositoryError(
+            "invalid-record",
+            "This round is locked and its confirmed entrant list is unavailable.",
+          );
+        }
+        await requireOpenSetup(transaction, round);
+        await Promise.all(
+          expectedPlayerIds.map((playerId) =>
+            requireActivePlayer(transaction, playerId),
+          ),
+        );
+        transaction.set(ref, {
+          schemaVersion: 1,
+          expectedPlayerIds,
+          confirmedBy: uid,
+          confirmedAt: serverTimestamp(),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        transaction.update(roundRef(roundId), {
+          setupLockedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+    },
+
+    async listOfficialSlots(round, kind) {
+      const page = await getDocsFromServer(
+        query(
+          slots,
+          where("eventRoundId", "==", round.id),
+          where("kind", "==", kind),
+          where("recordState", "==", "active"),
+          orderBy("playerId"),
+          orderBy(documentId()),
+          limit(maxEventEntries),
+        ),
+      );
+      const records: OfficialRound[] = [];
+      let invalidCount = 0;
+      for (const snapshot of page.docs) {
+        try {
+          const slot = firestoreRound(snapshot.id, snapshot.data());
+          if (
+            slot.recordState !== "active" ||
+            slot.kind !== kind ||
+            slot.eventId !== round.eventId ||
+            slot.eventRoundId !== round.id ||
+            slot.seasonId !== round.seasonId
+          ) {
+            invalidCount += 1;
+          } else {
+            records.push(slot);
+          }
+        } catch {
+          invalidCount += 1;
+        }
+      }
+      return { records, invalidCount };
+    },
+
+    async createOfficialSlot(uid, roundId, playerId) {
+      await runTransaction(db, async (transaction) => {
+        const round = await requireRound(transaction, roundId);
+        const id = officialRoundId(round.eventId, round.id, playerId);
+        const ref = doc(slots, id);
+        const existing = await transaction.get(ref);
+        if (existing.exists()) {
+          const slot = firestoreRound(id, existing.data());
+          if (
+            slot.recordState === "active" &&
+            slot.kind !== "practice" &&
+            slot.seasonId === round.seasonId
+          )
+            return;
+          throw new GolfRepositoryError(
+            "invalid-record",
+            "An existing slot needs review.",
+          );
+        }
+        const stored = await transaction.get(entriesRef(round.id));
+        const entries = stored.exists()
+          ? firestoreEventEntries(stored.data())
+          : null;
+        if (
+          !entries ||
+          round.setupLockedAt !== entries.confirmedAt ||
+          !entries.expectedPlayerIds.includes(playerId)
+        ) {
+          throw new GolfRepositoryError(
+            "ineligible",
+            "Confirm this player on the round’s entrant list before creating a slot.",
+          );
+        }
+        const event = await requireOpenSetup(transaction, round);
+        await requireActivePlayer(transaction, playerId);
+        transaction.set(ref, {
+          schemaVersion: 1,
+          recordState: "active",
+          playerId,
+          seasonId: round.seasonId,
+          kind: event.type,
+          eventId: event.id,
+          eventRoundId: round.id,
+          eventSequence: round.sequence,
+          playedOn: round.playedOn,
+          courseSnapshot: round.courseSnapshot,
+          groupAtPlay: null,
+          result: {
+            outcome: "pending",
+            grossScore: null,
+            source: "coach",
+            confirmedAt: null,
+            confirmedBy: null,
+            externalKey: null,
+          },
+          resultRevision: 0,
+          resultUpdatedAt: serverTimestamp(),
+          lastCorrectionId: null,
+          detail: { mode: "none" },
+          detailRevision: 0,
+          detailUpdatedAt: null,
+          detailUpdatedBy: null,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
       });
     },
   };

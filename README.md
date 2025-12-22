@@ -3,9 +3,9 @@
 Redhawks Golf is a private, installable team golf app in development. The local
 app supports verified sign-in, coach approval, a course library, and practice
 rounds. Approved players can log a total or a hole-by-hole scorecard and see
-their stats. Coaches can review practice performance and schedule tournaments
-and qualifiers. **View sample app** opens the original fictional preview without
-sign-in.
+their stats. Coaches can review practice performance, schedule tournaments
+and qualifiers, and create score slots for the selected entrants. **View sample
+app** opens the original fictional preview without sign-in.
 
 ## Run locally
 

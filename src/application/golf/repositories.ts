@@ -1,5 +1,6 @@
 import type {
   EventInput,
+  EventRoundEntries,
   EventRoundInput,
   EventStatus,
   GolfEvent,
@@ -12,6 +13,7 @@ import type {
   TeeInput,
 } from "../../domain/golf/course";
 import type {
+  OfficialRound,
   PracticeRound,
   PracticeSubmission,
   RoundRecord,
@@ -84,6 +86,7 @@ export interface EventRepository {
     cursor: EventCursor | null,
   ): Promise<GolfPage<GolfEvent, EventCursor>>;
   getEvent(eventId: string): Promise<GolfEvent | null>;
+  getRound(roundId: string): Promise<GolfEventRound | null>;
   listRounds(
     eventId: string,
     cursor: EventRoundCursor | null,
@@ -106,5 +109,21 @@ export interface EventRepository {
     target: { kind: "event" | "round"; id: string },
     status: EventStatus,
     baseUpdatedAt: number,
+  ): Promise<void>;
+  getRoundEntries(roundId: string): Promise<EventRoundEntries | null>;
+  confirmRoundEntries(
+    uid: string,
+    roundId: string,
+    playerIds: readonly string[],
+    baseUpdatedAt: number,
+  ): Promise<void>;
+  listOfficialSlots(
+    round: GolfEventRound,
+    kind: OfficialRound["kind"],
+  ): Promise<{ records: OfficialRound[]; invalidCount: number }>;
+  createOfficialSlot(
+    uid: string,
+    roundId: string,
+    playerId: string,
   ): Promise<void>;
 }

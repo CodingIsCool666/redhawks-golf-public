@@ -45,6 +45,16 @@
       "collectionGroup": "rounds",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "eventRoundId", "order": "ASCENDING" },
+        { "fieldPath": "kind", "order": "ASCENDING" },
+        { "fieldPath": "recordState", "order": "ASCENDING" },
+        { "fieldPath": "playerId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "rounds",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "seasonId", "order": "ASCENDING" },
         { "fieldPath": "kind", "order": "ASCENDING" },
         { "fieldPath": "recordState", "order": "ASCENDING" },
@@ -65,6 +75,11 @@
   ],
   "fieldOverrides": [
     { "collectionGroup": "tees", "fieldPath": "segments", "indexes": [] },
+    {
+      "collectionGroup": "eventRoundEntries",
+      "fieldPath": "expectedPlayerIds",
+      "indexes": []
+    },
     {
       "collectionGroup": "eventRounds",
       "fieldPath": "courseSnapshot",

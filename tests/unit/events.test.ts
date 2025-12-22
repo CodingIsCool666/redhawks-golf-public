@@ -2,9 +2,11 @@ import { expect, it } from "vitest";
 import {
   canChangeEventStatus,
   eventInputSchema,
+  eventRoundEntriesSchema,
   eventRoundInputSchema,
   eventRoundSchema,
   eventSchema,
+  expectedPlayerIdsSchema,
 } from "../../src/domain/golf/event";
 import { fixtureDate, fixtureSeason, fixtureSnapshot } from "../fixtures/golf";
 
@@ -76,4 +78,24 @@ it("requires reopening before changing between finished statuses", () => {
   expect(canChangeEventStatus("cancelled", "open")).toBe(true);
   expect(canChangeEventStatus("closed", "cancelled")).toBe(false);
   expect(canChangeEventStatus("open", "open")).toBe(false);
+});
+
+it("validates a bounded, unique entrant list with confirmation metadata", () => {
+  expect(
+    eventRoundEntriesSchema.safeParse({
+      ...audit,
+      expectedPlayerIds: ["player-1", "player_2"],
+      confirmedAt: 1,
+      confirmedBy: "coach",
+    }).success,
+  ).toBe(true);
+  for (const entries of [
+    [],
+    ["one", "one"],
+    ["one,two"],
+    [1],
+    Array.from({ length: 61 }, (_, index) => `player-${index}`),
+  ]) {
+    expect(expectedPlayerIdsSchema.safeParse(entries).success).toBe(false);
+  }
 });
