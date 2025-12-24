@@ -4,10 +4,13 @@ import { useMemo } from "react";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import type {
   CourseLibrary,
+  OfficialRoundRepository,
   PracticeRepository,
 } from "../../application/golf/repositories";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
+import { localGolfDate } from "../../domain/golf/values";
+import { AssignedRounds } from "./AssignedRounds";
 import { DraftScore } from "./DraftScore";
 import { PracticeHistory } from "./PracticeHistory";
 import { LatestPractice, PracticeStats } from "./PracticeStats";
@@ -16,7 +19,7 @@ import { GolfDate } from "./ScorecardSummary";
 import { practiceDrafts } from "./practiceDrafts";
 import type { PracticeDrafts } from "./practiceDrafts";
 import { practiceDraftKey } from "./practiceQueryKeys";
-import { usePracticeSync } from "./usePracticeSync";
+import { useRoundSync } from "./useRoundSync";
 import "./practice.css";
 
 export function PracticeRoutes({
@@ -24,16 +27,18 @@ export function PracticeRoutes({
   identity,
   courses,
   practice,
+  official,
   localOnly,
 }: {
   uid: string;
   identity: IdentityRepository;
   courses: CourseLibrary;
   practice: PracticeRepository;
+  official: OfficialRoundRepository;
   localOnly: boolean;
 }) {
   const drafts = useMemo(() => practiceDrafts(uid), [uid]);
-  const retry = usePracticeSync(uid, drafts, practice, !localOnly);
+  const retry = useRoundSync(uid, drafts, practice, official, !localOnly);
   const access = useQuery({
     queryKey: ["identity", demoTeamId, uid, "team"],
     queryFn: () => identity.getTeamContext(),
@@ -117,11 +122,18 @@ export function PracticeRoutes({
               </header>
               <DraftList uid={uid} drafts={drafts} />
               {active && (
-                <PracticeHistory
-                  uid={uid}
-                  seasonId={active.seasonId}
-                  rounds={practice}
-                />
+                <>
+                  <AssignedRounds
+                    uid={uid}
+                    seasonId={active.seasonId}
+                    official={official}
+                  />
+                  <PracticeHistory
+                    uid={uid}
+                    seasonId={active.seasonId}
+                    rounds={practice}
+                  />
+                </>
               )}
             </>
           }
@@ -187,7 +199,11 @@ export function PracticeRoutes({
               uid={uid}
               drafts={drafts}
               rounds={practice}
+              official={official}
               activeSeasonId={active?.seasonId ?? null}
+              today={
+                active ? localGolfDate(new Date(), active.team.timezone) : null
+              }
               localOnly={localOnly}
               retry={retry}
             />
@@ -236,6 +252,10 @@ function DraftList({ uid, drafts }: { uid: string; drafts: PracticeDrafts }) {
               <div>
                 <strong>{draft.courseSnapshot.courseName}</strong>
                 <span>
+                  {draft.kind !== "practice" &&
+                    (draft.kind === "qualifier"
+                      ? "Qualifier · "
+                      : "Tournament · ")}
                   {draft.courseSnapshot.length} holes ·{" "}
                   <GolfDate value={draft.playedOn} />
                 </span>

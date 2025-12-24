@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("a coach schedules and manages distinct rounds on the same day", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const password = process.env.REDHAWKS_E2E_PASSWORD;
   if (!password)
     throw new Error("The emulator fixture password was not initialized.");
@@ -91,9 +91,9 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("button", { name: "Change course or tee" }),
   ).toBeVisible();
-  await page.getByLabel("Round date").fill("2026-12-01");
+  await page.getByLabel("Round date").fill("2026-11-29");
   await page.getByRole("button", { name: "Save round" }).click();
-  await expect(roundOne.getByText("Dec 1, 2026")).toBeVisible();
+  await expect(roundOne.getByText("Nov 29, 2026")).toBeVisible();
   await expect(roundOne.getByText("Blue tees · Full 18")).toBeVisible();
 
   await roundTwo.getByText("Manage round", { exact: true }).click();
@@ -178,4 +178,46 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     roundOne.getByRole("button", { name: "Edit round" }),
   ).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.goto("/player/rounds");
+  await page.getByLabel("Email", { exact: true }).fill("player@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const assigned = page.getByRole("region", { name: "Assigned rounds" });
+  const own = assigned.getByRole("link", { name: new RegExp(course) });
+  await expect(own).toHaveCount(1);
+  await own.click();
+  const result = page.getByRole("region", { name: "Official result" });
+  await expect(result.getByText("Awaiting coach result")).toBeVisible();
+  await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
+  await page.getByRole("button", { name: "Log my scorecard" }).click();
+  await page.getByRole("spinbutton", { name: "Total strokes" }).fill("81");
+  await expect(page.getByText("Draft saved on this device")).toBeVisible();
+  await page.getByRole("button", { name: "Review round" }).click();
+  await page.context().setOffline(true);
+  try {
+    await page.getByRole("button", { name: "Save my scorecard" }).click();
+    await expect(
+      page.getByText("Saved on this device. Waiting to sync."),
+    ).toBeVisible();
+    await expect(page.getByText("Scorecard saved to the team")).toHaveCount(0);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await expect(page.getByText("Scorecard saved to the team")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(result.getByText("Awaiting coach result")).toBeVisible();
+  await expect(page.getByText("81", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Scorecard saved to the team")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(result.getByText("Awaiting coach result")).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("player-official-scorecard.png"),
+    fullPage: true,
+  });
 });

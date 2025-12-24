@@ -36,6 +36,7 @@ import {
   documentIdSchema,
   eventIdSchema,
   officialRoundId,
+  sameGolfPayload,
 } from "../../domain/golf/values";
 import {
   memberSchema,
@@ -49,7 +50,6 @@ import {
   firestoreEventRound,
   firestoreRound,
   firestoreTee,
-  sameGolfPayload,
 } from "./golfConverters";
 import { readIdentity } from "./identityConverters";
 

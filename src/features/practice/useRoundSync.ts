@@ -1,11 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import { GolfRepositoryError } from "../../application/golf/repositories";
-import type { PracticeRepository } from "../../application/golf/repositories";
+import type {
+  OfficialRoundRepository,
+  PracticeRepository,
+} from "../../application/golf/repositories";
 import type { RoundDraft } from "../../domain/golf/draft";
 import { nextDraftAttempt } from "../../infrastructure/local/roundDrafts";
 import type { PracticeDrafts } from "./practiceDrafts";
-import { practiceDraftKey, practiceRoundKey } from "./practiceQueryKeys";
+import {
+  officialRoundKey,
+  practiceDraftKey,
+  practiceRoundKey,
+} from "./practiceQueryKeys";
 
 function syncError(error: unknown) {
   if (error instanceof GolfRepositoryError) {
@@ -35,10 +42,11 @@ function syncError(error: unknown) {
   } as const;
 }
 
-export function usePracticeSync(
+export function useRoundSync(
   uid: string,
   drafts: PracticeDrafts,
-  rounds: PracticeRepository,
+  practice: PracticeRepository,
+  official: OfficialRoundRepository,
   enabled: boolean,
 ) {
   const client = useQueryClient();
@@ -68,7 +76,11 @@ export function usePracticeSync(
       client.setQueryData([...practiceDraftKey(uid), claimed.roundId], claimed);
       try {
         try {
-          await rounds.savePractice(uid, claimed.frozenSubmission);
+          if (claimed.kind === "practice") {
+            await practice.savePractice(uid, claimed.frozenSubmission);
+          } else {
+            await official.saveDetail(uid, claimed.frozenSubmission);
+          }
         } catch (error) {
           const failure = syncError(error);
           await drafts.recordSyncFailure(
@@ -79,13 +91,17 @@ export function usePracticeSync(
           );
           return;
         }
-        void client.invalidateQueries({ queryKey: practiceRoundKey(uid) });
+        const key =
+          claimed.kind === "practice"
+            ? practiceRoundKey(uid)
+            : officialRoundKey(uid);
+        void client.invalidateQueries({ queryKey: key });
         await drafts.finishSync(claimed.roundId, claimed.draftRevision);
       } finally {
         void client.invalidateQueries({ queryKey: practiceDraftKey(uid) });
       }
     },
-    [client, drafts, enabled, rounds, uid],
+    [client, drafts, enabled, official, practice, uid],
   );
 
   useEffect(() => {

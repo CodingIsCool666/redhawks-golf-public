@@ -28,13 +28,14 @@ import {
   documentIdSchema,
   localGolfDate,
   practiceIdSchema,
+  sameGolfPayload,
 } from "../../domain/golf/values";
 import {
   memberSchema,
   seasonSchema,
   teamSchema,
 } from "../../domain/identity/schemas";
-import { firestoreRound, sameGolfPayload } from "./golfConverters";
+import { firestoreRound } from "./golfConverters";
 import { readIdentity } from "./identityConverters";
 
 const pageSize = 25;

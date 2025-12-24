@@ -3,6 +3,8 @@ import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, expect, it } from "vitest";
 import type { NewRoundDraft, RoundDraft } from "../../src/domain/golf/draft";
 import { emptyQuickCounts } from "../../src/domain/golf/round";
+import type { OfficialRound } from "../../src/domain/golf/round";
+import { officialRoundId } from "../../src/domain/golf/values";
 import {
   createDraftDatabase,
   createRoundDraftRepository,
@@ -72,6 +74,103 @@ function legacyDraft(number: number) {
 
 afterEach(() => {
   for (const db of openDatabases.splice(0)) db.close();
+});
+
+it("keeps official and practice drafts together and reopens official detail for a changed result", async () => {
+  const db = track(createDraftDatabase("drafts-test", options()));
+  const owner = createRoundDraftRepository(db, scope, now);
+  const practice = await owner.create(blankDraft(3));
+  const id = officialRoundId("fixture-event", "fixture-round", scope.uid);
+  const input = {
+    ...blankDraft(4),
+    kind: "tournament" as const,
+    roundId: id,
+    baseResultRevision: 1,
+    baseDetailRevision: 0,
+    draftDetail: {
+      mode: "quick" as const,
+      reportedGross: 76,
+      counts: emptyQuickCounts,
+    },
+  };
+  const official = await owner.create(input);
+  const editing = await owner.saveEdits(id, official.draftRevision, {
+    ...input,
+    playedOn: "2026-10-01",
+  });
+  expect(editing.playedOn).toBe(fixtureDate);
+  const pending = await owner.freeze(id, editing.draftRevision, "official-1");
+  const syncing = await owner.startSync(id, pending.draftRevision);
+  if (!syncing) throw new Error("Expected a claimed official scorecard.");
+  const conflict = await owner.recordSyncFailure(
+    id,
+    syncing.draftRevision,
+    "conflict",
+    "coach-result-changed",
+  );
+  if (!conflict) throw new Error("Expected a retained conflict draft.");
+  const slot: OfficialRound = {
+    schemaVersion: 1,
+    recordState: "active",
+    kind: "tournament",
+    id,
+    seasonId: fixtureSeason,
+    playerId: scope.uid,
+    playedOn: fixtureDate,
+    eventId: "fixture-event",
+    eventRoundId: "fixture-round",
+    eventSequence: 1,
+    courseSnapshot: input.courseSnapshot,
+    groupAtPlay: null,
+    lastCorrectionId: null,
+    createdBy: "coach",
+    createdAt: 1,
+    updatedAt: 2,
+    resultUpdatedAt: 2,
+    resultRevision: 2,
+    result: {
+      outcome: "completed",
+      grossScore: 72,
+      confirmedAt: 2,
+      confirmedBy: "coach",
+      source: "coach",
+      externalKey: null,
+    },
+    supplemental: {
+      status: "absent",
+      detail: { mode: "none" },
+      detailRevision: 0,
+      detailUpdatedAt: null,
+      detailUpdatedBy: null,
+    },
+  };
+  await expect(
+    owner.reopenOfficialReview(id, conflict.draftRevision, {
+      ...slot,
+      playedOn: "2026-10-01",
+    }),
+  ).rejects.toMatchObject({ code: "conflict" });
+  const review = await owner.reopenOfficialReview(
+    id,
+    conflict.draftRevision,
+    slot,
+  );
+  expect(review).toMatchObject({
+    kind: "tournament",
+    baseResultRevision: 2,
+    baseDetailRevision: 0,
+    syncState: "editing",
+    frozenSubmission: null,
+    draftDetail: { reportedGross: 76 },
+  });
+  expect(await owner.get(practice.roundId)).toEqual(practice);
+  expect(
+    await createRoundDraftRepository(
+      db,
+      { ...scope, uid: "teammate" },
+      now,
+    ).get(id),
+  ).toBeNull();
 });
 
 it("freezes a validated score, lets one tab send it and clears only the matching attempt", async () => {

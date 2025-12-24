@@ -31,6 +31,7 @@ import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
 import { officialRoundId } from "../../src/domain/golf/values";
 import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLibrary";
 import { createEventRepository } from "../../src/infrastructure/firebase/eventRepository";
+import { createOfficialRoundRepository } from "../../src/infrastructure/firebase/officialRoundRepository";
 import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
 import {
   fixtureDate,
@@ -174,6 +175,129 @@ async function seedSlotRound(roundId: string, seasonId = fixtureSeason) {
   if (!round) throw new Error("Expected a round fixture.");
   return { db, events, round };
 }
+
+it("limits assigned-round access and protects coach results while players save detail", async () => {
+  const id = "player-scorecard";
+  const { db, events, round } = await seedSlotRound(id);
+  await events.confirmRoundEntries(coach, id, [player, other], round.updatedAt);
+  await events.createOfficialSlot(coach, id, player);
+  await events.createOfficialSlot(coach, id, other);
+
+  const owner = dbFor(player);
+  const teammate = dbFor(other);
+  const repository = createOfficialRoundRepository(owner, team, clock);
+  const slotId = officialRoundId(round.eventId, round.id, player);
+  const ownerRef = doc(owner, "teams", team, "rounds", slotId);
+  const otherRef = doc(teammate, "teams", team, "rounds", slotId);
+  const page = await repository.listPlayerSlots(player, fixtureSeason, null);
+  expect(page.invalidCount).toBe(0);
+  expect(page.records.map((slot) => slot.id)).toContain(slotId);
+  expect(page.records.every((slot) => slot.playerId === player)).toBe(true);
+  expect((await repository.getAssignedRound(player, slotId))?.event.id).toBe(
+    round.eventId,
+  );
+  await expect(
+    repository.listPlayerSlots(other, fixtureSeason, null),
+  ).rejects.toMatchObject({ code: "permission-denied" });
+  await assertFails(getDocFromServer(otherRef));
+
+  const patch = {
+    detail: scoreOnlyDetail(75),
+    detailRevision: 1,
+    detailUpdatedBy: player,
+    detailUpdatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  await assertFails(updateDoc(otherRef, patch));
+  await assertFails(updateDoc(doc(db, "teams", team, "rounds", slotId), patch));
+  await assertFails(updateDoc(ownerRef, { ...patch, resultRevision: 1 }));
+  await assertFails(updateDoc(ownerRef, { ...patch, "result.grossScore": 75 }));
+  await assertFails(updateDoc(ownerRef, { ...patch, playedOn: "2026-09-19" }));
+  await assertFails(
+    updateDoc(ownerRef, { ...patch, "courseSnapshot.teeLabel": "Another tee" }),
+  );
+  await assertFails(updateDoc(ownerRef, { ...patch, detailRevision: 2 }));
+  await assertFails(updateDoc(ownerRef, { ...patch, detailUpdatedBy: other }));
+
+  const first = {
+    roundId: slotId,
+    playerId: player,
+    seasonId: fixtureSeason,
+    playedOn: round.playedOn,
+    courseSnapshot: round.courseSnapshot,
+    detail: fixtureDetailed(),
+    baseResultRevision: 0,
+    baseDetailRevision: 0,
+  };
+  await repository.saveDetail(player, first);
+  await repository.saveDetail(player, first);
+  expect(
+    (await repository.getAssignedRound(player, slotId))?.slot,
+  ).toMatchObject({
+    result: { outcome: "pending", grossScore: null },
+    resultRevision: 0,
+    supplemental: { status: "unconfirmed", detailRevision: 1 },
+  });
+
+  if (!environment) throw new Error("Rules emulator unavailable.");
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "teams", team, "rounds", slotId), {
+      result: {
+        outcome: "completed",
+        grossScore: 72,
+        confirmedBy: coach,
+        confirmedAt: serverTimestamp(),
+        source: "coach",
+        externalKey: null,
+      },
+      resultRevision: 1,
+      resultUpdatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+  const reviewed = {
+    ...first,
+    detail: scoreOnlyDetail(77),
+    baseDetailRevision: 1,
+  };
+  await expect(repository.saveDetail(player, reviewed)).rejects.toMatchObject({
+    code: "conflict",
+  });
+
+  const parent = await events.getEvent(round.eventId);
+  if (!parent) throw new Error("Expected a parent event.");
+  await events.setStatus(
+    { kind: "event", id: parent.id },
+    "closed",
+    parent.updatedAt,
+  );
+  await repository.saveDetail(player, { ...reviewed, baseResultRevision: 1 });
+  const saved = (await repository.getAssignedRound(player, slotId))?.slot;
+  expect(saved).toMatchObject({
+    result: { outcome: "completed", grossScore: 72 },
+    resultRevision: 1,
+    supplemental: {
+      status: "mismatch",
+      detailRevision: 2,
+      detail: { reportedGross: 77 },
+    },
+  });
+  const closed = await events.getEvent(parent.id);
+  if (!closed) throw new Error("Expected a closed event.");
+  await events.setStatus(
+    { kind: "event", id: parent.id },
+    "open",
+    closed.updatedAt,
+  );
+  const reopened = await events.getEvent(parent.id);
+  if (!reopened) throw new Error("Expected a reopened event.");
+  await events.setStatus(
+    { kind: "event", id: parent.id },
+    "cancelled",
+    reopened.updatedAt,
+  );
+  await assertFails(updateDoc(ownerRef, { ...patch, detailRevision: 3 }));
+});
 
 function entriesPayload(expectedPlayerIds: unknown[]) {
   return {

@@ -289,6 +289,8 @@ Event setup uses separate event and round IDs. Within an event, display rounds b
 
 In M4.02 the coach confirms one to 60 expected entrants and locks the setup together. The confirmed list is coach-only and immutable in this slice. The grid creates missing slots with the locked tee and leaves existing records intact. Report missing slots and pending results separately. Review late entrant changes and DNS handling with the coach before the pilot. See ADR-027.
 
+The assigned-round list is owner-scoped within the current season. The player can attach a scorecard after play while the season is active and the slot is pending or completed. A closed event still allows supplemental details for eligible rounds. A cancelled event or round blocks changes. The player editor uses the existing draft key and foreground sync. It checks the slot and both revisions on submission. When only the coach result changed, the player can reopen the existing draft to review the new result with the same played setup. See ADR-028.
+
 ### 5.7 Detailed and quick validation
 
 - Strokes integer ≥1, defensive upper bound (proposed 100 per hole, 500 per round; coach exception requires explicit supported policy, never silently cap score). Hole strokes include penalty strokes; never add penalties again. Putts integer 0..strokes or null; penalties integer 0..strokes-1 or null; if both known sum ≤strokes. Hole-in-one/holed chip can be 0 putts. GIR explicit (do not infer from strokes-putts: penalty strokes and non-putter shots can complicate interpretation); UI help states ball on putting green in ≤par-2 strokes. FIR N/A on par 3, hit/miss/unknown otherwise; no false auto-filled success. Par from snapshot; for custom detailed practice provide pars at setup.

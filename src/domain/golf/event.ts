@@ -75,6 +75,25 @@ export type EventRoundInput = z.infer<typeof eventRoundInputSchema>;
 export type GolfEvent = z.infer<typeof eventSchema> & { id: string };
 export type GolfEventRound = z.infer<typeof eventRoundSchema> & { id: string };
 export type EventRoundEntries = z.infer<typeof eventRoundEntriesSchema>;
+export type AssignedRound = {
+  slot: OfficialRound;
+  event: GolfEvent;
+  eventRound: GolfEventRound;
+};
+
+export function canRecordOfficialDetail(
+  { slot, event, eventRound }: AssignedRound,
+  activeSeasonId: string | null,
+  today: string,
+) {
+  return (
+    slot.seasonId === activeSeasonId &&
+    slot.playedOn <= today &&
+    event.status !== "cancelled" &&
+    eventRound.status !== "cancelled" &&
+    (slot.result.outcome === "pending" || slot.result.outcome === "completed")
+  );
+}
 
 export function canChangeEventStatus(current: EventStatus, next: EventStatus) {
   return current !== next && (current === "open" || next === "open");

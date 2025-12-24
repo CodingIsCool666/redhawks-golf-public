@@ -16,10 +16,14 @@ import {
 import type {
   CourseLibrary,
   EventRepository,
+  OfficialRoundRepository,
   PracticeRepository,
 } from "../../application/golf/repositories";
 import type { IdentityRepository } from "../../application/identity/repository";
-import { practiceIdSchema } from "../../domain/golf/values";
+import {
+  officialRoundIdSchema,
+  practiceIdSchema,
+} from "../../domain/golf/values";
 import type { Member } from "../../domain/identity/schemas";
 import { CourseWorkspace } from "../courses/CourseWorkspace";
 import { isCoachEventPath } from "../events/eventPaths";
@@ -61,8 +65,10 @@ function isMemberPath(path: unknown): path is string {
     typeof path === "string" &&
     (memberPaths.has(path) ||
       (path.startsWith("/player/rounds/") &&
-        practiceIdSchema.safeParse(path.slice("/player/rounds/".length))
-          .success) ||
+        (practiceIdSchema.safeParse(path.slice("/player/rounds/".length))
+          .success ||
+          officialRoundIdSchema.safeParse(path.slice("/player/rounds/".length))
+            .success)) ||
       isCoachEventPath(path))
   );
 }
@@ -73,12 +79,14 @@ export function IdentityRoutes({
   courses,
   practice,
   events,
+  official,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
   practice: PracticeRepository;
   events: EventRepository;
+  official: OfficialRoundRepository;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -167,6 +175,7 @@ export function IdentityRoutes({
       courses={courses}
       practice={practice}
       events={events}
+      official={official}
     />
   );
 }
@@ -179,6 +188,7 @@ function VerifiedAccess({
   courses,
   practice,
   events,
+  official,
 }: {
   uid: string;
   returnTo: string | undefined;
@@ -187,6 +197,7 @@ function VerifiedAccess({
   courses: CourseLibrary;
   practice: PracticeRepository;
   events: EventRepository;
+  official: OfficialRoundRepository;
 }) {
   const { state, lastReady, retry } = useIdentityRecord(
     uid,
@@ -211,6 +222,7 @@ function VerifiedAccess({
         courses={courses}
         practice={practice}
         events={events}
+        official={official}
         localOnly={localOnly}
       />
     );
@@ -262,6 +274,7 @@ function AuthorizedWorkspace({
   courses,
   practice,
   events,
+  official,
   localOnly,
 }: {
   member: Member;
@@ -271,6 +284,7 @@ function AuthorizedWorkspace({
   courses: CourseLibrary;
   practice: PracticeRepository;
   events: EventRepository;
+  official: OfficialRoundRepository;
   localOnly: boolean;
 }) {
   const [queryClient] = useState(
@@ -385,6 +399,7 @@ function AuthorizedWorkspace({
                     identity={repository}
                     courses={courses}
                     practice={practice}
+                    official={official}
                     localOnly={localOnly}
                   />
                 </Suspense>

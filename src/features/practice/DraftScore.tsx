@@ -3,18 +3,33 @@ import { ArrowLeft, Check, ChevronDown, HardDrive } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { PracticeRepository } from "../../application/golf/repositories";
-import { validateDraftSubmission } from "../../domain/golf/draft";
+import type {
+  OfficialRoundRepository,
+  PracticeRepository,
+} from "../../application/golf/repositories";
+import {
+  canReviewOfficialDraft,
+  validateDraftSubmission,
+} from "../../domain/golf/draft";
 import type { RoundDraft, RoundDraftContent } from "../../domain/golf/draft";
+import type { AssignedRound } from "../../domain/golf/event";
 import { emptyQuickCounts } from "../../domain/golf/round";
-import type { PracticeRound } from "../../domain/golf/round";
-import { practiceIdSchema } from "../../domain/golf/values";
+import type { OfficialRound, PracticeRound } from "../../domain/golf/round";
+import {
+  officialRoundIdSchema,
+  practiceIdSchema,
+} from "../../domain/golf/values";
 import { DraftRepositoryError } from "../../infrastructure/local/roundDrafts";
 import { DetailedScore } from "./DetailedScore";
+import { AssignedScorecard, OfficialResultSummary } from "./AssignedRounds";
 import { SavedRoundActions } from "./SavedRoundActions";
 import { GolfDate, ScorecardSummary } from "./ScorecardSummary";
 import type { PracticeDrafts } from "./practiceDrafts";
-import { practiceDraftKey, practiceRoundKey } from "./practiceQueryKeys";
+import {
+  officialRoundKey,
+  practiceDraftKey,
+  practiceRoundKey,
+} from "./practiceQueryKeys";
 import { hasInvalidScoreNumber, optionalNumber } from "./scoreFields";
 
 type Counts = typeof emptyQuickCounts;
@@ -30,22 +45,28 @@ export function DraftScore({
   uid,
   drafts,
   rounds,
+  official,
   activeSeasonId,
+  today,
   localOnly,
   retry,
 }: {
   uid: string;
   drafts: PracticeDrafts;
   rounds: PracticeRepository;
+  official: OfficialRoundRepository;
   activeSeasonId: string | null;
+  today: string | null;
   localOnly: boolean;
   retry: (draft: RoundDraft, immediate?: boolean) => Promise<void>;
 }) {
   const { roundId } = useParams();
   const id = practiceIdSchema.safeParse(roundId);
+  const slotId = officialRoundIdSchema.safeParse(roundId);
+  const draftId = id.data ?? slotId.data;
   const round = useQuery({
     queryKey: [...practiceDraftKey(uid), roundId],
-    queryFn: () => (id.success ? drafts.get(id.data) : Promise.resolve(null)),
+    queryFn: () => (draftId ? drafts.get(draftId) : Promise.resolve(null)),
     networkMode: "always",
   });
   const remote = useQuery({
@@ -57,6 +78,14 @@ export function DraftScore({
       (round.data === null || round.data.syncState === "conflict"),
     queryFn: () =>
       id.success ? rounds.getPractice(id.data) : Promise.resolve(null),
+  });
+  const assigned = useQuery({
+    queryKey: [...officialRoundKey(uid), "detail", roundId],
+    enabled: !localOnly && slotId.success && round.isSuccess,
+    queryFn: () =>
+      slotId.success
+        ? official.getAssignedRound(uid, slotId.data)
+        : Promise.resolve(null),
   });
 
   if (round.isPending) return <p role="status">Opening your round…</p>;
@@ -70,6 +99,40 @@ export function DraftScore({
       </p>
     );
   if (!round.data) {
+    if (slotId.success && !localOnly) {
+      if (assigned.isPending)
+        return <p role="status">Opening your assigned round…</p>;
+      if (assigned.isError) {
+        return (
+          <section className="entry-shell">
+            <h1>Assigned round unavailable</h1>
+            <p className="entry-hint" role="alert">
+              Check your connection and confirm the round is assigned to you.
+            </p>
+            <button
+              className="text-link"
+              type="button"
+              onClick={() => void assigned.refetch()}
+            >
+              Try again
+            </button>
+            <Link className="entry-back" to="/player/rounds">
+              <ArrowLeft size={17} aria-hidden="true" /> Back to rounds
+            </Link>
+          </section>
+        );
+      }
+      if (assigned.data)
+        return (
+          <AssignedScorecard
+            assigned={assigned.data}
+            uid={uid}
+            drafts={drafts}
+            seasonId={activeSeasonId}
+            today={today}
+          />
+        );
+    }
     if (id.success && remote.fetchStatus === "fetching")
       return <p role="status">Opening the saved round…</p>;
     if (
@@ -111,7 +174,7 @@ export function DraftScore({
     return (
       <section className="entry-shell">
         <h1>Round unavailable</h1>
-        {id.success && (
+        {draftId && (
           <p className="entry-hint">
             Check your connection or return to your rounds.
           </p>
@@ -129,6 +192,7 @@ export function DraftScore({
       draft={round.data}
       drafts={drafts}
       retry={retry}
+      assigned={localOnly ? null : (assigned.data ?? null)}
       serverConflict={
         !localOnly &&
         remote.data?.recordState === "active" &&
@@ -145,11 +209,15 @@ function RoundHeading({
   length,
   date,
   tee,
+  kind = "practice",
+  eventName,
 }: {
   course: string;
   length: number;
   date: string;
   tee: string | null;
+  kind?: RoundDraft["kind"];
+  eventName?: string | undefined;
 }) {
   return (
     <>
@@ -157,9 +225,17 @@ function RoundHeading({
         <ArrowLeft size={17} aria-hidden="true" /> Rounds
       </Link>
       <header className="entry-heading">
-        <p className="practice-overline">Practice · {length} holes</p>
-        <h1 id="round-score-title">{course}</h1>
+        <p className="practice-overline">
+          {kind === "practice"
+            ? "Practice"
+            : kind === "qualifier"
+              ? "Qualifier"
+              : "Tournament"}{" "}
+          · {length} holes
+        </p>
+        <h1 id="round-score-title">{eventName ?? course}</h1>
         <p className="entry-hint">
+          {eventName ? course + " · " : ""}
           <GolfDate value={date} />
           {tee ? " · " + tee : ""}
         </p>
@@ -174,12 +250,14 @@ function RoundScoreEditor({
   drafts,
   retry,
   serverConflict,
+  assigned,
 }: {
   uid: string;
   draft: RoundDraft;
   drafts: PracticeDrafts;
   retry: (draft: RoundDraft, immediate?: boolean) => Promise<void>;
   serverConflict: PracticeRound | null;
+  assigned: AssignedRound | null;
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -289,10 +367,48 @@ function RoundScoreEditor({
     }
   }
 
+  async function reviewOfficialResult(slot: OfficialRound) {
+    setSubmitting(true);
+    setFailure("");
+    try {
+      const updated = await drafts.reopenOfficialReview(
+        draft.roundId,
+        draft.draftRevision,
+        slot,
+      );
+      latest.current = updated;
+      setReview(true);
+      client.setQueryData([...practiceDraftKey(uid), draft.roundId], updated);
+      void client.invalidateQueries({
+        queryKey: practiceDraftKey(uid),
+        exact: true,
+      });
+    } catch (error) {
+      setFailure(
+        error instanceof DraftRepositoryError
+          ? error.message
+          : "The scorecard couldn’t be reopened.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const validation =
     review && draft.syncState === "editing"
       ? validateDraftSubmission(draft)
       : null;
+  const slot = assigned?.slot;
+  const officialPart = slot?.supplemental;
+  const conflictDetail =
+    serverConflict?.detail ??
+    (officialPart &&
+    officialPart.status !== "invalid" &&
+    officialPart.detail.mode !== "none"
+      ? officialPart.detail
+      : null);
+  const conflictCourse = serverConflict?.courseSnapshot ?? slot?.courseSnapshot;
+  const officialTotal = slot?.result.grossScore ?? null;
 
   return (
     <section className="entry-shell" aria-labelledby="round-score-title">
@@ -301,6 +417,8 @@ function RoundScoreEditor({
         length={draft.courseSnapshot.length}
         date={draft.playedOn}
         tee={draft.courseSnapshot.teeLabel}
+        kind={draft.kind}
+        eventName={assigned?.event.name}
       />
       <p
         className="entry-save-status"
@@ -334,15 +452,34 @@ function RoundScoreEditor({
               course={draft.courseSnapshot}
             />
           )}
-          {draft.syncState === "conflict" && serverConflict && (
+          {draft.syncState === "conflict" && slot && (
             <>
-              <h2 className="scorecard-review-title">Team’s saved scorecard</h2>
-              <ScorecardSummary
-                detail={serverConflict.detail}
-                course={serverConflict.courseSnapshot}
-              />
+              <OfficialResultSummary slot={slot} />
+              {canReviewOfficialDraft(draft, slot) && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={submitting}
+                  onClick={() => void reviewOfficialResult(slot)}
+                >
+                  Review with coach result
+                </button>
+              )}
             </>
           )}
+          {draft.syncState === "conflict" &&
+            conflictDetail &&
+            conflictCourse && (
+              <>
+                <h2 className="scorecard-review-title">
+                  Team’s saved scorecard
+                </h2>
+                <ScorecardSummary
+                  detail={conflictDetail}
+                  course={conflictCourse}
+                />
+              </>
+            )}
           {(draft.syncState === "pending" ||
             draft.syncState === "failedRetryable") && (
             <button
@@ -362,10 +499,19 @@ function RoundScoreEditor({
         <>
           <h2 className="scorecard-review-title">Review round</h2>
           {validation?.success ? (
-            <ScorecardSummary
-              detail={validation.data.detail}
-              course={draft.courseSnapshot}
-            />
+            <>
+              {officialTotal !== null &&
+                officialTotal !== validation.data.detail.reportedGross && (
+                  <p className="entry-hint official-score-note" role="status">
+                    The coach-confirmed total is {officialTotal}. Your scorecard
+                    shows {validation.data.detail.reportedGross}.
+                  </p>
+                )}
+              <ScorecardSummary
+                detail={validation.data.detail}
+                course={draft.courseSnapshot}
+              />
+            </>
           ) : (
             <p className="identity-error" role="alert">
               Complete the scorecard and check the recorded stats before saving.
@@ -386,7 +532,11 @@ function RoundScoreEditor({
               disabled={!validation?.success || submitting}
               onClick={() => void submitRound()}
             >
-              {submitting ? "Saving…" : "Save round"}
+              {submitting
+                ? "Saving…"
+                : draft.kind === "practice"
+                  ? "Save round"
+                  : "Save my scorecard"}
             </button>
           </div>
         </>
@@ -449,7 +599,10 @@ function RoundScoreEditor({
 }
 
 function syncLabel(draft: RoundDraft) {
-  if (draft.syncState === "syncing") return "Sending round to the team…";
+  if (draft.syncState === "syncing")
+    return draft.kind === "practice"
+      ? "Sending round to the team…"
+      : "Sending scorecard to the team…";
   if (draft.syncState === "conflict")
     return "The server round changed. This draft is still on this device.";
   if (draft.syncState === "blocked")
