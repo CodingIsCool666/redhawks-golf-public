@@ -1,4 +1,5 @@
 import type {
+  AssignedRound,
   EventInput,
   EventRoundEntries,
   EventRoundInput,
@@ -14,6 +15,7 @@ import type {
 } from "../../domain/golf/course";
 import type {
   OfficialRound,
+  OfficialDetailSubmission,
   PracticeRound,
   PracticeSubmission,
   RoundRecord,
@@ -78,6 +80,16 @@ export interface PracticeRepository {
     resultRevision: number,
     detailRevision: number,
   ): Promise<void>;
+}
+
+export interface OfficialRoundRepository {
+  listPlayerSlots(
+    uid: string,
+    seasonId: string,
+    cursor: PracticeCursor | null,
+  ): Promise<GolfPage<OfficialRound, PracticeCursor>>;
+  getAssignedRound(uid: string, id: string): Promise<AssignedRound | null>;
+  saveDetail(uid: string, input: OfficialDetailSubmission): Promise<void>;
 }
 
 export interface EventRepository {

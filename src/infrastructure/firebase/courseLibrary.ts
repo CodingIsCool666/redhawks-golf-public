@@ -18,12 +18,8 @@ import type {
   CourseLibrary,
 } from "../../application/golf/repositories";
 import { courseInputSchema, teeInputSchema } from "../../domain/golf/course";
-import { documentIdSchema } from "../../domain/golf/values";
-import {
-  firestoreCourse,
-  firestoreTee,
-  sameGolfPayload,
-} from "./golfConverters";
+import { documentIdSchema, sameGolfPayload } from "../../domain/golf/values";
+import { firestoreCourse, firestoreTee } from "./golfConverters";
 
 const pageSize = 25;
 

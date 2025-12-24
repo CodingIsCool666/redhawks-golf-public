@@ -693,3 +693,50 @@
     display: none;
   }
 }
+.official-history-row .official-history-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: end;
+}
+
+.official-history-status svg {
+  flex: 0 0 auto;
+}
+
+.official-result-summary {
+  display: grid;
+  gap: 4px;
+  margin-block: 17px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--score-tint);
+}
+
+.official-result-summary strong {
+  font-weight: 720;
+  line-height: 1.2;
+}
+
+.official-result-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+
+.official-result-value strong {
+  font-size: 1.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.official-result-value span {
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+.official-score-note {
+  margin-bottom: 10px;
+}

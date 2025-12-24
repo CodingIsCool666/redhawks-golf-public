@@ -10,6 +10,7 @@ import {
   instantSchema,
   localDateSchema,
   officialRoundId,
+  officialRoundIdSchema,
   practiceIdSchema,
   trimmedText,
 } from "./values";
@@ -379,3 +380,22 @@ export const practiceSubmissionSchema = z
     }
   });
 export type PracticeSubmission = z.infer<typeof practiceSubmissionSchema>;
+
+export const officialDetailSubmissionSchema = z
+  .strictObject({
+    roundId: officialRoundIdSchema,
+    playerId: documentIdSchema,
+    seasonId: documentIdSchema,
+    playedOn: localDateSchema,
+    courseSnapshot: courseSnapshotSchema,
+    detail: practiceDetailSchema,
+    baseResultRevision: revision,
+    baseDetailRevision: revision,
+  })
+  .refine((data) => detailFits(data.detail, data.courseSnapshot), {
+    path: ["detail"],
+    message: "Check the score and recorded coverage.",
+  });
+export type OfficialDetailSubmission = z.infer<
+  typeof officialDetailSubmissionSchema
+>;

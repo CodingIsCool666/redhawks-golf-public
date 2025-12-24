@@ -71,20 +71,3 @@ export function firestoreRound(id: string, data: unknown) {
     detailUpdatedAt: supplemental?.detailUpdatedAt,
   });
 }
-
-export function sameGolfPayload(a: unknown, b: unknown): boolean {
-  function ordered(value: unknown): unknown {
-    if (Array.isArray(value)) return value.map(ordered);
-    if (value !== null && typeof value === "object") {
-      return Object.fromEntries(
-        Object.entries(value)
-          .sort(([left], [right]) =>
-            left < right ? -1 : left === right ? 0 : 1,
-          )
-          .map(([key, entry]) => [key, ordered(entry)]),
-      );
-    }
-    return value;
-  }
-  return JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
-}

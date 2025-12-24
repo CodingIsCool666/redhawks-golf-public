@@ -3,16 +3,20 @@ import { courseSnapshotSchema } from "./course";
 import {
   draftHoleSchema,
   grossScoreSchema,
+  officialDetailSubmissionSchema,
   practiceSubmissionSchema,
   quickCountsSchema,
 } from "./round";
+import type { OfficialRound } from "./round";
 import {
   documentIdSchema,
   holeKey,
   holeKeySchema,
   instantSchema,
   localDateSchema,
+  officialRoundIdSchema,
   practiceIdSchema,
+  sameGolfPayload,
   trimmedText,
 } from "./values";
 
@@ -32,14 +36,10 @@ const common = {
   teamId: documentIdSchema,
   uid: documentIdSchema,
   seasonId: documentIdSchema,
-  roundId: practiceIdSchema,
-  kind: z.literal("practice"),
   mode: z.enum(["quick", "detailed"]),
   playedOn: localDateSchema,
   courseSnapshot: courseSnapshotSchema,
   draftDetail: draftDetailSchema,
-  baseResultRevision: z.int().positive().nullable(),
-  baseDetailRevision: z.int().positive().nullable(),
   createdAt: instantSchema,
   updatedAt: instantSchema,
   syncState: z.enum([
@@ -52,15 +52,37 @@ const common = {
     "conflict",
   ]),
   operationId: documentIdSchema.nullable(),
-  frozenSubmission: practiceSubmissionSchema.nullable(),
   lastErrorCode: trimmedText(80).nullable(),
   attemptCount: z.int().nonnegative(),
   lastAttemptAt: instantSchema.nullable(),
 };
-function consistentDraft(draft: z.infer<z.ZodObject<typeof common>>) {
+
+const practiceDraft = z.strictObject({
+  ...common,
+  roundId: practiceIdSchema,
+  kind: z.literal("practice"),
+  baseResultRevision: z.int().positive().nullable(),
+  baseDetailRevision: z.int().positive().nullable(),
+  frozenSubmission: practiceSubmissionSchema.nullable(),
+});
+
+const officialDraft = z.strictObject({
+  ...common,
+  roundId: officialRoundIdSchema,
+  kind: z.enum(["tournament", "qualifier"]),
+  baseResultRevision: z.int().nonnegative(),
+  baseDetailRevision: z.int().nonnegative(),
+  frozenSubmission: officialDetailSubmissionSchema.nullable(),
+});
+
+type DraftData = z.infer<typeof practiceDraft> | z.infer<typeof officialDraft>;
+
+function consistentDraft(draft: DraftData) {
   if (
     draft.draftDetail.mode !== draft.mode ||
-    draft.baseResultRevision !== draft.baseDetailRevision ||
+    (draft.kind === "practice"
+      ? draft.baseResultRevision !== draft.baseDetailRevision
+      : draft.courseSnapshot.teeId === null) ||
     draft.updatedAt < draft.createdAt
   )
     return false;
@@ -90,15 +112,18 @@ function consistentDraft(draft: z.infer<z.ZodObject<typeof common>>) {
   );
 }
 
-export const legacyDraftSchema = z
-  .strictObject({ ...common, draftSchemaVersion: z.literal(1) })
+export const legacyDraftSchema = practiceDraft
+  .extend({ draftSchemaVersion: z.literal(1) })
   .refine(consistentDraft);
+const draftVersion = {
+  draftSchemaVersion: z.literal(2),
+  draftRevision: z.int().nonnegative(),
+};
 export const roundDraftSchema = z
-  .strictObject({
-    ...common,
-    draftSchemaVersion: z.literal(2),
-    draftRevision: z.int().nonnegative(),
-  })
+  .discriminatedUnion("kind", [
+    practiceDraft.extend(draftVersion),
+    officialDraft.extend(draftVersion),
+  ])
   .refine(consistentDraft);
 
 export type RoundDraft = z.infer<typeof roundDraftSchema>;
@@ -108,9 +133,33 @@ export type RoundDraftContent = Pick<
 >;
 export type NewRoundDraft = RoundDraftContent &
   Pick<
-    RoundDraft,
+    Extract<RoundDraft, { kind: "practice" }>,
     "seasonId" | "roundId" | "baseResultRevision" | "baseDetailRevision"
   >;
+export type NewOfficialDraft = RoundDraftContent &
+  Pick<
+    Exclude<RoundDraft, { kind: "practice" }>,
+    | "kind"
+    | "seasonId"
+    | "roundId"
+    | "baseResultRevision"
+    | "baseDetailRevision"
+  >;
+
+export function canReviewOfficialDraft(draft: RoundDraft, slot: OfficialRound) {
+  return (
+    draft.syncState === "conflict" &&
+    draft.kind === slot.kind &&
+    draft.roundId === slot.id &&
+    draft.uid === slot.playerId &&
+    draft.seasonId === slot.seasonId &&
+    draft.playedOn === slot.playedOn &&
+    sameGolfPayload(draft.courseSnapshot, slot.courseSnapshot) &&
+    slot.supplemental.status !== "invalid" &&
+    draft.baseDetailRevision === slot.supplemental.detailRevision &&
+    draft.baseResultRevision !== slot.resultRevision
+  );
+}
 
 export function validateDraftSubmission(draft: RoundDraft) {
   const detail =
@@ -123,7 +172,11 @@ export function validateDraftSubmission(draft: RoundDraft) {
             0,
           ),
         };
-  return practiceSubmissionSchema.safeParse({
+  const schema =
+    draft.kind === "practice"
+      ? practiceSubmissionSchema
+      : officialDetailSubmissionSchema;
+  return schema.safeParse({
     roundId: draft.roundId,
     playerId: draft.uid,
     seasonId: draft.seasonId,

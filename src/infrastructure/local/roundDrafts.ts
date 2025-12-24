@@ -1,16 +1,23 @@
 import Dexie from "dexie";
 import type { DexieOptions, Table } from "dexie";
 import {
+  canReviewOfficialDraft,
   legacyDraftSchema,
   roundDraftSchema,
   validateDraftSubmission,
 } from "../../domain/golf/draft";
+import type { OfficialRound } from "../../domain/golf/round";
 import type {
+  NewOfficialDraft,
   NewRoundDraft,
   RoundDraft,
   RoundDraftContent,
 } from "../../domain/golf/draft";
-import { documentIdSchema, practiceIdSchema } from "../../domain/golf/values";
+import {
+  documentIdSchema,
+  officialRoundIdSchema,
+  practiceIdSchema,
+} from "../../domain/golf/values";
 
 const draftDatabaseName = "redhawks-golf-local";
 const draftKeys = "[teamId+uid+roundId],[teamId+uid],syncState,updatedAt";
@@ -102,7 +109,9 @@ export function createRoundDraftRepository(
   const keyFor = (roundId: string): DraftKey => [
     teamId,
     uid,
-    practiceIdSchema.parse(roundId),
+    roundId.startsWith("p_")
+      ? practiceIdSchema.parse(roundId)
+      : officialRoundIdSchema.parse(roundId),
   ];
 
   function read(raw: unknown) {
@@ -158,14 +167,14 @@ export function createRoundDraftRepository(
   }
 
   return {
-    create(setup: NewRoundDraft) {
+    create(setup: NewRoundDraft | NewOfficialDraft) {
       return accessDrafts(async () => {
         const timestamp = now();
         const draft = read({
+          kind: "practice",
           ...setup,
           teamId,
           uid,
-          kind: "practice",
           draftSchemaVersion: 2,
           draftRevision: 0,
           createdAt: timestamp,
@@ -208,6 +217,9 @@ export function createRoundDraftRepository(
         db.transaction("rw", table, async () => {
           const draft = await editing(roundId, revision);
           const { mode, playedOn, courseSnapshot, draftDetail } = content;
+          if (draft.kind !== "practice") {
+            return writeRevision(draft, { mode, draftDetail });
+          }
           return writeRevision(draft, {
             mode,
             playedOn,
@@ -282,6 +294,37 @@ export function createRoundDraftRepository(
           return draft
             ? writeRevision(draft, { syncState: state, lastErrorCode: code })
             : null;
+        }),
+      );
+    },
+    reopenOfficialReview(
+      roundId: string,
+      revision: number,
+      slot: OfficialRound,
+    ) {
+      return accessDrafts(() =>
+        db.transaction("rw", table, async () => {
+          const stored = await table.get(keyFor(roundId));
+          const draft = stored ? read(stored) : null;
+          if (
+            !draft ||
+            draft.draftRevision !== revision ||
+            !canReviewOfficialDraft(draft, slot)
+          ) {
+            throw new DraftRepositoryError(
+              "conflict",
+              "This scorecard or its setup changed. Reopen the round before editing.",
+            );
+          }
+          return writeRevision(draft, {
+            baseResultRevision: slot.resultRevision,
+            syncState: "editing",
+            operationId: null,
+            frozenSubmission: null,
+            lastErrorCode: null,
+            attemptCount: 0,
+            lastAttemptAt: null,
+          });
         }),
       );
     },

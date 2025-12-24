@@ -3,6 +3,9 @@ import { z } from "zod";
 export const localDateSchema = z.iso.date();
 export const documentIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const eventIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,80}$/);
+export const officialRoundIdSchema = z
+  .string()
+  .regex(/^o_[A-Za-z0-9-]{1,80}_[A-Za-z0-9-]{1,80}_[A-Za-z0-9_-]{1,128}$/);
 export const practiceIdSchema = z
   .string()
   .regex(
@@ -34,6 +37,23 @@ export const holeKeySchema = z.enum(holeKeys);
 export const holeNumberSchema = z.int().min(1).max(18);
 export const roundLengthSchema = z.union([z.literal(9), z.literal(18)]);
 export const instantSchema = z.number().nonnegative();
+
+export function sameGolfPayload(a: unknown, b: unknown): boolean {
+  function ordered(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(ordered);
+    if (value !== null && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value)
+          .sort(([left], [right]) =>
+            left < right ? -1 : left === right ? 0 : 1,
+          )
+          .map(([key, entry]) => [key, ordered(entry)]),
+      );
+    }
+    return value;
+  }
+  return JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
+}
 
 export const documentAuditFields = {
   schemaVersion: z.literal(1),

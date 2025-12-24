@@ -432,6 +432,28 @@ service cloud.firestore {
         && validHoles(holes.values(), snapshot.length);
     }
 
+    function officialDetailAvailable(teamId, data) {
+      let event = getAfter(/databases/$(database)/documents/teams/$(teamId)/events/$(data.eventId));
+      let round = getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRounds/$(data.eventRoundId));
+      let date = timestamp.date(int(data.playedOn[0:4]), int(data.playedOn[5:7]), int(data.playedOn[8:10]));
+      return data.result.outcome in ['pending', 'completed']
+        && event != null && event.data.status in ['open', 'closed'] && event.data.type == data.kind
+        && event.data.seasonId == data.seasonId
+        && round != null && round.data.status in ['open', 'closed'] && round.data.setupLockedAt is timestamp
+        && round.data.eventId == data.eventId && round.data.seasonId == data.seasonId
+        && date <= request.time + duration.value(14, 'h');
+    }
+
+    function validOfficialDetailUpdate(data, prior) {
+      let detail = data.detail;
+      return changedOnly(['detail', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'updatedAt'])
+        && data.detailRevision is int && data.detailRevision == prior.detailRevision + 1
+        && data.detailUpdatedBy == request.auth.uid && data.detailUpdatedAt == request.time
+        && data.updatedAt == request.time && detail is map && intBetween(detail.reportedGross, 1, 500)
+        && (detail.mode == 'quick' && validQuick(detail, prior.courseSnapshot)
+          || detail.mode == 'detailed' && validDetailed(detail, prior.courseSnapshot));
+    }
+
     function practiceId(id) {
       return id.matches('^p_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
     }
@@ -554,8 +576,8 @@ service cloud.firestore {
         );
         allow list: if bounded() && active(teamId) && resource.data.kind == 'practice'
           && resource.data.recordState == 'active' && (resource.data.playerId == request.auth.uid || coach(teamId));
-        allow list: if bounded() && coach(teamId) && officialKind(resource.data.kind)
-          && resource.data.recordState == 'active';
+        allow list: if bounded() && officialKind(resource.data.kind) && resource.data.recordState == 'active'
+          && (coach(teamId) || (self(resource.data.playerId) && verified() && activeAs(teamId, ['player'])));
         allow create: if verified() && activeAs(teamId, ['player']) && practiceId(roundId)
           && request.resource.data.resultRevision == 1 && request.resource.data.createdAt == request.time
           && activeSeason(teamId, request.resource.data.seasonId, request.resource.data.playedOn)
@@ -575,6 +597,11 @@ service cloud.firestore {
             || (request.resource.data.recordState == 'deleted' && activeSeason(teamId, resource.data.seasonId, null)
               && validDeletion(request.resource.data))
           );
+        allow update: if officialSlotId(roundId) && verified() && activeAs(teamId, ['player'])
+          && resource.data.recordState == 'active' && officialKind(resource.data.kind) && self(resource.data.playerId)
+          && validOfficialDetailUpdate(request.resource.data, resource.data)
+          && activeSeason(teamId, resource.data.seasonId, resource.data.playedOn)
+          && officialDetailAvailable(teamId, resource.data);
       }
 
       match /joinRequests/{uid} {

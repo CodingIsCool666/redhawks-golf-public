@@ -7,3 +7,7 @@ export function practiceDraftKey(uid: string) {
 export function practiceRoundKey(uid: string) {
   return ["practice-rounds", demoTeamId, uid] as const;
 }
+
+export function officialRoundKey(uid: string) {
+  return ["official-rounds", demoTeamId, uid] as const;
+}
