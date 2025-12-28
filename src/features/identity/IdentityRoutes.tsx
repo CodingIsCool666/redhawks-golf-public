@@ -434,6 +434,7 @@ function AuthorizedWorkspace({
                     identity={repository}
                     courses={courses}
                     events={events}
+                    official={official}
                   />
                 </Suspense>
               ) : (

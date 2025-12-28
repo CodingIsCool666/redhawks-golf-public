@@ -21,7 +21,10 @@ import { GolfRepositoryError } from "../../application/golf/repositories";
 import type { OfficialRoundRepository } from "../../application/golf/repositories";
 import { canRecordOfficialDetail } from "../../domain/golf/event";
 import type { AssignedRound } from "../../domain/golf/event";
-import { officialDetailSubmissionSchema } from "../../domain/golf/round";
+import {
+  coachResultInputSchema,
+  officialDetailSubmissionSchema,
+} from "../../domain/golf/round";
 import type { OfficialRound } from "../../domain/golf/round";
 import {
   documentIdSchema,
@@ -52,19 +55,21 @@ export function createOfficialRoundRepository(
   const rounds = collection(teamRef, "rounds");
   const roundRef = (id: string) => doc(rounds, officialRoundIdSchema.parse(id));
 
-  async function readAssignedRound(
-    uid: string,
+  async function readOfficialRound(
     id: string,
     read: (ref: DocumentReference) => Promise<DocumentSnapshot>,
+    ownerUid?: string,
   ): Promise<AssignedRound | null> {
     const snapshot = await read(roundRef(id));
     if (!snapshot.exists()) return null;
     const slot = firestoreRound(id, snapshot.data());
-    if (
-      slot.recordState !== "active" ||
-      slot.kind === "practice" ||
-      slot.playerId !== uid
-    ) {
+    if (slot.recordState !== "active" || slot.kind === "practice") {
+      throw new GolfRepositoryError(
+        "invalid-record",
+        "This official slot needs coach review.",
+      );
+    }
+    if (ownerUid !== undefined && slot.playerId !== ownerUid) {
       throw new GolfRepositoryError(
         "ineligible",
         "Only the assigned player can open this scorecard.",
@@ -144,10 +149,10 @@ export function createOfficialRoundRepository(
     },
 
     getAssignedRound(uid, id) {
-      return readAssignedRound(
-        documentIdSchema.parse(uid),
+      return readOfficialRound(
         id,
         getDocFromServer,
+        documentIdSchema.parse(uid),
       );
     },
 
@@ -161,8 +166,10 @@ export function createOfficialRoundRepository(
       }
       await runTransaction(db, async (transaction) => {
         const [assigned, teamDoc, seasonDoc, memberDoc] = await Promise.all([
-          readAssignedRound(uid, submitted.roundId, (ref) =>
-            transaction.get(ref),
+          readOfficialRound(
+            submitted.roundId,
+            (ref) => transaction.get(ref),
+            uid,
           ),
           transaction.get(teamRef),
           transaction.get(doc(teamRef, "seasons", submitted.seasonId)),
@@ -241,6 +248,72 @@ export function createOfficialRoundRepository(
           detailRevision: part.detailRevision + 1,
           detailUpdatedAt: serverTimestamp(),
           detailUpdatedBy: uid,
+          updatedAt: serverTimestamp(),
+        });
+      });
+    },
+
+    async confirmResult(uid, roundId, input) {
+      const desired = coachResultInputSchema.parse(input);
+      await runTransaction(db, async (transaction) => {
+        const assigned = await readOfficialRound(roundId, (ref) =>
+          transaction.get(ref),
+        );
+        if (!assigned) {
+          throw new GolfRepositoryError(
+            "conflict",
+            "The score slot is unavailable.",
+          );
+        }
+        const { slot, event, eventRound } = assigned;
+        if (slot.resultRevision !== 0 || slot.result.outcome !== "pending") {
+          if (
+            slot.resultRevision === 1 &&
+            slot.result.source === "coach" &&
+            slot.result.outcome === desired.outcome &&
+            slot.result.grossScore === desired.grossScore
+          )
+            return;
+          throw new GolfRepositoryError(
+            "conflict",
+            "This result has already been confirmed. Reload the grid to review it.",
+          );
+        }
+        const [teamDoc, seasonDoc, memberDoc] = await Promise.all([
+          transaction.get(teamRef),
+          transaction.get(doc(teamRef, "seasons", slot.seasonId)),
+          transaction.get(doc(teamRef, "members", documentIdSchema.parse(uid))),
+        ]);
+        const team = readIdentity(teamDoc, teamSchema);
+        const season = readIdentity(seasonDoc, seasonSchema);
+        const member = readIdentity(memberDoc, memberSchema, true);
+        if (
+          !team ||
+          team.activeSeasonId !== slot.seasonId ||
+          season?.status !== "active" ||
+          member?.role !== "coach" ||
+          member.status !== "active" ||
+          event.status !== "open" ||
+          eventRound.status !== "open" ||
+          slot.playedOn < season.startsOn ||
+          slot.playedOn > season.endsOn ||
+          slot.playedOn > localGolfDate(now(), team.timezone)
+        ) {
+          throw new GolfRepositoryError(
+            "ineligible",
+            "Confirm results after play in an open round in the active season.",
+          );
+        }
+        transaction.update(roundRef(roundId), {
+          result: {
+            ...desired,
+            source: "coach",
+            externalKey: null,
+            confirmedAt: serverTimestamp(),
+            confirmedBy: uid,
+          },
+          resultRevision: 1,
+          resultUpdatedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       });

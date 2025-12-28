@@ -432,14 +432,13 @@ service cloud.firestore {
         && validHoles(holes.values(), snapshot.length);
     }
 
-    function officialDetailAvailable(teamId, data) {
+    function officialSetupAvailable(teamId, data, statuses) {
       let event = getAfter(/databases/$(database)/documents/teams/$(teamId)/events/$(data.eventId));
       let round = getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRounds/$(data.eventRoundId));
       let date = timestamp.date(int(data.playedOn[0:4]), int(data.playedOn[5:7]), int(data.playedOn[8:10]));
-      return data.result.outcome in ['pending', 'completed']
-        && event != null && event.data.status in ['open', 'closed'] && event.data.type == data.kind
+      return event != null && event.data.status in statuses && event.data.type == data.kind
         && event.data.seasonId == data.seasonId
-        && round != null && round.data.status in ['open', 'closed'] && round.data.setupLockedAt is timestamp
+        && round != null && round.data.status in statuses && round.data.setupLockedAt is timestamp
         && round.data.eventId == data.eventId && round.data.seasonId == data.seasonId
         && date <= request.time + duration.value(14, 'h');
     }
@@ -452,6 +451,23 @@ service cloud.firestore {
         && data.updatedAt == request.time && detail is map && intBetween(detail.reportedGross, 1, 500)
         && (detail.mode == 'quick' && validQuick(detail, prior.courseSnapshot)
           || detail.mode == 'detailed' && validDetailed(detail, prior.courseSnapshot));
+    }
+
+    function validCoachResult(result) {
+      return exact(result, ['outcome', 'grossScore', 'source', 'confirmedAt', 'confirmedBy', 'externalKey'])
+        && (result.outcome == 'completed'
+          ? intBetween(result.grossScore, 1, 500)
+          : result.outcome in ['dns', 'wd', 'dq', 'cancelled'] && result.grossScore == null)
+        && result.source == 'coach' && result.externalKey == null
+        && result.confirmedBy == request.auth.uid && result.confirmedAt == request.time;
+    }
+
+    function validFirstConfirmation(data, prior) {
+      return prior.result.outcome == 'pending' && prior.resultRevision == 0
+        && changedOnly(['result', 'resultRevision', 'resultUpdatedAt', 'updatedAt'])
+        && data.resultRevision is int && data.resultRevision == 1
+        && data.resultUpdatedAt == request.time && data.updatedAt == request.time
+        && validCoachResult(data.result);
     }
 
     function practiceId(id) {
@@ -601,7 +617,13 @@ service cloud.firestore {
           && resource.data.recordState == 'active' && officialKind(resource.data.kind) && self(resource.data.playerId)
           && validOfficialDetailUpdate(request.resource.data, resource.data)
           && activeSeason(teamId, resource.data.seasonId, resource.data.playedOn)
-          && officialDetailAvailable(teamId, resource.data);
+          && resource.data.result.outcome in ['pending', 'completed']
+          && officialSetupAvailable(teamId, resource.data, ['open', 'closed']);
+        allow update: if officialSlotId(roundId) && coach(teamId)
+          && resource.data.recordState == 'active' && officialKind(resource.data.kind)
+          && validFirstConfirmation(request.resource.data, resource.data)
+          && activeSeason(teamId, resource.data.seasonId, resource.data.playedOn)
+          && officialSetupAvailable(teamId, resource.data, ['open']);
       }
 
       match /joinRequests/{uid} {

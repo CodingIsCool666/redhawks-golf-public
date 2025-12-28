@@ -175,9 +175,31 @@ const practiceResultSchema = z.strictObject({
   externalKey: z.null(),
 });
 
+const confirmedOutcomes = [
+  "completed",
+  "dns",
+  "wd",
+  "dq",
+  "cancelled",
+] as const;
+export const coachResultInputSchema = z
+  .strictObject({
+    outcome: z.enum(confirmedOutcomes),
+    grossScore: grossScoreSchema.nullable(),
+  })
+  .refine(
+    (result) =>
+      (result.outcome === "completed") === (result.grossScore !== null),
+    {
+      path: ["grossScore"],
+      message: "Enter a score for a completed round.",
+    },
+  );
+export type CoachResultInput = z.infer<typeof coachResultInputSchema>;
+
 const officialResultSchema = z
   .strictObject({
-    outcome: z.enum(["pending", "completed", "dns", "wd", "dq", "cancelled"]),
+    outcome: z.enum(["pending", ...confirmedOutcomes]),
     grossScore: grossScoreSchema.nullable(),
     confirmedAt: instantSchema.nullable(),
     confirmedBy: documentIdSchema.nullable(),

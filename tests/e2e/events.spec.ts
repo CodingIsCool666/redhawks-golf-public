@@ -134,6 +134,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("heading", { name: "Round 1 entries" }),
   ).toBeVisible();
+  const coachEntriesPath = new URL(page.url()).pathname;
   const review = page.getByRole("button", { name: "Review selection" });
   await expect(review).toBeDisabled();
   await page.getByRole("checkbox", { name: /Sample Player/ }).check();
@@ -192,6 +193,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   const result = page.getByRole("region", { name: "Official result" });
   await expect(result.getByText("Awaiting coach result")).toBeVisible();
   await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
+  const playerRoundPath = new URL(page.url()).pathname;
   await page.getByRole("button", { name: "Log my scorecard" }).click();
   await page.getByRole("spinbutton", { name: "Total strokes" }).fill("81");
   await expect(page.getByText("Draft saved on this device")).toBeVisible();
@@ -218,6 +220,73 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(result.getByText("Awaiting coach result")).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("player-official-scorecard.png"),
+    fullPage: true,
+  });
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.goto(coachEntriesPath);
+  await page.getByLabel("Email", { exact: true }).fill("coach@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Enter results" }).click();
+  await page
+    .getByRole("combobox", { name: "Outcome for Sample Player" })
+    .selectOption("completed");
+  const gross = page.getByRole("spinbutton", {
+    name: "Gross strokes for Sample Player",
+  });
+  await expect(gross).toHaveValue("");
+  await expect(page.getByText("Player scorecard 81")).toBeVisible();
+  const reviewResults = page.getByRole("button", {
+    name: "Review results",
+    exact: true,
+  });
+  await reviewResults.click();
+  await expect(
+    page.getByText("Enter a whole score from 1 to 500."),
+  ).toBeVisible();
+  await gross.fill("79");
+  await page
+    .getByRole("combobox", { name: "Outcome for Sample Entrant" })
+    .selectOption("dns");
+  await expect(
+    page.getByRole("spinbutton", { name: "Gross strokes for Sample Entrant" }),
+  ).toBeDisabled();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("coach-results-grid.png"),
+    fullPage: true,
+  });
+  await reviewResults.click();
+  const resultReview = page.getByRole("list", { name: "Results to confirm" });
+  await expect(resultReview.getByText("79 strokes")).toBeVisible();
+  await expect(resultReview.getByText("Did not start")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm 2 results" }).click();
+  await expect(slots.getByText("Score confirmed · 79")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(slots.getByText("Did not start")).toBeVisible();
+  await expect(slots.getByText("Result pending")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.goto(playerRoundPath);
+  await page.getByLabel("Email", { exact: true }).fill("player@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(result.getByText("79", { exact: true })).toBeVisible();
+  await expect(result.getByText("Coach confirmed")).toBeVisible();
+  await expect(page.getByText("81", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Your scorecard and the coach-confirmed total differ."),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("player-confirmed-result.png"),
     fullPage: true,
   });
 });

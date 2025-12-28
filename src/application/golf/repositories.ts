@@ -14,6 +14,7 @@ import type {
   TeeInput,
 } from "../../domain/golf/course";
 import type {
+  CoachResultInput,
   OfficialRound,
   OfficialDetailSubmission,
   PracticeRound,
@@ -90,6 +91,11 @@ export interface OfficialRoundRepository {
   ): Promise<GolfPage<OfficialRound, PracticeCursor>>;
   getAssignedRound(uid: string, id: string): Promise<AssignedRound | null>;
   saveDetail(uid: string, input: OfficialDetailSubmission): Promise<void>;
+  confirmResult(
+    uid: string,
+    roundId: string,
+    input: CoachResultInput,
+  ): Promise<void>;
 }
 
 export interface EventRepository {

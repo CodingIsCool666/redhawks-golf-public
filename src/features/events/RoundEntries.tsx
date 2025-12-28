@@ -7,8 +7,10 @@ import {
 import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { GolfRepositoryError } from "../../application/golf/repositories";
-import type { EventRepository } from "../../application/golf/repositories";
+import type {
+  EventRepository,
+  OfficialRoundRepository,
+} from "../../application/golf/repositories";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { maxEventEntries, summarizeEventSlots } from "../../domain/golf/event";
@@ -19,15 +21,21 @@ import type {
 } from "../../domain/golf/event";
 import { eventIdSchema } from "../../domain/golf/values";
 import { GolfDate } from "../practice/ScorecardSummary";
+import { CoachResultsForm } from "./CoachResultsForm";
 import { eventPath, eventsPath } from "./eventPaths";
 import { eventsKey } from "./eventQueryKeys";
 import { TeeDescription } from "./EventForms";
+import { roundWriteMessage, saveRoundRows } from "./roundWrites";
 import "./roundEntries.css";
 
 type EntryServices = {
   uid: string;
   events: EventRepository;
   identity: IdentityRepository;
+};
+type ResultServices = {
+  official: OfficialRoundRepository;
+  today: string | null;
 };
 
 const groupNames = { varsity: "Varsity", jv: "JV", unassigned: "Unassigned" };
@@ -39,10 +47,6 @@ const outcomeLabels = {
   dq: "Disqualified",
   cancelled: "Cancelled",
 };
-
-function writeError(error: unknown, fallback: string) {
-  return error instanceof GolfRepositoryError ? error.message : fallback;
-}
 
 function EntriesLoadError({
   message,
@@ -65,10 +69,13 @@ export function RoundEntries({
   uid,
   events,
   identity,
+  official,
   activeSeasonId,
-}: EntryServices & {
-  activeSeasonId: string | null;
-}) {
+  today,
+}: EntryServices &
+  ResultServices & {
+    activeSeasonId: string | null;
+  }) {
   const params = useParams();
   const eventId = eventIdSchema.safeParse(params.eventId).data;
   const roundId = eventIdSchema.safeParse(params.roundId).data;
@@ -139,6 +146,8 @@ export function RoundEntries({
             uid={uid}
             events={events}
             identity={identity}
+            official={official}
+            today={today}
             event={event.data}
             round={round.data}
             editable={
@@ -161,18 +170,21 @@ function EntryWorkspace({
   uid,
   events,
   identity,
+  official,
+  today,
   event,
   round,
   editable,
   refreshingSetup,
   refreshSetup,
-}: EntryServices & {
-  event: GolfEvent;
-  round: GolfEventRound;
-  editable: boolean;
-  refreshingSetup: boolean;
-  refreshSetup: () => void;
-}) {
+}: EntryServices &
+  ResultServices & {
+    event: GolfEvent;
+    round: GolfEventRound;
+    editable: boolean;
+    refreshingSetup: boolean;
+    refreshSetup: () => void;
+  }) {
   const entries = useQuery({
     queryKey: [...eventsKey(uid), "entries", round.id],
     queryFn: () => events.getRoundEntries(round.id),
@@ -216,6 +228,8 @@ function EntryWorkspace({
         uid={uid}
         events={events}
         identity={identity}
+        official={official}
+        today={today}
         event={event}
         round={round}
         editable={editable}
@@ -342,7 +356,7 @@ function SelectEntrants({
           )}
           {mutation.isError && (
             <p className="identity-error event-message" role="alert">
-              {writeError(
+              {roundWriteMessage(
                 mutation.error,
                 "Couldn’t confirm entrants. Check your connection and retry.",
               )}
@@ -441,16 +455,19 @@ function SlotGrid({
   uid,
   events,
   identity,
+  official,
+  today,
   event,
   round,
   entries,
   editable,
-}: EntryServices & {
-  event: GolfEvent;
-  round: GolfEventRound;
-  entries: EventRoundEntries;
-  editable: boolean;
-}) {
+}: EntryServices &
+  ResultServices & {
+    event: GolfEvent;
+    round: GolfEventRound;
+    entries: EventRoundEntries;
+    editable: boolean;
+  }) {
   const scope = eventsKey(uid);
   const slots = useQuery({
     queryKey: [...scope, "slots", round.id],
@@ -464,6 +481,8 @@ function SlotGrid({
       ),
   });
   const [processed, setProcessed] = useState(0);
+  const [resultEntry, setResultEntry] = useState(false);
+  const slotsHeading = useRef<HTMLHeadingElement>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
   );
@@ -471,28 +490,22 @@ function SlotGrid({
     mutationFn: async (players: string[]) => {
       setProcessed(0);
       setFailures(new Map());
-      const errors = new Map<string, string>();
-      const concurrency = 4;
-      for (let index = 0; index < players.length; index += concurrency) {
-        const chunk = players.slice(index, index + concurrency);
-        await Promise.all(
-          chunk.map(async (player) => {
-            try {
-              await events.createOfficialSlot(uid, round.id, player);
-            } catch (error) {
-              errors.set(
-                player,
-                writeError(
-                  error,
-                  "Slot creation failed. Retry the missing slots.",
-                ),
-              );
-            }
-          }),
-        );
-        setProcessed(index + chunk.length);
-      }
-      setFailures(errors);
+      const errors = await saveRoundRows(
+        players,
+        (playerId) => events.createOfficialSlot(uid, round.id, playerId),
+        setProcessed,
+      );
+      setFailures(
+        new Map(
+          errors.map(({ row, error }) => [
+            row,
+            roundWriteMessage(
+              error,
+              "Slot creation failed. Retry the missing slots.",
+            ),
+          ]),
+        ),
+      );
       await slots.refetch();
     },
   });
@@ -536,23 +549,70 @@ function SlotGrid({
   const completeRead =
     slots.data.invalidCount === 0 &&
     slots.data.records.length === rows.length - missing;
+  const pendingResults = rows.flatMap(({ playerId, slot }) => {
+    const player = people.get(playerId);
+    return slot &&
+      slot.result.outcome === "pending" &&
+      today !== null &&
+      slot.playedOn <= today &&
+      player
+      ? [{ slot, name: player.displayName }]
+      : [];
+  });
+  if (resultEntry && editable && completeRead) {
+    return (
+      <CoachResultsForm
+        uid={uid}
+        official={official}
+        rows={pendingResults}
+        refresh={async () => {
+          await slots.refetch();
+        }}
+        back={() => {
+          setResultEntry(false);
+          window.requestAnimationFrame(() => slotsHeading.current?.focus());
+        }}
+      />
+    );
+  }
 
   return (
     <section aria-labelledby="score-slots-heading" className="score-slots">
       <header className="score-slots-header">
-        <h2 className="event-section-title" id="score-slots-heading">
+        <h2
+          className="event-section-title"
+          id="score-slots-heading"
+          tabIndex={-1}
+          ref={slotsHeading}
+        >
           Score slots
         </h2>
-        {editable && completeRead && eligible.length > 0 && (
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={create.isPending || slots.isFetching}
-            onClick={() => create.mutate(eligible)}
-          >
-            {create.isPending ? "Creating slots…" : "Create missing slots"}
-          </button>
-        )}
+        <div className="event-actions">
+          {editable && completeRead && eligible.length > 0 && (
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={create.isPending || slots.isFetching}
+              onClick={() => create.mutate(eligible)}
+            >
+              {create.isPending ? "Creating slots…" : "Create missing slots"}
+            </button>
+          )}
+          {editable && completeRead && pendingResults.length > 0 && (
+            <button
+              type="button"
+              className={
+                eligible.length > 0
+                  ? "button button-secondary"
+                  : "button button-primary"
+              }
+              disabled={create.isPending || slots.isFetching}
+              onClick={() => setResultEntry(true)}
+            >
+              Enter results
+            </button>
+          )}
+        </div>
       </header>
       {!editable && (
         <p className="event-note">
@@ -599,6 +659,8 @@ function SlotGrid({
                 </span>
                 <span className="slot-row-status" data-missing={slot === null}>
                   {slot ? outcomeLabels[slot.result.outcome] : "Slot missing"}
+                  {slot?.result.grossScore != null &&
+                    ` · ${slot.result.grossScore}`}
                 </span>
                 {slot === null && !player?.active && (
                   <p className="event-hint">Player access is unavailable.</p>
