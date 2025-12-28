@@ -21,7 +21,6 @@ import type {
 } from "firebase/firestore";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import type { EventRepository } from "../../application/golf/repositories";
-import { copyCourseSnapshot } from "../../domain/golf/course";
 import {
   canChangeEventStatus,
   eventInputSchema,
@@ -30,7 +29,7 @@ import {
   expectedPlayerIdsSchema,
   maxEventEntries,
 } from "../../domain/golf/event";
-import type { EventRoundInput, GolfEventRound } from "../../domain/golf/event";
+import type { GolfEventRound } from "../../domain/golf/event";
 import type { OfficialRound } from "../../domain/golf/round";
 import {
   documentIdSchema,
@@ -44,13 +43,12 @@ import {
   teamSchema,
 } from "../../domain/identity/schemas";
 import {
-  firestoreCourse,
   firestoreEvent,
   firestoreEventEntries,
   firestoreEventRound,
   firestoreRound,
-  firestoreTee,
 } from "./golfConverters";
+import { readActiveTeeSnapshot } from "./courseLibrary";
 import { readIdentity } from "./identityConverters";
 
 const pageSize = 25;
@@ -196,38 +194,6 @@ export function createEventRepository(
     return firestoreEventRound(id, snapshot.data());
   }
 
-  async function readTemplate(
-    transaction: Transaction,
-    selected: NonNullable<EventRoundInput["tee"]>,
-  ) {
-    const [courseDoc, teeDoc] = await Promise.all([
-      transaction.get(doc(teamRef, "courses", selected.courseId)),
-      transaction.get(doc(teamRef, "tees", selected.teeId)),
-    ]);
-    const course = courseDoc.exists()
-      ? firestoreCourse(courseDoc.id, courseDoc.data())
-      : null;
-    const tee = teeDoc.exists() ? firestoreTee(teeDoc.id, teeDoc.data()) : null;
-    if (
-      !course?.active ||
-      !tee?.active ||
-      tee.courseId !== course.id ||
-      !tee.segments[selected.segmentKey]
-    ) {
-      throw new GolfRepositoryError(
-        "ineligible",
-        "Choose an active course, tee and set of holes.",
-      );
-    }
-    if (tee.version !== selected.teeVersion) {
-      throw new GolfRepositoryError(
-        "conflict",
-        "This tee changed. Reload the course choices before saving.",
-      );
-    }
-    return copyCourseSnapshot(course, tee, selected.segmentKey);
-  }
-
   return {
     listEvents(seasonId, cursor) {
       return readPage(
@@ -359,7 +325,7 @@ export function createEventRepository(
           );
         }
         const courseSnapshot = tee
-          ? await readTemplate(transaction, tee)
+          ? await readActiveTeeSnapshot(transaction, teamRef, tee)
           : current?.courseSnapshot;
         if (!courseSnapshot) {
           throw new GolfRepositoryError(

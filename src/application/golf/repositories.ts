@@ -21,6 +21,10 @@ import type {
   PracticeSubmission,
   RoundRecord,
 } from "../../domain/golf/round";
+import type {
+  OfficialCorrection,
+  OfficialCorrectionInput,
+} from "../../domain/golf/correction";
 
 export type CourseCursor = { label: string; id: string };
 export type PracticeCursor = { playedOn: string; id: string };
@@ -96,6 +100,15 @@ export interface OfficialRoundRepository {
     roundId: string,
     input: CoachResultInput,
   ): Promise<void>;
+  correctResult(
+    uid: string,
+    roundId: string,
+    input: OfficialCorrectionInput,
+  ): Promise<void>;
+  listCorrections(
+    roundId: string,
+    beforeRevision: number | null,
+  ): Promise<GolfPage<OfficialCorrection, number>>;
 }
 
 export interface EventRepository {

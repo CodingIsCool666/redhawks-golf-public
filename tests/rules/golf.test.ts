@@ -371,6 +371,251 @@ function entriesPayload(expectedPlayerIds: unknown[]) {
   };
 }
 
+it("pairs official corrections with immutable audit records and preserves concurrent detail", async () => {
+  const id = "corrected-slot";
+  const { db, events, round } = await seedSlotRound(id);
+  await events.confirmRoundEntries(coach, id, [player], round.updatedAt);
+  await events.createOfficialSlot(coach, id, player);
+  const repository = createOfficialRoundRepository(db, team, clock);
+  const ownerDb = dbFor(player);
+  const owner = createOfficialRoundRepository(ownerDb, team, clock);
+  const roundId = officialRoundId(round.eventId, round.id, player);
+  const slotRef = doc(db, "teams", team, "rounds", roundId);
+  const auditRef = doc(slotRef, "corrections", "r-2");
+  await repository.confirmResult(coach, roundId, {
+    outcome: "completed",
+    grossScore: 72,
+  });
+  const detail = {
+    roundId,
+    playerId: player,
+    seasonId: round.seasonId,
+    playedOn: round.playedOn,
+    courseSnapshot: round.courseSnapshot,
+    detail: scoreOnlyDetail(71),
+    baseResultRevision: 1,
+    baseDetailRevision: 0,
+  };
+  await owner.saveDetail(player, detail);
+  const result = { outcome: "completed", grossScore: 76 } as const;
+  const correctedResult = {
+    ...result,
+    confirmedAt: serverTimestamp(),
+    confirmedBy: coach,
+    source: "coach",
+    externalKey: null,
+  };
+  const slotUpdate = {
+    result: correctedResult,
+    resultRevision: 2,
+    lastCorrectionId: "r-2",
+    resultUpdatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  const oldResult: unknown = (await getDocFromServer(slotRef)).get("result");
+  const patchAudit = {
+    schemaVersion: 1,
+    roundId,
+    resultRevision: 2,
+    oldResult,
+    newResult: correctedResult,
+    oldSnapshot: null,
+    newSnapshot: null,
+    oldPlayedOn: round.playedOn,
+    newPlayedOn: round.playedOn,
+    reason: "Posted result corrected",
+    correctedBy: coach,
+    correctedAt: serverTimestamp(),
+    createdBy: coach,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  await assertFails(updateDoc(slotRef, slotUpdate));
+  await assertFails(setDoc(auditRef, patchAudit));
+  const forgedAudit = writeBatch(db);
+  forgedAudit.update(slotRef, slotUpdate);
+  forgedAudit.set(auditRef, { ...patchAudit, newPlayedOn: "2026-09-25" });
+  await assertFails(forgedAudit.commit());
+
+  const correction = {
+    result,
+    playedOn: round.playedOn,
+    tee: null,
+    reason: patchAudit.reason,
+    baseResultRevision: 1,
+  };
+  await Promise.all([
+    repository.correctResult(coach, roundId, correction),
+    owner.saveDetail(player, {
+      ...detail,
+      detail: fixtureDetailed(),
+      baseDetailRevision: 1,
+    }),
+  ]);
+  const after = (await owner.getAssignedRound(player, roundId))?.slot;
+  expect(after).toMatchObject({
+    result: { grossScore: 76 },
+    resultRevision: 2,
+    lastCorrectionId: "r-2",
+    supplemental: {
+      status: "matches",
+      detailRevision: 2,
+      detail: fixtureDetailed(),
+    },
+  });
+  const recorded = await repository.listCorrections(roundId, null);
+  expect(recorded).toMatchObject({
+    invalidCount: 0,
+    records: [
+      {
+        id: "r-2",
+        correctedBy: coach,
+        reason: correction.reason,
+        oldResult: { grossScore: 72 },
+        newResult: { grossScore: 76 },
+        oldSnapshot: null,
+        newSnapshot: null,
+        oldPlayedOn: round.playedOn,
+        newPlayedOn: round.playedOn,
+      },
+    ],
+  });
+  await repository.correctResult(coach, roundId, correction);
+  expect(await repository.listCorrections(roundId, null)).toEqual(recorded);
+  await expect(
+    repository.correctResult(coach, roundId, {
+      ...correction,
+      reason: "Different stale change",
+    }),
+  ).rejects.toMatchObject({ code: "conflict" });
+  await assertFails(updateDoc(auditRef, { reason: "Changed history" }));
+  await assertFails(deleteDoc(auditRef));
+  await assertFails(
+    getDocFromServer(
+      doc(ownerDb, "teams", team, "rounds", roundId, "corrections", "r-2"),
+    ),
+  );
+  await expect(owner.listCorrections(roundId, null)).rejects.toMatchObject({
+    code: "permission-denied",
+  });
+
+  const library = createCourseLibrary(db, team);
+  const courseId = "correction-course";
+  const teeId = "correction-tee";
+  await library.saveCourse(
+    coach,
+    courseId,
+    { name: "Correction Test Course", active: true },
+    null,
+  );
+  await library.saveTee(
+    coach,
+    teeId,
+    {
+      courseId,
+      label: "Alternate tees",
+      ratingCategory: null,
+      active: true,
+      segments: { back9: fixtureSegment("back9") },
+    },
+    null,
+  );
+  await repository.correctResult(coach, roundId, {
+    result,
+    playedOn: "2026-09-23",
+    reason: "Back nine on the next day",
+    baseResultRevision: 2,
+    tee: { courseId, teeId, teeVersion: 1, segmentKey: "back9" },
+  });
+  const changed = (await owner.getAssignedRound(player, roundId))?.slot;
+  expect(changed).toMatchObject({
+    playedOn: "2026-09-23",
+    result: after?.result,
+    resultRevision: 3,
+    courseSnapshot: { teeId, segmentKey: "back9" },
+    supplemental: { status: "invalid", detailRevision: 2 },
+  });
+  const amended = (await repository.listCorrections(roundId, null)).records[0];
+  expect(amended).toMatchObject({
+    id: "r-3",
+    oldPlayedOn: round.playedOn,
+    newPlayedOn: "2026-09-23",
+    oldSnapshot: { segmentKey: "full18" },
+    newSnapshot: { segmentKey: "back9" },
+  });
+  expect(await events.getRound(id)).toMatchObject({
+    playedOn: round.playedOn,
+    courseSnapshot: round.courseSnapshot,
+  });
+  if (!changed) throw new Error("The corrected setup was unavailable.");
+  await owner.saveDetail(player, {
+    ...detail,
+    detail: scoreOnlyDetail(76),
+    baseResultRevision: 3,
+    baseDetailRevision: 2,
+    playedOn: changed.playedOn,
+    courseSnapshot: changed.courseSnapshot,
+  });
+  expect(
+    (await owner.getAssignedRound(player, roundId))?.slot.supplemental,
+  ).toMatchObject({ status: "matches", detailRevision: 3 });
+  const savedCourse = (await library.listCourses("all", null)).records.find(
+    (course) => course.id === courseId,
+  );
+  if (!savedCourse || !environment)
+    throw new Error("Correction fixtures were unavailable.");
+  await library.saveCourse(
+    coach,
+    courseId,
+    { name: savedCourse.name, active: false },
+    savedCourse.updatedAt,
+  );
+  const testEnvironment = environment;
+  async function archiveFixtureSeason(archived: boolean) {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      const ref = doc(context.firestore(), "teams", team);
+      const change = writeBatch(context.firestore());
+      change.update(ref, {
+        activeSeasonId: archived ? null : fixtureSeason,
+        updatedAt: serverTimestamp(),
+      });
+      change.update(doc(ref, "seasons", fixtureSeason), {
+        status: archived ? "archived" : "active",
+        updatedAt: serverTimestamp(),
+      });
+      await change.commit();
+    });
+  }
+  await archiveFixtureSeason(true);
+  try {
+    await repository.correctResult(coach, roundId, {
+      result,
+      playedOn: "2026-09-24",
+      reason: "Date on the archived result sheet",
+      baseResultRevision: 3,
+      tee: null,
+    });
+    const archived = (await owner.getAssignedRound(player, roundId))?.slot;
+    expect(archived).toMatchObject({
+      playedOn: "2026-09-24",
+      resultRevision: 4,
+      courseSnapshot: changed.courseSnapshot,
+    });
+    await expect(
+      owner.saveDetail(player, {
+        ...detail,
+        detail: scoreOnlyDetail(75),
+        baseResultRevision: 4,
+        baseDetailRevision: 3,
+        playedOn: "2026-09-24",
+        courseSnapshot: changed.courseSnapshot,
+      }),
+    ).rejects.toMatchObject({ code: "ineligible" });
+  } finally {
+    await archiveFixtureSeason(false);
+  }
+});
+
 it("locks setup atomically with an immutable, bounded coach-only entrant list", async () => {
   const id = "locked-entries";
   const { db, events, round } = await seedSlotRound(id);
@@ -955,7 +1200,9 @@ it("lets the coach manage course versions while rounds keep their played snapsho
   await library.saveTee(coach, teeId, tee, null);
   const pickedTee = (await picker.listTees(courseId, "active", null))
     .records[0];
-  const pickedCourse = (await picker.listCourses("active", null)).records[0];
+  const pickedCourse = (await picker.listCourses("active", null)).records.find(
+    (course) => course.id === courseId,
+  );
   if (!pickedTee || !pickedCourse)
     throw new Error("Course templates were not saved.");
   expect(pickedTee.version).toBe(1);
@@ -987,7 +1234,11 @@ it("lets the coach manage course versions while rounds keep their played snapsho
     { name: saved.name, active: false },
     saved.updatedAt,
   );
-  expect((await picker.listCourses("active", null)).records).toHaveLength(0);
+  expect(
+    (await picker.listCourses("active", null)).records.some(
+      (course) => course.id === courseId,
+    ),
+  ).toBe(false);
   await assertFails(
     getDocFromServer(doc(playerDb, "teams", team, "tees", teeId)),
   );

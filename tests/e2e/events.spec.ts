@@ -289,4 +289,47 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     path: testInfo.outputPath("player-confirmed-result.png"),
     fullPage: true,
   });
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.goto(coachEntriesPath);
+  await page.getByLabel("Email", { exact: true }).fill("coach@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page
+    .getByRole("button", { name: "Result history for Sample Player" })
+    .click();
+  await expect(page.getByText("No corrections recorded.")).toBeVisible();
+  await page.getByRole("button", { name: "Make correction" }).click();
+  await page.getByRole("spinbutton", { name: "Gross strokes" }).fill("81");
+  const reason = "Posted total corrected after scorecard review.";
+  await page.getByLabel("Reason for correction").fill(reason);
+  await page.getByRole("button", { name: "Save correction" }).click();
+  const history = page.getByRole("list", { name: "Recorded corrections" });
+  await expect(history.getByText(reason, { exact: true })).toBeVisible();
+  await expect(history.getByText("79 strokes", { exact: true })).toBeVisible();
+  await expect(history.getByText("81 strokes", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("coach-correction-history.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Score slots", exact: true }).click();
+  await expect(slots.getByText("Score confirmed · 81")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.goto(playerRoundPath);
+  await page.getByLabel("Email", { exact: true }).fill("player@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(result.getByText("81", { exact: true })).toBeVisible();
+  await expect(page.getByText("Scorecard saved to the team")).toBeVisible();
+  await expect(
+    page.getByText("Your scorecard and the coach-confirmed total differ."),
+  ).toHaveCount(0);
 });

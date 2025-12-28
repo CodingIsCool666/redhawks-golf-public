@@ -8,6 +8,7 @@ import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type {
+  CourseLibrary,
   EventRepository,
   OfficialRoundRepository,
 } from "../../application/golf/repositories";
@@ -19,8 +20,9 @@ import type {
   GolfEvent,
   GolfEventRound,
 } from "../../domain/golf/event";
-import { eventIdSchema } from "../../domain/golf/values";
+import { eventIdSchema, sameGolfPayload } from "../../domain/golf/values";
 import { GolfDate } from "../practice/ScorecardSummary";
+import { CoachCorrection } from "./CoachCorrection";
 import { CoachResultsForm } from "./CoachResultsForm";
 import { eventPath, eventsPath } from "./eventPaths";
 import { eventsKey } from "./eventQueryKeys";
@@ -35,7 +37,8 @@ type EntryServices = {
 };
 type ResultServices = {
   official: OfficialRoundRepository;
-  today: string | null;
+  courses: CourseLibrary;
+  today: string;
 };
 
 const groupNames = { varsity: "Varsity", jv: "JV", unassigned: "Unassigned" };
@@ -70,6 +73,7 @@ export function RoundEntries({
   events,
   identity,
   official,
+  courses,
   activeSeasonId,
   today,
 }: EntryServices &
@@ -147,6 +151,7 @@ export function RoundEntries({
             events={events}
             identity={identity}
             official={official}
+            courses={courses}
             today={today}
             event={event.data}
             round={round.data}
@@ -171,6 +176,7 @@ function EntryWorkspace({
   events,
   identity,
   official,
+  courses,
   today,
   event,
   round,
@@ -229,6 +235,7 @@ function EntryWorkspace({
         events={events}
         identity={identity}
         official={official}
+        courses={courses}
         today={today}
         event={event}
         round={round}
@@ -456,6 +463,7 @@ function SlotGrid({
   events,
   identity,
   official,
+  courses,
   today,
   event,
   round,
@@ -482,6 +490,9 @@ function SlotGrid({
   });
   const [processed, setProcessed] = useState(0);
   const [resultEntry, setResultEntry] = useState(false);
+  const [selectedCorrection, setSelectedCorrection] = useState<string | null>(
+    null,
+  );
   const slotsHeading = useRef<HTMLHeadingElement>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
@@ -553,12 +564,44 @@ function SlotGrid({
     const player = people.get(playerId);
     return slot &&
       slot.result.outcome === "pending" &&
-      today !== null &&
       slot.playedOn <= today &&
       player
       ? [{ slot, name: player.displayName }]
       : [];
   });
+  const selectedSlot = rows.find(
+    ({ slot }) => slot && slot.id === selectedCorrection,
+  )?.slot;
+  if (selectedSlot && selectedSlot.result.outcome !== "pending") {
+    const player = people.get(selectedSlot.playerId);
+    return (
+      <CoachCorrection
+        key={selectedSlot.id}
+        uid={uid}
+        official={official}
+        courses={courses}
+        today={today}
+        name={player?.displayName ?? "Player record unavailable"}
+        slot={selectedSlot}
+        showPlayedSetup={
+          selectedSlot.playedOn !== round.playedOn ||
+          !sameGolfPayload(selectedSlot.courseSnapshot, round.courseSnapshot)
+        }
+        editable={
+          Boolean(player) &&
+          event.status !== "cancelled" &&
+          round.status !== "cancelled"
+        }
+        refresh={async () => {
+          await slots.refetch();
+        }}
+        back={() => {
+          setSelectedCorrection(null);
+          window.requestAnimationFrame(() => slotsHeading.current?.focus());
+        }}
+      />
+    );
+  }
   if (resultEntry && editable && completeRead) {
     return (
       <CoachResultsForm
@@ -662,6 +705,16 @@ function SlotGrid({
                   {slot?.result.grossScore != null &&
                     ` · ${slot.result.grossScore}`}
                 </span>
+                {slot && slot.result.outcome !== "pending" && (
+                  <button
+                    className="text-link correction-slot-link"
+                    type="button"
+                    aria-label={`Result history for ${player?.displayName ?? "this player"}`}
+                    onClick={() => setSelectedCorrection(slot.id)}
+                  >
+                    Result history
+                  </button>
+                )}
                 {slot === null && !player?.active && (
                   <p className="event-hint">Player access is unavailable.</p>
                 )}

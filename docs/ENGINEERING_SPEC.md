@@ -293,6 +293,8 @@ The assigned-round list is owner-scoped within the current season. The player ca
 
 The coach results grid reviews first confirmations as a group and records each outcome independently. The player's card can be seen alongside an empty result field. It stays supplemental after confirmation. Pending slots begin at result revision zero and first confirmation advances to revision one with the coach and server timestamp. Only a completed outcome carries a gross score. See ADR-029.
 
+After confirmation, a coach corrects the individual slot with a reason and an audit record. A date or tee change preserves the event round’s default setup. If an existing player card no longer fits the corrected setup, its detail is excluded. An eligible player can start a fresh card using the new setup when the previous detail revision is known. See ADR-030.
+
 ### 5.7 Detailed and quick validation
 
 - Strokes integer ≥1, defensive upper bound (proposed 100 per hole, 500 per round; coach exception requires explicit supported policy, never silently cap score). Hole strokes include penalty strokes; never add penalties again. Putts integer 0..strokes or null; penalties integer 0..strokes-1 or null; if both known sum ≤strokes. Hole-in-one/holed chip can be 0 putts. GIR explicit (do not infer from strokes-putts: penalty strokes and non-putter shots can complicate interpretation); UI help states ball on putting green in ≤par-2 strokes. FIR N/A on par 3, hit/miss/unknown otherwise; no false auto-filled success. Par from snapshot; for custom detailed practice provide pars at setup.

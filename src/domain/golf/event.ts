@@ -37,16 +37,17 @@ const eventRoundSetup = {
   playedOn: localDateSchema,
 };
 
+export const eventTeeSelectionSchema = z.strictObject({
+  courseId: documentIdSchema,
+  teeId: documentIdSchema,
+  teeVersion: z.int().positive(),
+  segmentKey: segmentKeySchema,
+});
+export type EventTeeSelection = z.infer<typeof eventTeeSelectionSchema>;
+
 export const eventRoundInputSchema = z.strictObject({
   ...eventRoundSetup,
-  tee: z
-    .strictObject({
-      courseId: documentIdSchema,
-      teeId: documentIdSchema,
-      teeVersion: z.int().positive(),
-      segmentKey: segmentKeySchema,
-    })
-    .nullable(),
+  tee: eventTeeSelectionSchema.nullable(),
 });
 
 export const eventRoundSchema = z.strictObject({

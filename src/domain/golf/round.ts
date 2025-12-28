@@ -197,7 +197,7 @@ export const coachResultInputSchema = z
   );
 export type CoachResultInput = z.infer<typeof coachResultInputSchema>;
 
-const officialResultSchema = z
+export const officialResultSchema = z
   .strictObject({
     outcome: z.enum(["pending", ...confirmedOutcomes]),
     grossScore: grossScoreSchema.nullable(),
@@ -295,7 +295,7 @@ export type PracticeRound = z.infer<typeof practiceAuthority> &
 export type OfficialRound = z.infer<typeof officialAuthority> & {
   id: string;
   supplemental:
-    | { status: "invalid" }
+    | { status: "invalid"; detailRevision: number | null }
     | (z.infer<typeof submittedDetailSchema> & {
         status: "absent" | "matches" | "mismatch" | "unconfirmed";
       });
@@ -353,8 +353,17 @@ export function decodeRound(id: string, input: unknown): RoundRecord {
   }
   if (id !== officialRoundId(core.eventId, core.eventRoundId, core.playerId))
     throw new RoundValidationError();
-  if (!submitted.success || !fits(submitted.data))
-    return { ...core, id, supplemental: { status: "invalid" } };
+  if (!submitted.success || !fits(submitted.data)) {
+    const savedRevision = revision.safeParse(detailRevision);
+    return {
+      ...core,
+      id,
+      supplemental: {
+        status: "invalid",
+        detailRevision: savedRevision.data ?? null,
+      },
+    };
+  }
   const part = submitted.data;
   const status =
     part.detail.mode === "none"

@@ -122,7 +122,13 @@ export function EventForm({
 
 const firstPage: CourseCursor | null = null;
 
-function TeePicker({ courses, uid }: { courses: CourseLibrary; uid: string }) {
+export function TeePicker({
+  courses,
+  uid,
+}: {
+  courses: CourseLibrary;
+  uid: string;
+}) {
   const [courseId, setCourseId] = useState("");
   const [teeId, setTeeId] = useState("");
   const coursePages = useInfiniteQuery({
@@ -290,6 +296,15 @@ function TeePicker({ courses, uid }: { courses: CourseLibrary; uid: string }) {
   );
 }
 
+export function readTeeSelection(values: FormData) {
+  return {
+    courseId: values.get("courseId"),
+    teeId: values.get("teeId"),
+    teeVersion: Number(values.get("teeVersion")),
+    segmentKey: values.get("segmentKey"),
+  };
+}
+
 export function TeeDescription({
   snapshot,
 }: {
@@ -351,14 +366,7 @@ export function EventRoundForm({
     const input = eventRoundInputSchema.safeParse({
       sequence: Number(values.get("sequence")),
       playedOn: values.get("playedOn"),
-      tee: changeTee
-        ? {
-            courseId: values.get("courseId"),
-            teeId: values.get("teeId"),
-            teeVersion: Number(values.get("teeVersion")),
-            segmentKey: values.get("segmentKey"),
-          }
-        : null,
+      tee: changeTee ? readTeeSelection(values) : null,
     });
     if (!input.success) {
       setValidation(
