@@ -17,6 +17,7 @@ import type {
   EventCursor,
   EventRepository,
   EventRoundCursor,
+  OfficialRoundRepository,
 } from "../../application/golf/repositories";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
@@ -25,7 +26,7 @@ import type {
   GolfEvent,
   GolfEventRound,
 } from "../../domain/golf/event";
-import { eventIdSchema } from "../../domain/golf/values";
+import { eventIdSchema, localGolfDate } from "../../domain/golf/values";
 import type { Season, Team } from "../../domain/identity/schemas";
 import { GolfDate } from "../practice/ScorecardSummary";
 import { eventPath, eventsPath, roundEntriesPath } from "./eventPaths";
@@ -81,11 +82,13 @@ export function CoachEvents({
   identity,
   courses,
   events,
+  official,
 }: {
   uid: string;
   identity: IdentityRepository;
   courses: CourseLibrary;
   events: EventRepository;
+  official: OfficialRoundRepository;
 }) {
   const access = useQuery({
     queryKey: ["identity", demoTeamId, uid, "team"],
@@ -133,7 +136,9 @@ export function CoachEvents({
               uid={uid}
               events={events}
               identity={identity}
+              official={official}
               activeSeasonId={active?.id ?? null}
+              today={active ? localGolfDate(new Date(), active.timezone) : null}
             />
           }
         />

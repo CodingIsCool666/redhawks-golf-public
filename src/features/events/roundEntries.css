@@ -206,6 +206,43 @@
   margin-bottom: 9px;
 }
 
+.result-entry-list {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.result-entry-row {
+  grid-template-columns: minmax(0, 1fr) minmax(143px, 0.85fr) minmax(
+      106px,
+      0.55fr
+    );
+  align-items: center;
+  padding: 13px clamp(12px, 3vw, 17px);
+}
+
+.result-entry-row p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.result-entry-player > span {
+  display: block;
+  margin-top: 3px;
+}
+
+.result-entry-hint {
+  margin-bottom: 12px;
+}
+
+.result-entry-actions {
+  margin-top: 15px;
+}
+
+.score-result-entry .slot-progress {
+  margin-top: 10px;
+}
+
 @media (max-width: 460px) {
   .entry-page-details {
     flex-direction: column;
@@ -214,5 +251,13 @@
   .entry-page-details .event-course {
     padding: 0;
     border: 0;
+  }
+
+  .result-entry-row {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .result-entry-player {
+    grid-column: 1 / -1;
   }
 }

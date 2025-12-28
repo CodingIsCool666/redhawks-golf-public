@@ -239,22 +239,82 @@ it("limits assigned-round access and protects coach results while players save d
     supplemental: { status: "unconfirmed", detailRevision: 1 },
   });
 
-  if (!environment) throw new Error("Rules emulator unavailable.");
-  await environment.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "teams", team, "rounds", slotId), {
-      result: {
-        outcome: "completed",
-        grossScore: 72,
-        confirmedBy: coach,
-        confirmedAt: serverTimestamp(),
-        source: "coach",
-        externalKey: null,
-      },
-      resultRevision: 1,
-      resultUpdatedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+  const confirmed = { outcome: "completed", grossScore: 72 } as const;
+  const resultPatch = {
+    result: {
+      ...confirmed,
+      confirmedBy: coach,
+      confirmedAt: serverTimestamp(),
+      source: "coach",
+      externalKey: null,
+    },
+    resultRevision: 1,
+    resultUpdatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  const coachSlot = doc(db, "teams", team, "rounds", slotId);
+  await assertFails(updateDoc(ownerRef, resultPatch));
+  await assertFails(
+    updateDoc(coachSlot, { ...resultPatch, detailRevision: 2 }),
+  );
+  await assertFails(
+    updateDoc(coachSlot, {
+      ...resultPatch,
+      result: { ...resultPatch.result, confirmedBy: other },
+    }),
+  );
+  await assertFails(
+    updateDoc(coachSlot, {
+      ...resultPatch,
+      result: { ...resultPatch.result, source: "csv" },
+    }),
+  );
+  const coachResults = createOfficialRoundRepository(db, team, clock);
+  await coachResults.confirmResult(coach, slotId, confirmed);
+  const beforeRetry = (await repository.getAssignedRound(player, slotId))?.slot;
+  expect(beforeRetry?.supplemental).toMatchObject({
+    status: "mismatch",
+    detailRevision: 1,
+    detail: first.detail,
   });
+  await coachResults.confirmResult(coach, slotId, confirmed);
+  expect((await repository.getAssignedRound(player, slotId))?.slot).toEqual(
+    beforeRetry,
+  );
+  await expect(
+    coachResults.confirmResult(coach, slotId, { ...confirmed, grossScore: 71 }),
+  ).rejects.toMatchObject({ code: "conflict" });
+  await assertFails(
+    updateDoc(coachSlot, {
+      ...resultPatch,
+      result: { ...resultPatch.result, grossScore: 71 },
+    }),
+  );
+
+  const teammateSlotId = officialRoundId(round.eventId, round.id, other);
+  const teammateSlot = doc(db, "teams", team, "rounds", teammateSlotId);
+  await assertFails(
+    updateDoc(teammateSlot, {
+      ...resultPatch,
+      result: { ...resultPatch.result, outcome: "dq" },
+    }),
+  );
+  await coachResults.confirmResult(coach, teammateSlotId, {
+    outcome: "dns",
+    grossScore: null,
+  });
+  const scored = await events.listOfficialSlots(round, "qualifier");
+  expect(
+    scored.records.find((record) => record.id === teammateSlotId)?.result,
+  ).toMatchObject({ outcome: "dns", grossScore: null });
+  expect(
+    golfMetrics(scored.records, {
+      seasonId: fixtureSeason,
+      length: 18,
+      kind: "qualifier",
+      eligibleEventRoundIds: new Set([id]),
+    }).scoringAverage,
+  ).toMatchObject({ value: 72, denominator: 1 });
   const reviewed = {
     ...first,
     detail: scoreOnlyDetail(77),

@@ -92,6 +92,8 @@ export function AssignedRounds({
                   </span>
                 </div>
                 <span className="official-history-status">
+                  {slot.result.grossScore !== null &&
+                    `${slot.result.grossScore} · `}
                   {outcomeLabels[slot.result.outcome]}{" "}
                   <ArrowRight size={16} aria-hidden="true" />
                 </span>

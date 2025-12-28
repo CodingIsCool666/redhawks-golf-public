@@ -9,6 +9,7 @@ import {
   expectedPlayerIdsSchema,
 } from "../../src/domain/golf/event";
 import { fixtureDate, fixtureSeason, fixtureSnapshot } from "../fixtures/golf";
+import { coachResultInputSchema } from "../../src/domain/golf/round";
 
 const audit = {
   schemaVersion: 1,
@@ -97,5 +98,28 @@ it("validates a bounded, unique entrant list with confirmation metadata", () => 
     Array.from({ length: 61 }, (_, index) => `player-${index}`),
   ]) {
     expect(expectedPlayerIdsSchema.safeParse(entries).success).toBe(false);
+  }
+});
+
+it("requires a gross total for completion and keeps other posted outcomes scoreless", () => {
+  expect(
+    coachResultInputSchema.safeParse({ outcome: "completed", grossScore: 72 })
+      .success,
+  ).toBe(true);
+  expect(
+    coachResultInputSchema.safeParse({ outcome: "completed", grossScore: null })
+      .success,
+  ).toBe(false);
+  expect(
+    coachResultInputSchema.safeParse({ outcome: "pending", grossScore: null })
+      .success,
+  ).toBe(false);
+  for (const outcome of ["dns", "wd", "dq", "cancelled"]) {
+    expect(
+      coachResultInputSchema.safeParse({ outcome, grossScore: null }).success,
+    ).toBe(true);
+    expect(
+      coachResultInputSchema.safeParse({ outcome, grossScore: 72 }).success,
+    ).toBe(false);
   }
 });
