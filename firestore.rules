@@ -453,12 +453,11 @@ service cloud.firestore {
           || detail.mode == 'detailed' && validDetailed(detail, prior.courseSnapshot));
     }
 
-    function validCoachResult(result) {
+    function validConfirmedResult(result) {
       return exact(result, ['outcome', 'grossScore', 'source', 'confirmedAt', 'confirmedBy', 'externalKey'])
         && (result.outcome == 'completed'
           ? intBetween(result.grossScore, 1, 500)
           : result.outcome in ['dns', 'wd', 'dq', 'cancelled'] && result.grossScore == null)
-        && result.source == 'coach' && result.externalKey == null
         && result.confirmedBy == request.auth.uid && result.confirmedAt == request.time;
     }
 
@@ -467,7 +466,63 @@ service cloud.firestore {
         && changedOnly(['result', 'resultRevision', 'resultUpdatedAt', 'updatedAt'])
         && data.resultRevision is int && data.resultRevision == 1
         && data.resultUpdatedAt == request.time && data.updatedAt == request.time
-        && validCoachResult(data.result);
+        && data.result.source == 'coach' && data.result.externalKey == null
+        && validConfirmedResult(data.result);
+    }
+
+    function correctionSeason(teamId, seasonId, playedOn) {
+      let season = get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(seasonId));
+      return season != null
+        && (season.data.status == 'archived' || activeSeason(teamId, seasonId, null))
+        && playedOn is string && playedOn.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && calendarDate(playedOn) && playedOn >= season.data.startsOn && playedOn <= season.data.endsOn;
+    }
+
+    function validCorrectionAudit(data) {
+      return exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'roundId', 'resultRevision',
+        'oldResult', 'newResult', 'oldSnapshot', 'newSnapshot', 'oldPlayedOn', 'newPlayedOn', 'reason', 'correctedBy', 'correctedAt'])
+        && golfText(data.reason, 500) && data.correctedBy == request.auth.uid && data.correctedAt == request.time
+        && createdNow(data);
+    }
+
+    function auditMatchesSlot(roundId, audit, prior, next) {
+      return audit.roundId == roundId && audit.resultRevision == next.resultRevision
+        && audit.oldResult == prior.result && audit.newResult == next.result
+        && audit.oldPlayedOn == prior.playedOn && audit.newPlayedOn == next.playedOn
+        && (prior.courseSnapshot != next.courseSnapshot
+          ? audit.oldSnapshot == prior.courseSnapshot && audit.newSnapshot == next.courseSnapshot
+          : audit.oldSnapshot == null && audit.newSnapshot == null);
+    }
+
+    function hasLinkedCorrection(teamId, roundId, next) {
+      let auditId = next.lastCorrectionId;
+      let path = /databases/$(database)/documents/teams/$(teamId)/rounds/$(roundId)/corrections/$(auditId);
+      // The audit create rule checks the before and after payloads.
+      return !exists(path) && existsAfter(path);
+    }
+
+    function auditAdvancesSlot(teamId, roundId, auditId, audit) {
+      let path = /databases/$(database)/documents/teams/$(teamId)/rounds/$(roundId);
+      let prior = get(path);
+      let next = getAfter(path);
+      return prior != null && next != null && prior.data.result.outcome != 'pending' && prior.data.resultRevision >= 1
+        && next.data.resultRevision == prior.data.resultRevision + 1
+        && next.data.lastCorrectionId == auditId && auditMatchesSlot(roundId, audit, prior.data, next.data);
+    }
+
+    function validOfficialCorrection(teamId, data, prior) {
+      let outcomeChanged = data.result.outcome != prior.result.outcome || data.result.grossScore != prior.result.grossScore;
+      let snapshotChanged = data.courseSnapshot != prior.courseSnapshot;
+      return prior.result.outcome != 'pending' && prior.resultRevision is int && prior.resultRevision >= 1
+        && changedOnly(['result', 'resultRevision', 'resultUpdatedAt', 'updatedAt', 'lastCorrectionId', 'playedOn', 'courseSnapshot'])
+        && data.resultRevision is int && data.resultRevision == prior.resultRevision + 1
+        && data.lastCorrectionId == 'r-' + string(data.resultRevision)
+        && data.resultUpdatedAt == request.time && data.updatedAt == request.time
+        && (outcomeChanged || snapshotChanged || data.playedOn != prior.playedOn)
+        && (outcomeChanged
+          ? validConfirmedResult(data.result) && data.result.source == prior.result.source && data.result.externalKey == prior.result.externalKey
+          : data.result == prior.result)
+        && (!snapshotChanged || matchesActiveEventTee(teamId, data.courseSnapshot));
     }
 
     function practiceId(id) {
@@ -621,9 +676,25 @@ service cloud.firestore {
           && officialSetupAvailable(teamId, resource.data, ['open', 'closed']);
         allow update: if officialSlotId(roundId) && coach(teamId)
           && resource.data.recordState == 'active' && officialKind(resource.data.kind)
-          && validFirstConfirmation(request.resource.data, resource.data)
-          && activeSeason(teamId, resource.data.seasonId, resource.data.playedOn)
-          && officialSetupAvailable(teamId, resource.data, ['open']);
+          && (
+            (resource.data.result.outcome == 'pending'
+              && validFirstConfirmation(request.resource.data, resource.data)
+              && activeSeason(teamId, resource.data.seasonId, resource.data.playedOn)
+              && officialSetupAvailable(teamId, resource.data, ['open']))
+            || (resource.data.result.outcome != 'pending'
+              && validOfficialCorrection(teamId, request.resource.data, resource.data)
+              && correctionSeason(teamId, resource.data.seasonId, request.resource.data.playedOn)
+              && officialSetupAvailable(teamId, request.resource.data, ['open', 'closed'])
+              && hasLinkedCorrection(teamId, roundId, request.resource.data))
+          );
+
+        match /corrections/{id} {
+          allow get: if coach(teamId) && officialSlotId(roundId);
+          allow list: if coach(teamId) && officialSlotId(roundId) && bounded();
+          allow create: if coach(teamId) && officialSlotId(roundId)
+            && validCorrectionAudit(request.resource.data)
+            && auditAdvancesSlot(teamId, roundId, id, request.resource.data);
+        }
       }
 
       match /joinRequests/{uid} {

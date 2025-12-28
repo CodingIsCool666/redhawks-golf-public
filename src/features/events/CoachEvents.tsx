@@ -137,8 +137,9 @@ export function CoachEvents({
               events={events}
               identity={identity}
               official={official}
+              courses={courses}
               activeSeasonId={active?.id ?? null}
-              today={active ? localGolfDate(new Date(), active.timezone) : null}
+              today={localGolfDate(new Date(), team.timezone)}
             />
           }
         />

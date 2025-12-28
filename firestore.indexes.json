@@ -90,6 +90,27 @@
       "fieldPath": "courseSnapshot",
       "indexes": []
     },
-    { "collectionGroup": "rounds", "fieldPath": "detail", "indexes": [] }
+    { "collectionGroup": "rounds", "fieldPath": "detail", "indexes": [] },
+    {
+      "collectionGroup": "corrections",
+      "fieldPath": "oldSnapshot",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "corrections",
+      "fieldPath": "newSnapshot",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "corrections",
+      "fieldPath": "oldResult",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "corrections",
+      "fieldPath": "newResult",
+      "indexes": []
+    },
+    { "collectionGroup": "corrections", "fieldPath": "reason", "indexes": [] }
   ]
 }

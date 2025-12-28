@@ -243,6 +243,102 @@
   margin-top: 10px;
 }
 
+.entry-slot-row:has(.correction-slot-link) {
+  row-gap: 0;
+}
+
+.correction-slot-link {
+  justify-self: start;
+  grid-column: 1 / -1;
+}
+
+.correction-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 6px 0 15px;
+}
+
+.correction-heading h2 {
+  margin-bottom: 4px;
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+.correction-current-result {
+  font-size: 1.42rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.correction-setup {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+  margin: 8px 0 20px;
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+.correction-setup > p:first-child {
+  flex-basis: 100%;
+}
+
+.correction-setup .event-course strong {
+  color: var(--ink);
+}
+
+.correction-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(100px, 1fr);
+  gap: 12px;
+}
+
+.correction-tee-action {
+  justify-self: start;
+}
+
+.event-form-fields textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #b7bcb6;
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.event-form-fields textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.correction-history-row {
+  padding: 14px clamp(12px, 4vw, 18px);
+  overflow-wrap: anywhere;
+}
+
+.correction-before-after {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 10px 0 0;
+}
+
+.correction-before-after dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.correction-before-after dd {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
 @media (max-width: 460px) {
   .entry-page-details {
     flex-direction: column;

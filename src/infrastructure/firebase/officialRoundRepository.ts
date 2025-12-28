@@ -19,6 +19,11 @@ import type {
 } from "firebase/firestore";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import type { OfficialRoundRepository } from "../../application/golf/repositories";
+import {
+  correctionId,
+  officialCorrectionInputSchema,
+} from "../../domain/golf/correction";
+import type { OfficialCorrection } from "../../domain/golf/correction";
 import { canRecordOfficialDetail } from "../../domain/golf/event";
 import type { AssignedRound } from "../../domain/golf/event";
 import {
@@ -38,10 +43,12 @@ import {
   teamSchema,
 } from "../../domain/identity/schemas";
 import {
+  firestoreCorrection,
   firestoreEvent,
   firestoreEventRound,
   firestoreRound,
 } from "./golfConverters";
+import { readActiveTeeSnapshot } from "./courseLibrary";
 import { readIdentity } from "./identityConverters";
 
 const pageSize = 25;
@@ -54,12 +61,14 @@ export function createOfficialRoundRepository(
   const teamRef = doc(db, "teams", documentIdSchema.parse(teamId));
   const rounds = collection(teamRef, "rounds");
   const roundRef = (id: string) => doc(rounds, officialRoundIdSchema.parse(id));
+  const correctionsRef = (id: string) =>
+    collection(roundRef(id), "corrections");
 
   async function readOfficialRound(
     id: string,
     read: (ref: DocumentReference) => Promise<DocumentSnapshot>,
     ownerUid?: string,
-  ): Promise<AssignedRound | null> {
+  ): Promise<{ assigned: AssignedRound; rawResult: unknown } | null> {
     const snapshot = await read(roundRef(id));
     if (!snapshot.exists()) return null;
     const slot = firestoreRound(id, snapshot.data());
@@ -100,7 +109,10 @@ export function createOfficialRoundRepository(
         "This assigned round needs coach review.",
       );
     }
-    return { slot, event, eventRound };
+    return {
+      assigned: { slot, event, eventRound },
+      rawResult: snapshot.get("result"),
+    };
   }
 
   return {
@@ -148,12 +160,13 @@ export function createOfficialRoundRepository(
       };
     },
 
-    getAssignedRound(uid, id) {
-      return readOfficialRound(
+    async getAssignedRound(uid, id) {
+      const current = await readOfficialRound(
         id,
         getDocFromServer,
         documentIdSchema.parse(uid),
       );
+      return current?.assigned ?? null;
     },
 
     async saveDetail(uid, input) {
@@ -165,7 +178,7 @@ export function createOfficialRoundRepository(
         );
       }
       await runTransaction(db, async (transaction) => {
-        const [assigned, teamDoc, seasonDoc, memberDoc] = await Promise.all([
+        const [current, teamDoc, seasonDoc, memberDoc] = await Promise.all([
           readOfficialRound(
             submitted.roundId,
             (ref) => transaction.get(ref),
@@ -175,6 +188,7 @@ export function createOfficialRoundRepository(
           transaction.get(doc(teamRef, "seasons", submitted.seasonId)),
           transaction.get(doc(teamRef, "members", uid)),
         ]);
+        const assigned = current?.assigned;
         const team = readIdentity(teamDoc, teamSchema);
         const season = readIdentity(seasonDoc, seasonSchema);
         const member = readIdentity(memberDoc, memberSchema, true);
@@ -192,7 +206,8 @@ export function createOfficialRoundRepository(
           );
         }
         const { slot } = assigned;
-        if (slot.supplemental.status === "invalid") {
+        const part = slot.supplemental;
+        if (part.detailRevision === null) {
           throw new GolfRepositoryError(
             "invalid-record",
             "The previous scorecard needs coach review.",
@@ -207,8 +222,8 @@ export function createOfficialRoundRepository(
             "The round setup changed. Review the coach’s setup before saving.",
           );
         }
-        const part = slot.supplemental;
         if (
+          part.status !== "invalid" &&
           part.detailRevision === submitted.baseDetailRevision + 1 &&
           sameGolfPayload(part.detail, submitted.detail)
         )
@@ -256,16 +271,16 @@ export function createOfficialRoundRepository(
     async confirmResult(uid, roundId, input) {
       const desired = coachResultInputSchema.parse(input);
       await runTransaction(db, async (transaction) => {
-        const assigned = await readOfficialRound(roundId, (ref) =>
+        const current = await readOfficialRound(roundId, (ref) =>
           transaction.get(ref),
         );
-        if (!assigned) {
+        if (!current) {
           throw new GolfRepositoryError(
             "conflict",
             "The score slot is unavailable.",
           );
         }
-        const { slot, event, eventRound } = assigned;
+        const { slot, event, eventRound } = current.assigned;
         if (slot.resultRevision !== 0 || slot.result.outcome !== "pending") {
           if (
             slot.resultRevision === 1 &&
@@ -313,6 +328,179 @@ export function createOfficialRoundRepository(
             confirmedBy: uid,
           },
           resultRevision: 1,
+          resultUpdatedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+    },
+
+    async listCorrections(roundId, beforeRevision) {
+      const source = query(
+        correctionsRef(roundId),
+        orderBy("resultRevision", "desc"),
+        limit(pageSize),
+      );
+      const page = await getDocsFromServer(
+        beforeRevision === null
+          ? source
+          : query(source, startAfter(beforeRevision)),
+      );
+      const records: OfficialCorrection[] = [];
+      let invalidCount = 0;
+      for (const row of page.docs) {
+        try {
+          records.push(firestoreCorrection(row.id, roundId, row.data()));
+        } catch {
+          invalidCount += 1;
+        }
+      }
+      const revision: unknown = page.docs.at(-1)?.get("resultRevision");
+      return {
+        records,
+        invalidCount,
+        nextCursor:
+          page.size === pageSize && typeof revision === "number"
+            ? revision
+            : null,
+      };
+    },
+
+    async correctResult(uid, roundId, input) {
+      const desired = officialCorrectionInputSchema.parse(input);
+      const resultRevision = desired.baseResultRevision + 1;
+      const auditRef = doc(
+        correctionsRef(roundId),
+        correctionId(resultRevision),
+      );
+      await runTransaction(db, async (transaction) => {
+        const current = await readOfficialRound(roundId, (ref) =>
+          transaction.get(ref),
+        );
+        if (!current)
+          throw new GolfRepositoryError(
+            "conflict",
+            "This score slot is unavailable.",
+          );
+        const { slot, event, eventRound } = current.assigned;
+        if (slot.resultRevision !== desired.baseResultRevision) {
+          if (
+            slot.resultRevision === resultRevision &&
+            slot.lastCorrectionId === auditRef.id &&
+            slot.result.outcome === desired.result.outcome &&
+            slot.result.grossScore === desired.result.grossScore &&
+            slot.playedOn === desired.playedOn
+          ) {
+            const existing = await transaction.get(auditRef);
+            if (existing.exists()) {
+              const audit = firestoreCorrection(
+                auditRef.id,
+                roundId,
+                existing.data(),
+              );
+              const selection = desired.tee;
+              const matchesTee =
+                selection === null
+                  ? audit.newSnapshot === null
+                  : slot.courseSnapshot.courseId === selection.courseId &&
+                    slot.courseSnapshot.teeId === selection.teeId &&
+                    slot.courseSnapshot.teeVersion === selection.teeVersion &&
+                    slot.courseSnapshot.segmentKey === selection.segmentKey;
+              if (
+                audit.correctedBy === uid &&
+                audit.reason === desired.reason &&
+                matchesTee
+              )
+                return;
+            }
+          }
+          throw new GolfRepositoryError(
+            "conflict",
+            "This result changed. Reopen the correction to review the latest version.",
+          );
+        }
+        const [teamDoc, seasonDoc, memberDoc] = await Promise.all([
+          transaction.get(teamRef),
+          transaction.get(doc(teamRef, "seasons", slot.seasonId)),
+          transaction.get(doc(teamRef, "members", documentIdSchema.parse(uid))),
+        ]);
+        const team = readIdentity(teamDoc, teamSchema);
+        const season = readIdentity(seasonDoc, seasonSchema);
+        const member = readIdentity(memberDoc, memberSchema, true);
+        if (
+          !team ||
+          !season ||
+          (season.status === "active" &&
+            team.activeSeasonId !== slot.seasonId) ||
+          member?.role !== "coach" ||
+          member.status !== "active" ||
+          slot.result.outcome === "pending" ||
+          event.status === "cancelled" ||
+          eventRound.status === "cancelled"
+        ) {
+          throw new GolfRepositoryError(
+            "ineligible",
+            "Review and correct a confirmed result in an eligible event.",
+          );
+        }
+        if (
+          desired.playedOn < season.startsOn ||
+          desired.playedOn > season.endsOn ||
+          desired.playedOn > localGolfDate(now(), team.timezone)
+        ) {
+          throw new GolfRepositoryError(
+            "ineligible",
+            "Choose a played date within this round’s season.",
+          );
+        }
+        const snapshot = desired.tee
+          ? await readActiveTeeSnapshot(transaction, teamRef, desired.tee)
+          : slot.courseSnapshot;
+        const snapshotChanged = !sameGolfPayload(snapshot, slot.courseSnapshot);
+        const resultChanged =
+          slot.result.outcome !== desired.result.outcome ||
+          slot.result.grossScore !== desired.result.grossScore;
+        if (
+          !snapshotChanged &&
+          !resultChanged &&
+          slot.playedOn === desired.playedOn
+        ) {
+          throw new GolfRepositoryError(
+            "ineligible",
+            "Change the result, date or tee before saving a correction.",
+          );
+        }
+        const result = resultChanged
+          ? {
+              ...desired.result,
+              source: slot.result.source,
+              externalKey: slot.result.externalKey,
+              confirmedAt: serverTimestamp(),
+              confirmedBy: uid,
+            }
+          : current.rawResult;
+        transaction.set(auditRef, {
+          schemaVersion: 1,
+          roundId,
+          resultRevision,
+          oldResult: current.rawResult,
+          newResult: result,
+          oldSnapshot: snapshotChanged ? slot.courseSnapshot : null,
+          newSnapshot: snapshotChanged ? snapshot : null,
+          oldPlayedOn: slot.playedOn,
+          newPlayedOn: desired.playedOn,
+          reason: desired.reason,
+          correctedBy: uid,
+          correctedAt: serverTimestamp(),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        transaction.update(roundRef(roundId), {
+          ...(resultChanged ? { result } : {}),
+          playedOn: desired.playedOn,
+          courseSnapshot: snapshot,
+          resultRevision,
+          lastCorrectionId: auditRef.id,
           resultUpdatedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });

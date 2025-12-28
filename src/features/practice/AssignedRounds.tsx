@@ -171,7 +171,7 @@ export function AssignedScorecard({
   const canEdit =
     today !== null &&
     canRecordOfficialDetail(assigned, seasonId, today) &&
-    part.status !== "invalid";
+    part.detailRevision !== null;
 
   async function edit(mode: "quick" | "detailed") {
     if (!canEdit || busy) return;
@@ -259,7 +259,9 @@ export function AssignedScorecard({
       )}
       {part.status === "invalid" && (
         <p className="identity-error" role="alert">
-          This scorecard needs coach review.
+          {canEdit
+            ? "Enter a fresh scorecard using the current played setup."
+            : "This scorecard needs coach review."}
         </p>
       )}
       {canEdit ? (

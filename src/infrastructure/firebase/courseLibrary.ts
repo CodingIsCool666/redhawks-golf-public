@@ -11,17 +11,60 @@ import {
   startAfter,
   where,
 } from "firebase/firestore";
-import type { Firestore, QueryConstraint } from "firebase/firestore";
+import type {
+  DocumentReference,
+  Firestore,
+  QueryConstraint,
+  Transaction,
+} from "firebase/firestore";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import type {
   CourseCursor,
   CourseLibrary,
 } from "../../application/golf/repositories";
-import { courseInputSchema, teeInputSchema } from "../../domain/golf/course";
+import {
+  copyCourseSnapshot,
+  courseInputSchema,
+  teeInputSchema,
+} from "../../domain/golf/course";
+import type { EventTeeSelection } from "../../domain/golf/event";
 import { documentIdSchema, sameGolfPayload } from "../../domain/golf/values";
 import { firestoreCourse, firestoreTee } from "./golfConverters";
 
 const pageSize = 25;
+
+export async function readActiveTeeSnapshot(
+  transaction: Transaction,
+  team: DocumentReference,
+  selected: EventTeeSelection,
+) {
+  const [courseDoc, teeDoc] = await Promise.all([
+    transaction.get(doc(team, "courses", selected.courseId)),
+    transaction.get(doc(team, "tees", selected.teeId)),
+  ]);
+  const course = courseDoc.exists()
+    ? firestoreCourse(courseDoc.id, courseDoc.data())
+    : null;
+  const tee = teeDoc.exists() ? firestoreTee(teeDoc.id, teeDoc.data()) : null;
+  if (
+    !course?.active ||
+    !tee?.active ||
+    tee.courseId !== course.id ||
+    !tee.segments[selected.segmentKey]
+  ) {
+    throw new GolfRepositoryError(
+      "ineligible",
+      "Choose an active course, tee and set of holes.",
+    );
+  }
+  if (tee.version !== selected.teeVersion) {
+    throw new GolfRepositoryError(
+      "conflict",
+      "This tee changed. Reload the course choices before saving.",
+    );
+  }
+  return copyCourseSnapshot(course, tee, selected.segmentKey);
+}
 
 export function createCourseLibrary(
   db: Firestore,

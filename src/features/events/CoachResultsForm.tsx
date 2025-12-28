@@ -6,18 +6,11 @@ import type { OfficialRoundRepository } from "../../application/golf/repositorie
 import { coachResultInputSchema } from "../../domain/golf/round";
 import type { CoachResultInput, OfficialRound } from "../../domain/golf/round";
 import { roundWriteMessage, saveRoundRows } from "./roundWrites";
+import { confirmedOutcomeLabels } from "./resultLabels";
 
 type ResultRow = { slot: OfficialRound; name: string };
 type ResultFields = { outcome: string; gross: string };
 type ReviewRow = ResultRow & { input: CoachResultInput };
-
-const outcomes = {
-  completed: "Completed",
-  dns: "Did not start",
-  wd: "Withdrawn",
-  dq: "Disqualified",
-  cancelled: "Cancelled",
-};
 
 export function CoachResultsForm({
   uid,
@@ -148,7 +141,7 @@ export function CoachResultsForm({
                   <strong className="entry-player-name">{name}</strong>
                   <span className="slot-row-status">
                     {input.grossScore === null
-                      ? outcomes[input.outcome]
+                      ? confirmedOutcomeLabels[input.outcome]
                       : `${input.grossScore} strokes`}
                   </span>
                 </div>
@@ -243,11 +236,13 @@ export function CoachResultsForm({
                       }
                     >
                       <option value="">Choose outcome</option>
-                      {Object.entries(outcomes).map(([key, label]) => (
-                        <option value={key} key={key}>
-                          {label}
-                        </option>
-                      ))}
+                      {Object.entries(confirmedOutcomeLabels).map(
+                        ([key, label]) => (
+                          <option value={key} key={key}>
+                            {label}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </label>
                   <label>

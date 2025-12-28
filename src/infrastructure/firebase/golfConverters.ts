@@ -1,6 +1,10 @@
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import { courseSchema, teeSchema } from "../../domain/golf/course";
 import {
+  correctionId,
+  officialCorrectionSchema,
+} from "../../domain/golf/correction";
+import {
   eventRoundEntriesSchema,
   eventRoundSchema,
   eventSchema,
@@ -70,4 +74,29 @@ export function firestoreRound(id: string, data: unknown) {
     result,
     detailUpdatedAt: supplemental?.detailUpdatedAt,
   });
+}
+
+export function firestoreCorrection(
+  id: string,
+  roundId: string,
+  data: unknown,
+) {
+  const mapped = timestampFields(data, [...auditTimes, "correctedAt"]);
+  const correction = officialCorrectionSchema.parse(
+    mapped && {
+      ...mapped,
+      oldResult: timestampFields(mapped.oldResult, ["confirmedAt"]),
+      newResult: timestampFields(mapped.newResult, ["confirmedAt"]),
+    },
+  );
+  if (
+    correction.roundId !== roundId ||
+    correctionId(correction.resultRevision) !== id
+  ) {
+    throw new GolfRepositoryError(
+      "invalid-record",
+      "The correction could not be matched to this round.",
+    );
+  }
+  return { ...correction, id };
 }
