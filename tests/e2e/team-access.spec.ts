@@ -130,6 +130,9 @@ test("coach approval permits practice logging and revocation closes access", asy
       .getByRole("navigation", { name: "Player workspace" })
       .getByRole("link", { name: "Stats" })
       .click();
+    await page
+      .getByRole("combobox", { name: "Round type" })
+      .selectOption("practice");
     await expect(
       page.getByText("No 18-hole rounds in this view."),
     ).toBeVisible();
@@ -261,6 +264,9 @@ test("coach approval permits practice logging and revocation closes access", asy
       .getByRole("navigation", { name: "Player workspace" })
       .getByRole("link", { name: "Stats" })
       .click();
+    await page
+      .getByRole("combobox", { name: "Round type" })
+      .selectOption("practice");
     await expect(page.getByText("66.7%", { exact: true })).toBeVisible();
     await expect(page.getByText("74.0", { exact: true })).toBeVisible();
     expect(
@@ -275,6 +281,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(page.getByText("36.0", { exact: true })).toBeVisible();
 
     await coach.getByRole("link", { name: "Performance", exact: true }).click();
+    await coach
+      .getByRole("combobox", { name: "Round type" })
+      .selectOption("practice");
     const playerRow = coach
       .getByRole("row")
       .filter({ has: coach.getByRole("button", { name, exact: true }) });

@@ -82,6 +82,36 @@ export type AssignedRound = {
   eventRound: GolfEventRound;
 };
 
+export function officialScoringStatus(
+  slot: OfficialRound,
+  event: GolfEvent | null | undefined,
+  round: GolfEventRound | null | undefined,
+) {
+  if (
+    !event ||
+    !round ||
+    slot.eventId !== event.id ||
+    slot.eventRoundId !== round.id ||
+    round.eventId !== event.id ||
+    slot.kind !== event.type ||
+    slot.seasonId !== event.seasonId ||
+    slot.seasonId !== round.seasonId ||
+    slot.eventSequence !== round.sequence ||
+    round.setupLockedAt === null
+  ) {
+    return "unavailable";
+  }
+  if (
+    event.status === "cancelled" ||
+    round.status === "cancelled" ||
+    slot.result.outcome === "cancelled"
+  )
+    return "cancelled";
+  if (slot.result.outcome === "completed" || slot.result.outcome === "pending")
+    return slot.result.outcome;
+  return "nonCompleted";
+}
+
 export function canRecordOfficialDetail(
   { slot, event, eventRound }: AssignedRound,
   activeSeasonId: string | null,

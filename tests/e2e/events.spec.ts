@@ -10,6 +10,8 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   const webkit = testInfo.project.name === "webkit";
   const course = webkit ? "Cypress Glen" : "Cedar Creek";
   const event = webkit ? "Autumn Invitational" : "Fall Invitational";
+  const playedDate = webkit ? "2026-11-28" : "2026-11-29";
+  const playedDateLabel = webkit ? "Nov 28, 2026" : "Nov 29, 2026";
 
   await page.goto("/coach/events/new");
   await page.getByLabel("Email", { exact: true }).fill("coach@example.test");
@@ -91,9 +93,9 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("button", { name: "Change course or tee" }),
   ).toBeVisible();
-  await page.getByLabel("Round date").fill("2026-11-29");
+  await page.getByLabel("Round date").fill(playedDate);
   await page.getByRole("button", { name: "Save round" }).click();
-  await expect(roundOne.getByText("Nov 29, 2026")).toBeVisible();
+  await expect(roundOne.getByText(playedDateLabel)).toBeVisible();
   await expect(roundOne.getByText("Blue tees · Full 18")).toBeVisible();
 
   await roundTwo.getByText("Manage round", { exact: true }).click();
@@ -289,6 +291,33 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     path: testInfo.outputPath("player-confirmed-result.png"),
     fullPage: true,
   });
+  await page.goto("/player/stats");
+  const typeFilter = page.getByRole("combobox", { name: "Round type" });
+  await expect(typeFilter).toHaveValue("tournament");
+  const recent = page.getByRole("region", { name: "Recent scores" });
+  const scoringRow = recent
+    .getByRole("row")
+    .filter({ hasText: playedDateLabel });
+  await expect(
+    scoringRow.getByRole("cell", { name: "79", exact: true }),
+  ).toBeVisible();
+  await expect(
+    scoringRow.getByRole("cell", { name: "81", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(
+      /scorecards? with a different total excluded from game stats/,
+    ),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("official-stats.png"),
+    fullPage: true,
+  });
+  await typeFilter.selectOption("qualifier");
+  await expect(page.getByText("No 18-hole rounds in this view.")).toBeVisible();
+  await typeFilter.selectOption("tournament");
+  await page.getByRole("button", { name: "9 holes", exact: true }).click();
+  await expect(page.getByText("No 9-hole rounds in this view.")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -320,6 +349,19 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   });
   await page.getByRole("button", { name: "Score slots", exact: true }).click();
   await expect(slots.getByText("Score confirmed · 81")).toBeVisible();
+  await page.getByRole("link", { name: "Performance", exact: true }).click();
+  await expect(typeFilter).toHaveValue("tournament");
+  await page
+    .getByRole("button", { name: "Sample Player", exact: true })
+    .click();
+  await expect(
+    scoringRow.getByRole("cell", { name: "81", exact: true }),
+  ).toBeVisible();
+  await page.goto(coachEntriesPath);
+  await page.getByRole("link", { name: renamed, exact: true }).click();
+  await page.getByRole("button", { name: "Cancel event", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -332,4 +374,10 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByText("Your scorecard and the coach-confirmed total differ."),
   ).toHaveCount(0);
+  await expect(
+    result.getByText("Cancelled round", { exact: true }),
+  ).toBeVisible();
+  await page.goto("/player/stats");
+  await expect(page.getByText(/cancelled rounds? excluded/)).toBeVisible();
+  await expect(scoringRow).toHaveCount(0);
 });

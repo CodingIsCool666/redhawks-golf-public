@@ -93,6 +93,12 @@ export interface OfficialRoundRepository {
     seasonId: string,
     cursor: PracticeCursor | null,
   ): Promise<GolfPage<OfficialRound, PracticeCursor>>;
+  listOfficialRounds(
+    seasonId: string,
+    kind: OfficialRound["kind"],
+    playerId: string | null,
+    cursor: PracticeCursor | null,
+  ): Promise<GolfPage<OfficialRound, PracticeCursor>>;
   getAssignedRound(uid: string, id: string): Promise<AssignedRound | null>;
   saveDetail(uid: string, input: OfficialDetailSubmission): Promise<void>;
   confirmResult(

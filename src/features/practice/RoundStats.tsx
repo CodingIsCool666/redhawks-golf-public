@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { PracticeRepository } from "../../application/golf/repositories";
+import type {
+  EventRepository,
+  OfficialRoundRepository,
+  PracticeRepository,
+} from "../../application/golf/repositories";
 import { golfMetrics } from "../../domain/golf/metrics";
 import type { Metric } from "../../domain/golf/metrics";
-import type { PracticeRound } from "../../domain/golf/round";
 import { usePracticeHistory } from "./PracticeHistory";
 import { GolfDate } from "./ScorecardSummary";
+import { useScoringHistory } from "./useScoringHistory";
+import type { ScoringKind } from "./useScoringHistory";
 
 export function formatMetric(metric: Metric) {
   return metric.value === null
@@ -13,52 +18,74 @@ export function formatMetric(metric: Metric) {
     : metric.value.toFixed(1) + (metric.unit === "percent" ? "%" : "");
 }
 
-export function PracticeStats({
+export function RoundStats({
   uid,
   seasonId,
   rounds,
+  official,
+  events,
   playerId = uid,
+  initialKind = "tournament",
   initialLength = 18,
 }: {
   uid: string;
   seasonId: string;
   rounds: PracticeRepository;
+  official: OfficialRoundRepository;
+  events: EventRepository;
   playerId?: string;
+  initialKind?: ScoringKind;
   initialLength?: 9 | 18;
 }) {
-  const history = usePracticeHistory(uid, seasonId, rounds, playerId);
+  const [kind, setKind] = useState<ScoringKind>(initialKind);
   const [length, setLength] = useState<9 | 18>(initialLength);
-  const played = history.data?.pages.flatMap((page) => page.records) ?? [];
-  const malformed =
-    history.data?.pages.reduce((count, page) => count + page.invalidCount, 0) ??
-    0;
+  const history = useScoringHistory({
+    uid,
+    seasonId,
+    playerId,
+    kind,
+    length,
+    practice: rounds,
+    official,
+    events,
+  });
+  const metrics = golfMetrics(
+    history.records,
+    kind === "practice"
+      ? { seasonId, length, kind }
+      : {
+          seasonId,
+          length,
+          kind,
+          eligibleEventRoundIds: history.eligibleEventRoundIds,
+        },
+  );
   return (
-    <section className="stats-workspace" aria-label="Practice stats">
-      <div className="stats-toolbar">
-        <p>Self-reported practice rounds</p>
-        <LengthFilter length={length} setLength={setLength} />
-      </div>
-      {history.isPending && <p role="status">Loading practice stats…</p>}
+    <section className="stats-workspace" aria-label="Round stats">
+      <ScoringFilters
+        kind={kind}
+        setKind={setKind}
+        length={length}
+        setLength={setLength}
+      />
+      {history.isPending && <p role="status">Loading round stats…</p>}
       {history.isError && (
         <p role="alert">
-          Practice stats couldn’t be loaded.{" "}
-          <button className="text-link" onClick={() => void history.refetch()}>
+          Round stats couldn’t be loaded.{" "}
+          <button className="text-link" onClick={history.refresh}>
             Try again
           </button>
         </p>
       )}
-      {malformed > 0 && (
-        <p className="entry-hint" role="alert">
-          {malformed} {malformed === 1 ? "round needs" : "rounds need"} review
-          and was excluded.
-        </p>
-      )}
-      {history.isSuccess && (
-        <PracticeMeasures
-          records={played}
-          seasonId={seasonId}
-          length={length}
-        />
+      {history.isReady && (
+        <>
+          <ScoringNotes
+            details={history.details}
+            invalidCount={history.invalidCount}
+            excludedDetail={metrics.excludedDetail}
+          />
+          <ScoringMeasures metrics={metrics} length={length} />
+        </>
       )}
       {history.hasNextPage && (
         <div className="stats-load-more">
@@ -68,7 +95,9 @@ export function PracticeStats({
             disabled={history.isFetchingNextPage}
             onClick={() => void history.fetchNextPage()}
           >
-            Load earlier rounds
+            {history.isFetchNextPageError
+              ? "Retry loading earlier rounds"
+              : "Load earlier rounds"}
           </button>
         </div>
       )}
@@ -76,7 +105,88 @@ export function PracticeStats({
   );
 }
 
-export function LengthFilter({
+export function ScoringFilters({
+  kind,
+  setKind,
+  length,
+  setLength,
+}: {
+  kind: ScoringKind;
+  setKind: (kind: ScoringKind) => void;
+  length: 9 | 18;
+  setLength: (length: 9 | 18) => void;
+}) {
+  const sources = {
+    practice: "Self-reported practice rounds",
+    tournament: "Coach-confirmed tournament results",
+    qualifier: "Coach-confirmed qualifier results",
+  };
+  return (
+    <div className="scoring-filters">
+      <div className="stats-toolbar">
+        <label className="scoring-kind">
+          Round type
+          <select
+            value={kind}
+            onChange={(change) => {
+              const chosen = change.target.value;
+              setKind(
+                chosen === "practice" || chosen === "qualifier"
+                  ? chosen
+                  : "tournament",
+              );
+            }}
+          >
+            <option value="tournament">Tournament</option>
+            <option value="qualifier">Qualifier</option>
+            <option value="practice">Practice</option>
+          </select>
+        </label>
+        <LengthFilter length={length} setLength={setLength} />
+      </div>
+      <p className="entry-hint scoring-source">{sources[kind]}</p>
+    </div>
+  );
+}
+
+export function ScoringNotes({
+  details,
+  invalidCount,
+  excludedDetail,
+}: {
+  details: ReturnType<typeof useScoringHistory>["details"];
+  invalidCount: number;
+  excludedDetail: ReturnType<typeof golfMetrics>["excludedDetail"];
+}) {
+  const unavailable = invalidCount + details.unavailable;
+  const notes = [
+    details.pending > 0 &&
+      `${details.pending} ${details.pending === 1 ? "result awaiting" : "results awaiting"} coach confirmation`,
+    details.nonCompleted > 0 &&
+      `${details.nonCompleted} non-completed ${details.nonCompleted === 1 ? "result" : "results"} excluded`,
+    details.cancelled > 0 &&
+      `${details.cancelled} cancelled ${details.cancelled === 1 ? "round" : "rounds"} excluded`,
+    unavailable > 0 &&
+      `${unavailable} unreadable ${unavailable === 1 ? "round" : "rounds"} excluded`,
+    excludedDetail.mismatch > 0 &&
+      `${excludedDetail.mismatch} ${excludedDetail.mismatch === 1 ? "scorecard" : "scorecards"} with a different total excluded from game stats`,
+    excludedDetail.invalid > 0 &&
+      `${excludedDetail.invalid} unreadable ${excludedDetail.invalid === 1 ? "scorecard" : "scorecards"} excluded from game stats`,
+  ].filter((note): note is string => typeof note === "string");
+  if (!notes.length) return null;
+  return (
+    <ul
+      className="scoring-notes entry-hint"
+      aria-label="Rounds and scorecards excluded from stats"
+    >
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
+    </ul>
+  );
+}
+
+function LengthFilter({
   length,
   setLength,
 }: {
@@ -103,16 +213,13 @@ export function LengthFilter({
   );
 }
 
-function PracticeMeasures({
-  records,
-  seasonId,
+function ScoringMeasures({
+  metrics,
   length,
 }: {
-  records: PracticeRound[];
-  seasonId: string;
+  metrics: ReturnType<typeof golfMetrics>;
   length: 9 | 18;
 }) {
-  const metrics = golfMetrics(records, { seasonId, length, kind: "practice" });
   if (metrics.roundCount === 0)
     return (
       <p className="practice-empty">No {length}-hole rounds in this view.</p>

@@ -18,7 +18,10 @@ import type {
   Firestore,
 } from "firebase/firestore";
 import { GolfRepositoryError } from "../../application/golf/repositories";
-import type { OfficialRoundRepository } from "../../application/golf/repositories";
+import type {
+  OfficialRoundRepository,
+  PracticeCursor,
+} from "../../application/golf/repositories";
 import {
   correctionId,
   officialCorrectionInputSchema,
@@ -115,49 +118,66 @@ export function createOfficialRoundRepository(
     };
   }
 
-  return {
-    async listPlayerSlots(uid, seasonId, cursor) {
-      const scoped = query(
-        rounds,
-        where("playerId", "==", documentIdSchema.parse(uid)),
-        where("seasonId", "==", documentIdSchema.parse(seasonId)),
-        where("recordState", "==", "active"),
-        where("kind", "in", ["tournament", "qualifier"]),
-        orderBy("playedOn", "desc"),
-        orderBy(documentId(), "desc"),
-        limit(pageSize),
-      );
-      const page = await getDocsFromServer(
-        cursor ? query(scoped, startAfter(cursor.playedOn, cursor.id)) : scoped,
-      );
-      const records: OfficialRound[] = [];
-      let invalidCount = 0;
-      for (const row of page.docs) {
-        try {
-          const slot = firestoreRound(row.id, row.data());
-          if (
-            slot.recordState === "active" &&
-            slot.kind !== "practice" &&
-            !row.metadata.hasPendingWrites
-          ) {
-            records.push(slot);
-          } else {
-            invalidCount += 1;
-          }
-        } catch {
+  async function listSlots(
+    seasonId: string,
+    kind: OfficialRound["kind"] | null,
+    playerId: string | null,
+    cursor: PracticeCursor | null,
+  ) {
+    const scoped = query(
+      rounds,
+      ...(playerId === null
+        ? []
+        : [where("playerId", "==", documentIdSchema.parse(playerId))]),
+      where("seasonId", "==", documentIdSchema.parse(seasonId)),
+      where("recordState", "==", "active"),
+      kind === null
+        ? where("kind", "in", ["tournament", "qualifier"])
+        : where("kind", "==", kind),
+      orderBy("playedOn", "desc"),
+      orderBy(documentId(), "desc"),
+      limit(pageSize),
+    );
+    const page = await getDocsFromServer(
+      cursor ? query(scoped, startAfter(cursor.playedOn, cursor.id)) : scoped,
+    );
+    const records: OfficialRound[] = [];
+    let invalidCount = 0;
+    for (const row of page.docs) {
+      try {
+        const slot = firestoreRound(row.id, row.data());
+        if (
+          slot.recordState === "active" &&
+          slot.kind !== "practice" &&
+          !row.metadata.hasPendingWrites
+        ) {
+          records.push(slot);
+        } else {
           invalidCount += 1;
         }
+      } catch {
+        invalidCount += 1;
       }
-      const last = page.docs.at(-1);
-      const playedOn: unknown = last?.get("playedOn");
-      return {
-        records,
-        invalidCount,
-        nextCursor:
-          page.size === pageSize && last && typeof playedOn === "string"
-            ? { playedOn, id: last.id }
-            : null,
-      };
+    }
+    const last = page.docs.at(-1);
+    const playedOn: unknown = last?.get("playedOn");
+    return {
+      records,
+      invalidCount,
+      nextCursor:
+        page.size === pageSize && last && typeof playedOn === "string"
+          ? { playedOn, id: last.id }
+          : null,
+    };
+  }
+
+  return {
+    listPlayerSlots(uid, seasonId, cursor) {
+      return listSlots(seasonId, null, uid, cursor);
+    },
+
+    listOfficialRounds(seasonId, kind, playerId, cursor) {
+      return listSlots(seasonId, kind, playerId, cursor);
     },
 
     async getAssignedRound(uid, id) {
