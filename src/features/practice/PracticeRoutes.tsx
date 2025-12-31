@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import type {
   CourseLibrary,
+  EventRepository,
   OfficialRoundRepository,
   PracticeRepository,
 } from "../../application/golf/repositories";
@@ -13,7 +14,7 @@ import { localGolfDate } from "../../domain/golf/values";
 import { AssignedRounds } from "./AssignedRounds";
 import { DraftScore } from "./DraftScore";
 import { PracticeHistory } from "./PracticeHistory";
-import { LatestPractice, PracticeStats } from "./PracticeStats";
+import { LatestPractice, RoundStats } from "./RoundStats";
 import { RoundSetup } from "./RoundSetup";
 import { GolfDate } from "./ScorecardSummary";
 import { practiceDrafts } from "./practiceDrafts";
@@ -28,6 +29,7 @@ export function PracticeRoutes({
   courses,
   practice,
   official,
+  events,
   localOnly,
 }: {
   uid: string;
@@ -35,6 +37,7 @@ export function PracticeRoutes({
   courses: CourseLibrary;
   practice: PracticeRepository;
   official: OfficialRoundRepository;
+  events: EventRepository;
   localOnly: boolean;
 }) {
   const drafts = useMemo(() => practiceDrafts(uid), [uid]);
@@ -147,10 +150,12 @@ export function PracticeRoutes({
                 {active && <LogRoundLink />}
               </header>
               {active && (
-                <PracticeStats
+                <RoundStats
                   uid={uid}
                   seasonId={active.seasonId}
                   rounds={practice}
+                  official={official}
+                  events={events}
                 />
               )}
             </>

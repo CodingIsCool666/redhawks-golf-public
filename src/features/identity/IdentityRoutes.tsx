@@ -400,6 +400,7 @@ function AuthorizedWorkspace({
                     courses={courses}
                     practice={practice}
                     official={official}
+                    events={events}
                     localOnly={localOnly}
                   />
                 </Suspense>
@@ -417,6 +418,8 @@ function AuthorizedWorkspace({
                     uid={member.uid}
                     identity={repository}
                     rounds={practice}
+                    official={official}
+                    events={events}
                   />
                 </Suspense>
               ) : (

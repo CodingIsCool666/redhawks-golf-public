@@ -316,6 +316,8 @@ All calculations operate on validated records and explicit filter criteria: team
 
 Define a reusable `Metric` return shape `{ value: number|null, numerator:number|null, denominator:number|null, eligibleCount:number, coverageCount:number, unit:string }` or a typed variant for averages. Keep UI formatting separate. Ratio aggregation uses total numerator / total known opportunity denominator across selected rounds, not average of percentages. Coverage count is known holes or rounds as appropriate; eligible count includes relevant opportunities, when determinable. For quick aggregate with unknown overlap do not invent a precise combined measure. Exclude data outside filters consistently in both charts and cards.
 
+The current-season stats and coach performance screens default to 18-hole tournament scores. They offer separate Tournament, Qualifier and Practice views. An official score is eligible only after the event and event round metadata are both verified. The views explain omitted pending results, incomplete outcomes, cancellations, unreadable records and incompatible scorecards. Coach-confirmed totals stay eligible when optional detail is excluded. See ADR-031.
+
 ### 6.2 Metric definitions and edge cases
 
 | Metric | Calculation | Display / eligibility |

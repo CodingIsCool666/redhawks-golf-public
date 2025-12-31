@@ -193,6 +193,27 @@ it("limits assigned-round access and protects coach results while players save d
   expect(page.invalidCount).toBe(0);
   expect(page.records.map((slot) => slot.id)).toContain(slotId);
   expect(page.records.every((slot) => slot.playerId === player)).toBe(true);
+  const individualStats = await repository.listOfficialRounds(
+    fixtureSeason,
+    "qualifier",
+    player,
+    null,
+  );
+  expect(individualStats.records.map((slot) => slot.id)).toContain(slotId);
+  await expect(
+    repository.listOfficialRounds(fixtureSeason, "qualifier", null, null),
+  ).rejects.toMatchObject({ code: "permission-denied" });
+  await expect(
+    repository.listOfficialRounds(fixtureSeason, "qualifier", other, null),
+  ).rejects.toMatchObject({ code: "permission-denied" });
+  const coachStats = await createOfficialRoundRepository(
+    db,
+    team,
+    clock,
+  ).listOfficialRounds(fixtureSeason, "qualifier", null, null);
+  expect(coachStats.records.map((slot) => slot.id)).toEqual(
+    expect.arrayContaining([slotId, officialRoundId(round.eventId, id, other)]),
+  );
   expect((await repository.getAssignedRound(player, slotId))?.event.id).toBe(
     round.eventId,
   );

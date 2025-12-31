@@ -472,6 +472,46 @@
   font-size: 0.88rem;
 }
 
+.scoring-filters .stats-toolbar {
+  align-items: end;
+  padding-block: 6px 8px;
+}
+
+.scoring-kind {
+  display: grid;
+  gap: 5px;
+  min-width: 145px;
+  color: var(--ink);
+  font-size: 0.87rem;
+  font-weight: 650;
+}
+
+.scoring-kind select {
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid #b7bcb6;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.scoring-kind select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.scoring-source {
+  margin-bottom: 14px;
+}
+
+.scoring-notes {
+  margin: 0 0 12px;
+  padding-inline-start: 18px;
+  list-style: disc;
+}
+
 .length-filter {
   display: flex;
   gap: 4px;

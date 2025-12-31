@@ -1,13 +1,23 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import type { PracticeRepository } from "../../application/golf/repositories";
+import type {
+  EventRepository,
+  OfficialRoundRepository,
+  PracticeRepository,
+} from "../../application/golf/repositories";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { golfMetrics } from "../../domain/golf/metrics";
-import type { PracticeRound } from "../../domain/golf/round";
-import { usePracticeHistory } from "./PracticeHistory";
-import { LengthFilter, PracticeStats, formatMetric } from "./PracticeStats";
+import type { ActiveRound } from "../../domain/golf/round";
+import {
+  ScoringFilters,
+  ScoringNotes,
+  RoundStats,
+  formatMetric,
+} from "./RoundStats";
+import { useScoringHistory } from "./useScoringHistory";
+import type { ScoringKind } from "./useScoringHistory";
 import { GolfDate } from "./ScorecardSummary";
 import "./practice.css";
 
@@ -15,11 +25,16 @@ export function CoachPerformance({
   uid,
   identity,
   rounds,
+  official,
+  events,
 }: {
   uid: string;
   identity: IdentityRepository;
   rounds: PracticeRepository;
+  official: OfficialRoundRepository;
+  events: EventRepository;
 }) {
+  const [kind, setKind] = useState<ScoringKind>("tournament");
   const [length, setLength] = useState<9 | 18>(18);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const scope = ["identity", demoTeamId, uid];
@@ -34,18 +49,32 @@ export function CoachPerformance({
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const seasonId = access.data?.team.activeSeasonId ?? null;
-  const scores = usePracticeHistory(uid, seasonId, rounds, null);
+  const scores = useScoringHistory({
+    uid,
+    seasonId,
+    kind,
+    length,
+    playerId: null,
+    practice: rounds,
+    official,
+    events,
+  });
   const players =
     roster.data?.pages
       .flatMap((page) => page.entries)
       .filter((player) => player.active) ?? [];
   const focused = players.find((player) => player.uid === focusedId);
-  const records = scores.data?.pages.flatMap((page) => page.records) ?? [];
-  const invalid =
-    scores.data?.pages.reduce((count, page) => count + page.invalidCount, 0) ??
-    0;
-  const byPlayer = new Map<string, PracticeRound[]>();
-  for (const round of records) {
+  const selection =
+    kind === "practice"
+      ? { seasonId: seasonId ?? "", length, kind }
+      : {
+          seasonId: seasonId ?? "",
+          length,
+          kind,
+          eligibleEventRoundIds: scores.eligibleEventRoundIds,
+        };
+  const byPlayer = new Map<string, ActiveRound[]>();
+  for (const round of scores.records) {
     const existing = byPlayer.get(round.playerId);
     if (existing) existing.push(round);
     else byPlayer.set(round.playerId, [round]);
@@ -53,14 +82,8 @@ export function CoachPerformance({
   const rows = players
     .map((player) => {
       const played = byPlayer.get(player.uid) ?? [];
-      const metrics = golfMetrics(played, {
-        seasonId: seasonId ?? "",
-        length,
-        kind: "practice",
-      });
-      const newest = played.find(
-        (round) => round.courseSnapshot.length === length,
-      );
+      const metrics = golfMetrics(played, selection);
+      const newest = metrics.trend.at(-1);
       return { player, metrics, newest };
     })
     .sort(
@@ -73,7 +96,7 @@ export function CoachPerformance({
   function refresh() {
     void access.refetch();
     void roster.refetch();
-    if (seasonId) void scores.refetch();
+    if (seasonId) scores.refresh();
   }
 
   if (focused && seasonId)
@@ -89,11 +112,14 @@ export function CoachPerformance({
         <header className="practice-heading">
           <h1>{focused.displayName}</h1>
         </header>
-        <PracticeStats
+        <RoundStats
           uid={uid}
           seasonId={seasonId}
           playerId={focused.uid}
           rounds={rounds}
+          official={official}
+          events={events}
+          initialKind={kind}
           initialLength={length}
         />
       </>
@@ -117,10 +143,12 @@ export function CoachPerformance({
           Refresh
         </button>
       </header>
-      <div className="stats-toolbar">
-        <p>Self-reported practice rounds</p>
-        <LengthFilter length={length} setLength={setLength} />
-      </div>
+      <ScoringFilters
+        kind={kind}
+        setKind={setKind}
+        length={length}
+        setLength={setLength}
+      />
       {(access.isPending ||
         roster.isPending ||
         (seasonId && scores.isPending)) && (
@@ -137,19 +165,20 @@ export function CoachPerformance({
       {access.isSuccess && !seasonId && (
         <p className="practice-empty">There’s no active season.</p>
       )}
-      {scores.isSuccess && invalid > 0 && (
-        <p className="entry-hint" role="alert">
-          {invalid} {invalid === 1 ? "round needs" : "rounds need"} review and
-          was excluded.
-        </p>
+      {scores.isReady && (
+        <ScoringNotes
+          details={scores.details}
+          invalidCount={scores.invalidCount}
+          excludedDetail={golfMetrics(scores.records, selection).excludedDetail}
+        />
       )}
-      {scores.isSuccess &&
+      {scores.isReady &&
         roster.isSuccess &&
         (rows.length > 0 ? (
           <div className="coach-practice-table">
             <table>
               <caption className="sr-only">
-                Practice performance for {length}-hole rounds
+                Performance for {length}-hole {kind} rounds
               </caption>
               <thead>
                 <tr>
@@ -178,7 +207,7 @@ export function CoachPerformance({
                     <td>{metrics.bestRounds[0]?.gross ?? "—"}</td>
                     <td>{metrics.roundCount}</td>
                     <td className="coach-last-round">
-                      {newest ? <GolfDate value={newest.playedOn} /> : "—"}
+                      {newest ? <GolfDate value={newest.date} /> : "—"}
                     </td>
                   </tr>
                 ))}
@@ -211,7 +240,9 @@ export function CoachPerformance({
             disabled={scores.isFetchingNextPage}
             onClick={() => void scores.fetchNextPage()}
           >
-            Load earlier rounds
+            {scores.isFetchNextPageError
+              ? "Retry loading earlier rounds"
+              : "Load earlier rounds"}
           </button>
         )}
       </div>

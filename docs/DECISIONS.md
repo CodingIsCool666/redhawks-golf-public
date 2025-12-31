@@ -73,6 +73,8 @@ Active coaches can audit scores in open or closed events and rounds, including a
 
 Rules require the correction to appear in the same write as the result revision change. The audit create rule compares the before and after fields once to stay within the Rules expression budget. Replacement snapshots match the current active tee segment. If a tee change makes existing detail incompatible, the player can re-enter it when the stored detail revision is known and the round is still editable.
 
+**ADR-031, 2026-11-30.** Player stats and coach performance default to current-season, 18-hole tournament results. Both screens let the viewer choose tournament, qualifier or practice and 9 or 18 holes. Official metrics use the canonical confirmed score after checking the event and round status by ID. Cancelled, pending, non-completed and unreadable records are surfaced separately. A mismatched or invalid scorecard is excluded from official technical metrics while its valid confirmed score still counts. Practice continues to use self-reported scores. Queries use the existing season and player indexes. No stored aggregates, Rules changes or migration are required.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
