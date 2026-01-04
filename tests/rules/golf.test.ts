@@ -458,6 +458,25 @@ it("pairs official corrections with immutable audit records and preserves concur
   forgedAudit.set(auditRef, { ...patchAudit, newPlayedOn: "2026-09-25" });
   await assertFails(forgedAudit.commit());
 
+  for (const [actor, actorDb] of [
+    [player, ownerDb],
+    ["foreign-coach", dbFor("foreign-coach")],
+  ] as const) {
+    const actorSlot = doc(actorDb, "teams", team, "rounds", roundId);
+    const actorResult = { ...correctedResult, confirmedBy: actor };
+    const correctionBatch = writeBatch(actorDb);
+    correctionBatch.update(actorSlot, { ...slotUpdate, result: actorResult });
+    correctionBatch.set(doc(actorSlot, "corrections", "r-2"), {
+      ...patchAudit,
+      correctedBy: actor,
+      createdBy: actor,
+      newResult: actorResult,
+    });
+    await assertFails(correctionBatch.commit());
+  }
+  expect((await getDocFromServer(slotRef)).get("resultRevision")).toBe(1);
+  expect((await getDocFromServer(auditRef)).exists()).toBe(false);
+
   const correction = {
     result,
     playedOn: round.playedOn,
@@ -622,6 +641,15 @@ it("pairs official corrections with immutable audit records and preserves concur
       resultRevision: 4,
       courseSnapshot: changed.courseSnapshot,
     });
+    await assertFails(
+      updateDoc(doc(ownerDb, "teams", team, "rounds", roundId), {
+        detail: scoreOnlyDetail(75),
+        detailRevision: 4,
+        detailUpdatedBy: player,
+        detailUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
     await expect(
       owner.saveDetail(player, {
         ...detail,

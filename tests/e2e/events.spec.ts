@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test("a coach schedules and manages distinct rounds on the same day", async ({
@@ -146,6 +147,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     path: testInfo.outputPath("select-entrants.png"),
     fullPage: true,
   });
+  const slotSetupStartedAt = performance.now();
   await review.click();
   await expect(
     page.getByRole("heading", { name: "Confirm entrants and lock setup" }),
@@ -159,6 +161,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     2,
   );
   await expect(slots.getByText("Slot missing", { exact: true })).toHaveCount(0);
+  const slotSetupMs = Math.round(performance.now() - slotSetupStartedAt);
   await page.reload();
   await expect(slots.getByRole("listitem")).toHaveCount(2);
   await expect(slots.getByText("Result pending", { exact: true })).toHaveCount(
@@ -248,6 +251,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByText("Enter a whole score from 1 to 500."),
   ).toBeVisible();
+  const entryStartedAt = performance.now();
   await gross.fill("79");
   await page
     .getByRole("combobox", { name: "Outcome for Sample Entrant" })
@@ -255,6 +259,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("spinbutton", { name: "Gross strokes for Sample Entrant" }),
   ).toBeDisabled();
+  const entryMs = performance.now() - entryStartedAt;
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -264,6 +269,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     path: testInfo.outputPath("coach-results-grid.png"),
     fullPage: true,
   });
+  const reviewStartedAt = performance.now();
   await reviewResults.click();
   const resultReview = page.getByRole("list", { name: "Results to confirm" });
   await expect(resultReview.getByText("79 strokes")).toBeVisible();
@@ -274,6 +280,22 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   });
   await expect(slots.getByText("Did not start")).toBeVisible();
   await expect(slots.getByText("Result pending")).toHaveCount(0);
+  const entryAndConfirmationMs = Math.round(
+    entryMs + performance.now() - reviewStartedAt,
+  );
+  await page.reload();
+  await expect(slots.getByRole("listitem")).toHaveCount(2);
+  await expect(slots.getByText("Score confirmed · 79")).toHaveCount(1);
+  await expect(slots.getByText("Did not start")).toHaveCount(1);
+  await writeFile(
+    testInfo.outputPath("result-entry-timing.json"),
+    JSON.stringify({
+      browser: testInfo.project.name,
+      entrants: 2,
+      slotSetupMs,
+      entryAndConfirmationMs,
+    }),
+  );
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
