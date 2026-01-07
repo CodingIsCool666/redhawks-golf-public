@@ -21,7 +21,7 @@ export function StartupError() {
 }
 
 export class AppErrorBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; fallback?: ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -31,6 +31,8 @@ export class AppErrorBoundary extends Component<
   }
 
   render() {
-    return this.state.failed ? <StartupError /> : this.props.children;
+    return this.state.failed
+      ? (this.props.fallback ?? <StartupError />)
+      : this.props.children;
   }
 }

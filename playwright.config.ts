@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/globalSetup.ts",
   forbidOnly: Boolean(process.env.CI),
+  // Both browser projects share one Auth and Firestore emulator.
+  workers: 2,
+  expect: { timeout: 12_000 },
   use: {
     baseURL,
     trace: "retain-on-failure",

@@ -474,7 +474,16 @@
 
 .scoring-filters .stats-toolbar {
   align-items: end;
-  padding-block: 6px 8px;
+  row-gap: 8px;
+  padding-block: 6px 14px;
+}
+
+.stats-toolbar-period {
+  justify-content: flex-start;
+}
+
+.stats-toolbar-period .length-filter {
+  margin-inline-start: auto;
 }
 
 .scoring-kind {
@@ -503,7 +512,11 @@
 }
 
 .scoring-source {
-  margin-bottom: 14px;
+  flex-basis: 100%;
+}
+
+.stats-partial-note {
+  margin-bottom: 12px;
 }
 
 .scoring-notes {
@@ -548,7 +561,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: clamp(13px, 3vw, 24px);
+  padding: clamp(12px, 3vw, 20px);
 }
 
 .stats-ledger > div + div {
@@ -562,11 +575,131 @@
 }
 
 .stats-ledger dd {
-  margin-block-start: auto;
   font-size: clamp(1.65rem, 5vw, 3.1rem);
   font-weight: 680;
   line-height: 1.1;
   letter-spacing: -0.055em;
+}
+
+.stats-best-detail {
+  display: grid;
+  gap: 2px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 510;
+  line-height: 1.4;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(250px, 1fr);
+  margin-block: 22px 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.stats-overview > section {
+  min-width: 0;
+  padding: clamp(14px, 2.3vw, 24px);
+}
+
+.stats-distribution {
+  border-inline-start: 1px solid var(--line);
+}
+
+.stats-overview h2,
+.stats-detail h2 {
+  font-size: 1.13rem;
+  font-weight: 660;
+}
+
+.stats-overview h2 {
+  margin-bottom: 3px;
+}
+
+.stats-plot {
+  height: clamp(190px, 22vw, 224px);
+  margin-block: 14px 8px;
+}
+
+.stats-plot :is(.recharts-wrapper, .recharts-surface):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.score-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 17px;
+  color: var(--muted);
+  font-size: 0.79rem;
+}
+
+.score-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.score-legend > span::before {
+  width: 13px;
+  border-top: 2px solid var(--brand);
+  content: "";
+}
+
+.score-legend > span + span::before {
+  border-top: 2px dashed var(--focus);
+}
+
+.trend-comparison {
+  margin-block-start: 12px;
+}
+
+.chart-error {
+  margin-block: 16px;
+}
+
+.distribution-rows {
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.distribution-rows > div {
+  padding-block: 7px;
+}
+
+.distribution-rows dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.distribution-rows dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: 10px;
+  text-align: end;
+}
+
+.distribution-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--canvas);
+}
+
+.distribution-track span {
+  display: block;
+  min-height: 100%;
+  background: var(--brand);
+}
+
+.more-scores {
+  min-height: 44px;
 }
 
 .stats-detail {
@@ -577,8 +710,6 @@
 }
 
 .stats-detail h2 {
-  font-size: 1.13rem;
-  font-weight: 660;
   margin-bottom: 12px;
 }
 
@@ -719,12 +850,44 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .stats-overview,
   .stats-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .stats-distribution {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+
   .coach-practice-table .coach-last-round {
     display: none;
+  }
+}
+
+@media (max-width: 510px) {
+  .stats-toolbar-period {
+    display: grid;
+    grid-template-columns: minmax(152px, 1fr) minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+
+  .stats-toolbar-period .scoring-kind {
+    min-width: 0;
+  }
+
+  .stats-toolbar-period .length-filter {
+    align-self: center;
+    justify-self: start;
+    margin: 0;
+  }
+
+  .stats-toolbar-period .scoring-source {
+    align-self: center;
+  }
+
+  .stats-ledger dt {
+    min-height: 3em;
   }
 }
 

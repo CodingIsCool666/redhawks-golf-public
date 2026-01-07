@@ -313,7 +313,11 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     path: testInfo.outputPath("player-confirmed-result.png"),
     fullPage: true,
   });
-  await page.goto("/player/stats");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Rounds", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Stats", exact: true }).click();
   const typeFilter = page.getByRole("combobox", { name: "Round type" });
   await expect(typeFilter).toHaveValue("tournament");
   const recent = page.getByRole("region", { name: "Recent scores" });
@@ -399,7 +403,11 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     result.getByText("Cancelled round", { exact: true }),
   ).toBeVisible();
-  await page.goto("/player/stats");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Rounds", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Stats", exact: true }).click();
   await expect(page.getByText(/cancelled rounds? excluded/)).toBeVisible();
   await expect(scoringRow).toHaveCount(0);
 });

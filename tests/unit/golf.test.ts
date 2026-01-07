@@ -18,6 +18,7 @@ import {
   localDateSchema,
   localGolfDate,
   officialRoundId,
+  recentGolfDates,
 } from "../../src/domain/golf/values";
 import { firestoreRound } from "../../src/infrastructure/firebase/golfConverters";
 import {
@@ -122,6 +123,15 @@ describe("golf record validation", () => {
     ).toBe("2026-11-01");
     expect(localDateSchema.safeParse("2026-02-29").success).toBe(false);
     expect(localDateSchema.safeParse("2028-02-29").success).toBe(true);
+  });
+
+  it("keeps both ends of a recent calendar window in team-local dates", () => {
+    expect(
+      recentGolfDates(new Date("2026-11-30T04:30:00Z"), "America/Chicago", 30),
+    ).toEqual({ from: "2026-10-31", through: "2026-11-29" });
+    expect(
+      recentGolfDates(new Date("2028-03-01T05:30:00Z"), "America/Chicago", 90),
+    ).toEqual({ from: "2027-12-02", through: "2028-02-29" });
   });
 
   it("binds standard segments to actual hole numbers with consistent pars", () => {

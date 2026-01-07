@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { scoreOnlyDetail } from "../../src/domain/golf/round";
+import { fixtureDetailed, fixtureSnapshot, practiceId } from "../fixtures/golf";
 
 export default async function setup() {
   if (
@@ -55,6 +57,54 @@ export default async function setup() {
           group,
           displayName,
           active: true,
+        });
+      }
+      const samples = [
+        ["2026-09-20", 90],
+        ["2026-10-05", 88],
+        ["2026-10-25", 86],
+        ["2026-11-01", 84],
+        ["2026-11-07", 81],
+        ["2026-11-12", 80],
+        ["2026-11-18", 78],
+        ["2026-11-23", 76],
+        ["2026-11-27", 79],
+        ["2026-11-29", 75],
+        ["2026-11-29", 39],
+      ] as const;
+      for (const [index, [playedOn, grossScore]] of samples.entries()) {
+        const uid = "demo-player";
+        batch.set(doc(team, "rounds", practiceId(index + 100)), {
+          ...audit,
+          createdBy: uid,
+          seasonId: "fall-2026",
+          playerId: uid,
+          recordState: "active",
+          kind: "practice",
+          playedOn,
+          courseSnapshot: fixtureSnapshot(
+            grossScore === 39 ? "back9" : "full18",
+          ),
+          eventId: null,
+          eventRoundId: null,
+          eventSequence: null,
+          groupAtPlay: null,
+          lastCorrectionId: null,
+          result: {
+            outcome: "completed",
+            grossScore,
+            source: "player",
+            confirmedAt: null,
+            confirmedBy: null,
+            externalKey: null,
+          },
+          detail:
+            grossScore === 76 ? fixtureDetailed() : scoreOnlyDetail(grossScore),
+          resultRevision: 1,
+          detailRevision: 1,
+          detailUpdatedBy: uid,
+          resultUpdatedAt: serverTimestamp(),
+          detailUpdatedAt: serverTimestamp(),
         });
       }
       await batch.commit();

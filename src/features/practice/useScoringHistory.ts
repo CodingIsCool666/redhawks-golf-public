@@ -7,6 +7,7 @@ import type {
 } from "../../application/golf/repositories";
 import { officialScoringStatus } from "../../domain/golf/event";
 import type { ActiveRound, OfficialRound } from "../../domain/golf/round";
+import type { recentGolfDates } from "../../domain/golf/values";
 import { eventsKey } from "../events/eventQueryKeys";
 import { usePracticeHistory } from "./PracticeHistory";
 import { officialRoundKey } from "./practiceQueryKeys";
@@ -18,6 +19,7 @@ export function useScoringHistory({
   seasonId,
   kind,
   length,
+  dateWindow,
   playerId,
   practice,
   official,
@@ -27,6 +29,7 @@ export function useScoringHistory({
   seasonId: string | null;
   kind: ScoringKind;
   length: 9 | 18;
+  dateWindow?: ReturnType<typeof recentGolfDates>;
   playerId: string | null;
   practice: PracticeRepository;
   official: OfficialRoundRepository;
@@ -49,8 +52,15 @@ export function useScoringHistory({
     initialPageParam: null as PracticeCursor | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
-  const officialSlots =
-    officialScores.data?.pages.flatMap((page) => page.records) ?? [];
+  const officialSlots = (officialScores.data?.pages ?? [])
+    .flatMap((page) => page.records)
+    .filter(
+      (slot) =>
+        slot.courseSnapshot.length === length &&
+        (!dateWindow ||
+          (slot.playedOn >= dateWindow.from &&
+            slot.playedOn <= dateWindow.through)),
+    );
   const eventIds = [...new Set(officialSlots.map((slot) => slot.eventId))];
   const roundIds = [...new Set(officialSlots.map((slot) => slot.eventRoundId))];
   const parents = useQueries({
@@ -86,7 +96,6 @@ export function useScoringHistory({
   const eligibleEventRoundIds = new Set<string>();
   const completed: OfficialRound[] = [];
   for (const slot of officialSlots) {
-    if (slot.courseSnapshot.length !== length) continue;
     const status = officialScoringStatus(
       slot,
       parentById.get(slot.eventId),

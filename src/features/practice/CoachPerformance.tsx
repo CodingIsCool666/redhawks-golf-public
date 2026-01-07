@@ -10,12 +10,8 @@ import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { golfMetrics } from "../../domain/golf/metrics";
 import type { ActiveRound } from "../../domain/golf/round";
-import {
-  ScoringFilters,
-  ScoringNotes,
-  RoundStats,
-  formatMetric,
-} from "./RoundStats";
+import { ScoringFilters, ScoringNotes, RoundStats } from "./RoundStats";
+import { formatMetric } from "./ScoringMeasures";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 import { GolfDate } from "./ScorecardSummary";
@@ -99,7 +95,7 @@ export function CoachPerformance({
     if (seasonId) scores.refresh();
   }
 
-  if (focused && seasonId)
+  if (focused && seasonId && access.data)
     return (
       <>
         <button
@@ -115,6 +111,7 @@ export function CoachPerformance({
         <RoundStats
           uid={uid}
           seasonId={seasonId}
+          timeZone={access.data.team.timezone}
           playerId={focused.uid}
           rounds={rounds}
           official={official}
