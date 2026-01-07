@@ -153,10 +153,30 @@ export function PracticeRoutes({
                 <RoundStats
                   uid={uid}
                   seasonId={active.seasonId}
+                  timeZone={active.team.timezone}
                   rounds={practice}
                   official={official}
                   events={events}
                 />
+              )}
+              {!localOnly && access.isPending && (
+                <p role="status">Loading the active season…</p>
+              )}
+              {!localOnly && access.isError && (
+                <p role="alert">
+                  The active season couldn’t be loaded.{" "}
+                  <button
+                    className="text-link"
+                    onClick={() => void access.refetch()}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!localOnly && access.isSuccess && !active && (
+                <p className="practice-empty">
+                  Stats appear when your coach starts a season.
+                </p>
               )}
             </>
           }

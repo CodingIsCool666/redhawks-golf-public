@@ -1,0 +1,138 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+async function openPlayerStats(page: Page) {
+  const password = process.env.REDHAWKS_E2E_PASSWORD;
+  if (!password)
+    throw new Error("The emulator fixture password was not initialized.");
+  await page.goto("/player/stats");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.getByLabel("Email", { exact: true }).fill("player@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+test("player stats filter every measure and expose chart values in a table", async ({
+  page,
+}, testInfo) => {
+  await openPlayerStats(page);
+
+  const roundType = page.getByRole("combobox", { name: "Round type" });
+  const period = page.getByRole("combobox", { name: "Period" });
+  await expect(roundType).toHaveValue("tournament");
+  await expect(period).toHaveValue("season");
+  await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
+  await roundType.selectOption("practice");
+
+  const summary = page.getByLabel("Scoring summary");
+  await expect(summary.getByText("81.7", { exact: true })).toBeVisible();
+  await expect(summary.getByText("10", { exact: true })).toBeVisible();
+  const distribution = page.getByRole("region", { name: "Score distribution" });
+  await expect(
+    distribution.getByText("18 of 180 holes have scores against par"),
+  ).toBeVisible();
+  await expect(distribution.getByText("14", { exact: true })).toBeVisible();
+  await expect(distribution.getByText("0", { exact: true })).toHaveCount(2);
+  await expect(
+    page.getByText("18 of 180 holes recorded").first(),
+  ).toBeVisible();
+
+  const trend = page.getByRole("region", { name: "Scoring trend" });
+  const plot = trend.getByRole("application", { name: "Strokes by round" });
+  await expect(plot).toBeVisible();
+  await expect(
+    trend.getByText("Last five averaged 77.6 strokes."),
+  ).toBeVisible();
+  await plot.focus();
+  await expect(plot).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(plot).toBeFocused();
+  await period.focus();
+
+  const recent = page.getByRole("region", { name: "Recent scores" });
+  await expect(
+    recent.getByRole("row", { name: "Nov 29, 2026 75 77.6" }),
+  ).toBeVisible();
+  await recent.getByRole("button", { name: "Show all 10 scores" }).click();
+  await expect(
+    recent.getByRole("row", { name: "Sep 20, 2026 90 —" }),
+  ).toBeVisible();
+  await recent.getByRole("button", { name: "Show latest eight" }).click();
+  await expect(recent.getByRole("row")).toHaveCount(9);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: testInfo.outputPath("player-stats.png"),
+    fullPage: true,
+  });
+  await page.screenshot({
+    path: testInfo.outputPath("player-stats-viewport.png"),
+  });
+  await trend.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("player-stats-trend-viewport.png"),
+  });
+
+  await period.selectOption("30");
+  await expect(summary.getByText("79.0", { exact: true })).toBeVisible();
+  await expect(summary.getByText("7", { exact: true })).toBeVisible();
+  await expect(
+    distribution.getByText("18 of 126 holes have scores against par"),
+  ).toBeVisible();
+  await expect(recent.getByRole("row")).toHaveCount(8);
+  await expect(
+    recent.getByRole("row", { name: "Nov 1, 2026 84 —" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "9 holes", exact: true }).click();
+  await expect(summary.getByText("39.0", { exact: true })).toBeVisible();
+  await expect(summary.getByText("1", { exact: true })).toBeVisible();
+  await expect(
+    trend.getByText("A trend appears after two scores in this view."),
+  ).toBeVisible();
+  await expect(
+    distribution.getByText(/Hole-by-hole scorecards are needed/),
+  ).toBeVisible();
+  await expect(page.getByText("No sample", { exact: true })).toHaveCount(6);
+  await roundType.selectOption("qualifier");
+  await expect(page.getByText("No 9-hole rounds in this view.")).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});
+
+test.describe("optional trend chart", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("scores stay available when the chart chunk fails to load", async ({
+    page,
+  }, testInfo) => {
+    const releaseChart = Promise.withResolvers<void>();
+    await page.route("**/assets/ScoreTrendChart-*.js", async (route) => {
+      await releaseChart.promise;
+      await route.abort();
+    });
+    try {
+      await openPlayerStats(page);
+      await page
+        .getByRole("combobox", { name: "Round type" })
+        .selectOption("practice");
+      await expect(page.getByText("Loading chart…")).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Recent scores" }),
+      ).toBeVisible();
+    } finally {
+      releaseChart.resolve();
+    }
+    await expect(page.getByRole("alert")).toHaveText(
+      "The chart couldn’t be loaded. See Recent scores for round values.",
+    );
+    await expect(
+      page.getByRole("row", { name: "Nov 29, 2026 75 77.6" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("player-stats-chart-unavailable.png"),
+      fullPage: true,
+    });
+  });
+});

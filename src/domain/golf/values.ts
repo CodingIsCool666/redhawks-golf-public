@@ -99,6 +99,14 @@ export function localGolfDate(date: Date, timeZone: string): string {
   );
 }
 
+export function recentGolfDates(date: Date, timeZone: string, days: 30 | 90) {
+  const through = localGolfDate(date, timeZone);
+  // The instant serves as a calendar counter after resolving today's local date.
+  const first = new Date(through + "T00:00:00Z");
+  first.setUTCDate(first.getUTCDate() - (days - 1));
+  return { from: first.toISOString().slice(0, 10), through };
+}
+
 export function trimmedText(max: number) {
   return z
     .string()

@@ -31,15 +31,22 @@ export function initializeDemoClient(environment: DemoEnvironment) {
     apiKey: "emulator-only",
   });
 
+  const isBrowser = typeof window !== "undefined";
   const auth = initializeAuth(app, {
-    persistence:
-      typeof window === "undefined"
-        ? inMemoryPersistence
-        : browserSessionPersistence,
+    persistence: isBrowser ? browserSessionPersistence : inMemoryPersistence,
   });
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
 
-  const db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  const db = initializeFirestore(app, {
+    localCache: memoryLocalCache(),
+    // Work around delayed WebKit Listen responses in the local browser workflow.
+    ...(isBrowser
+      ? {
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: { timeoutSeconds: 5 },
+        }
+      : {}),
+  });
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
 
   return { app, auth, db };

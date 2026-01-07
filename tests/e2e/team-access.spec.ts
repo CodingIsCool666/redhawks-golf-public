@@ -345,9 +345,17 @@ test("coach approval permits practice logging and revocation closes access", asy
       .getByRole("button", { name: "Revoke access for " + name })
       .click();
     await coach.getByRole("button", { name: "Confirm revocation" }).click();
+    const rosterRow = coach
+      .getByRole("listitem")
+      .filter({ hasText: name })
+      .filter({ hasText: "Access revoked" });
+    await expect(
+      rosterRow.getByText("Access revoked", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await page.bringToFront();
     await expect(
       page.getByRole("heading", { name: "Access revoked" }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByText("Your coach approved your team access."),
     ).toHaveCount(0);

@@ -6,21 +6,19 @@ import type {
   PracticeRepository,
 } from "../../application/golf/repositories";
 import { golfMetrics } from "../../domain/golf/metrics";
-import type { Metric } from "../../domain/golf/metrics";
+import { recentGolfDates } from "../../domain/golf/values";
 import { usePracticeHistory } from "./PracticeHistory";
+import { ScoringMeasures } from "./ScoringMeasures";
 import { GolfDate } from "./ScorecardSummary";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 
-export function formatMetric(metric: Metric) {
-  return metric.value === null
-    ? "—"
-    : metric.value.toFixed(1) + (metric.unit === "percent" ? "%" : "");
-}
+type ScoringPeriod = "season" | "30" | "90";
 
 export function RoundStats({
   uid,
   seasonId,
+  timeZone,
   rounds,
   official,
   events,
@@ -30,6 +28,7 @@ export function RoundStats({
 }: {
   uid: string;
   seasonId: string;
+  timeZone: string;
   rounds: PracticeRepository;
   official: OfficialRoundRepository;
   events: EventRepository;
@@ -39,23 +38,29 @@ export function RoundStats({
 }) {
   const [kind, setKind] = useState<ScoringKind>(initialKind);
   const [length, setLength] = useState<9 | 18>(initialLength);
+  const [period, setPeriod] = useState<ScoringPeriod>("season");
+  const dateWindow =
+    period === "season"
+      ? undefined
+      : recentGolfDates(new Date(), timeZone, period === "30" ? 30 : 90);
   const history = useScoringHistory({
     uid,
     seasonId,
     playerId,
     kind,
     length,
+    dateWindow,
     practice: rounds,
     official,
     events,
   });
+  const filters = { seasonId, length, ...dateWindow };
   const metrics = golfMetrics(
     history.records,
     kind === "practice"
-      ? { seasonId, length, kind }
+      ? { ...filters, kind }
       : {
-          seasonId,
-          length,
+          ...filters,
           kind,
           eligibleEventRoundIds: history.eligibleEventRoundIds,
         },
@@ -67,6 +72,7 @@ export function RoundStats({
         setKind={setKind}
         length={length}
         setLength={setLength}
+        periodFilter={{ value: period, onChange: setPeriod }}
       />
       {history.isPending && <p role="status">Loading round stats…</p>}
       {history.isError && (
@@ -79,6 +85,11 @@ export function RoundStats({
       )}
       {history.isReady && (
         <>
+          {history.hasNextPage && (
+            <p className="stats-partial-note entry-hint">
+              Showing stats for the rounds loaded so far.
+            </p>
+          )}
           <ScoringNotes
             details={history.details}
             invalidCount={history.invalidCount}
@@ -89,7 +100,6 @@ export function RoundStats({
       )}
       {history.hasNextPage && (
         <div className="stats-load-more">
-          <p>Showing stats for the rounds loaded so far.</p>
           <button
             className="button button-secondary"
             disabled={history.isFetchingNextPage}
@@ -110,11 +120,16 @@ export function ScoringFilters({
   setKind,
   length,
   setLength,
+  periodFilter,
 }: {
   kind: ScoringKind;
   setKind: (kind: ScoringKind) => void;
   length: 9 | 18;
   setLength: (length: 9 | 18) => void;
+  periodFilter?: {
+    value: ScoringPeriod;
+    onChange: (value: ScoringPeriod) => void;
+  };
 }) {
   const sources = {
     practice: "Self-reported practice rounds",
@@ -123,7 +138,11 @@ export function ScoringFilters({
   };
   return (
     <div className="scoring-filters">
-      <div className="stats-toolbar">
+      <div
+        className={
+          periodFilter ? "stats-toolbar stats-toolbar-period" : "stats-toolbar"
+        }
+      >
         <label className="scoring-kind">
           Round type
           <select
@@ -142,9 +161,27 @@ export function ScoringFilters({
             <option value="practice">Practice</option>
           </select>
         </label>
+        {periodFilter && (
+          <label className="scoring-kind scoring-period">
+            Period
+            <select
+              value={periodFilter.value}
+              onChange={(change) => {
+                const period = change.target.value;
+                periodFilter.onChange(
+                  period === "30" || period === "90" ? period : "season",
+                );
+              }}
+            >
+              <option value="season">Full season</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </label>
+        )}
         <LengthFilter length={length} setLength={setLength} />
+        <p className="entry-hint scoring-source">{sources[kind]}</p>
       </div>
-      <p className="entry-hint scoring-source">{sources[kind]}</p>
     </div>
   );
 }
@@ -211,113 +248,6 @@ function LengthFilter({
       </button>
     </div>
   );
-}
-
-function ScoringMeasures({
-  metrics,
-  length,
-}: {
-  metrics: ReturnType<typeof golfMetrics>;
-  length: 9 | 18;
-}) {
-  if (metrics.roundCount === 0)
-    return (
-      <p className="practice-empty">No {length}-hole rounds in this view.</p>
-    );
-  const best = metrics.bestRounds[0];
-  const skills = [
-    { label: "Fairways hit", metric: metrics.fir },
-    { label: "Greens in regulation", metric: metrics.gir },
-    { label: "Putts per round", metric: metrics.puttsPerRound },
-    { label: "Three-putt rate", metric: metrics.threePuttRate },
-    { label: "Scrambling", metric: metrics.scrambling },
-    { label: "Penalty strokes per round", metric: metrics.penaltiesPerRound },
-  ];
-  return (
-    <>
-      <dl className="stats-ledger" aria-label="Scoring summary">
-        <div>
-          <dt>Scoring average</dt>
-          <dd>{formatMetric(metrics.scoringAverage)}</dd>
-        </div>
-        <div>
-          <dt>Best score</dt>
-          <dd>{best?.gross ?? "—"}</dd>
-        </div>
-        <div>
-          <dt>Rounds played</dt>
-          <dd>{metrics.roundCount}</dd>
-        </div>
-      </dl>
-      <div className="stats-detail">
-        <section aria-labelledby="game-stats-title">
-          <h2 id="game-stats-title">Game stats</h2>
-          {skills.some(({ metric }) => metric.value === null) && (
-            <p className="entry-hint stats-coverage-note">
-              A dash indicates there’s no usable sample yet.
-            </p>
-          )}
-          <dl className="skill-measures">
-            {skills.map(({ label, metric }) => {
-              const sample = coverage(metric);
-              return (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    <strong>{formatMetric(metric)}</strong>
-                    {sample && <span>{sample}</span>}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </section>
-        <section aria-labelledby="recent-scores-title">
-          <h2 id="recent-scores-title">Recent scores</h2>
-          {metrics.improvement && (
-            <p className="entry-hint">
-              Last five averaged {metrics.improvement.recent.toFixed(1)}{" "}
-              strokes. The previous five averaged{" "}
-              {metrics.improvement.earlier.toFixed(1)}.
-            </p>
-          )}
-          <table className="practice-scorecard stats-table">
-            <thead>
-              <tr>
-                <th scope="col">Played on</th>
-                <th scope="col">Score</th>
-                <th scope="col">5-round avg.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {metrics.trend
-                .slice(-8)
-                .reverse()
-                .map((point) => (
-                  <tr key={point.id}>
-                    <th scope="row">
-                      <GolfDate value={point.date} />
-                    </th>
-                    <td>{point.score}</td>
-                    <td>{point.movingMean?.toFixed(1) ?? "—"}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
-    </>
-  );
-}
-
-function coverage(metric: Metric) {
-  if (metric.coverageCount === 0)
-    return metric.numerator === 0 && metric.unit === "percent"
-      ? "No known opportunities"
-      : null;
-  if (metric.unit === "percent")
-    return `${metric.numerator} / ${metric.denominator} recorded`;
-  return `${metric.coverageCount} fully recorded ${metric.coverageCount === 1 ? "round" : "rounds"}`;
 }
 
 export function LatestPractice({
