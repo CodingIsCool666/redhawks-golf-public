@@ -7,8 +7,9 @@ their stats. They can also submit scorecards for assigned tournament and
 qualifier rounds. Players and coaches can compare scores in separate practice,
 tournament and qualifier views. Player stats show a scoring trend and the
 coverage behind hole-by-hole measures. Coaches can choose entrants and confirm
-posted results for tournaments and qualifiers. **View sample app** opens the
-original fictional preview without sign-in.
+posted results for tournaments and qualifiers. **Performance** compares players
+and shows the coverage behind team averages. **View sample app** opens the original
+fictional preview without sign-in.
 
 ## Run locally
 

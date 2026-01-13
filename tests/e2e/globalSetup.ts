@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
-import { scoreOnlyDetail } from "../../src/domain/golf/round";
+import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
 import { fixtureDetailed, fixtureSnapshot, practiceId } from "../fixtures/golf";
 
 export default async function setup() {
@@ -71,9 +71,29 @@ export default async function setup() {
         ["2026-11-27", 79],
         ["2026-11-29", 75],
         ["2026-11-29", 39],
+        ["2026-11-21", 85, "demo-entrant"],
+        ["2026-11-24", 90, "demo-entrant"],
       ] as const;
-      for (const [index, [playedOn, grossScore]] of samples.entries()) {
-        const uid = "demo-player";
+      for (const [
+        index,
+        [playedOn, grossScore, uid = "demo-player"],
+      ] of samples.entries()) {
+        const detail =
+          grossScore === 76
+            ? fixtureDetailed()
+            : grossScore === 85
+              ? {
+                  mode: "quick",
+                  reportedGross: grossScore,
+                  counts: {
+                    ...emptyQuickCounts,
+                    firHits: 2,
+                    firOpportunities: 4,
+                    girHits: 2,
+                    girRecordedHoles: 4,
+                  },
+                }
+              : scoreOnlyDetail(grossScore);
         batch.set(doc(team, "rounds", practiceId(index + 100)), {
           ...audit,
           createdBy: uid,
@@ -98,8 +118,7 @@ export default async function setup() {
             confirmedBy: null,
             externalKey: null,
           },
-          detail:
-            grossScore === 76 ? fixtureDetailed() : scoreOnlyDetail(grossScore),
+          detail,
           resultRevision: 1,
           detailRevision: 1,
           detailUpdatedBy: uid,
