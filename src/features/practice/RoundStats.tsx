@@ -13,7 +13,7 @@ import { GolfDate } from "./ScorecardSummary";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 
-type ScoringPeriod = "season" | "30" | "90";
+export type ScoringPeriod = "season" | 30 | 90;
 
 export function RoundStats({
   uid,
@@ -25,6 +25,7 @@ export function RoundStats({
   playerId = uid,
   initialKind = "tournament",
   initialLength = 18,
+  initialPeriod = "season",
 }: {
   uid: string;
   seasonId: string;
@@ -35,14 +36,15 @@ export function RoundStats({
   playerId?: string;
   initialKind?: ScoringKind;
   initialLength?: 9 | 18;
+  initialPeriod?: ScoringPeriod;
 }) {
   const [kind, setKind] = useState<ScoringKind>(initialKind);
   const [length, setLength] = useState<9 | 18>(initialLength);
-  const [period, setPeriod] = useState<ScoringPeriod>("season");
+  const [period, setPeriod] = useState<ScoringPeriod>(initialPeriod);
   const dateWindow =
     period === "season"
       ? undefined
-      : recentGolfDates(new Date(), timeZone, period === "30" ? 30 : 90);
+      : recentGolfDates(new Date(), timeZone, period);
   const history = useScoringHistory({
     uid,
     seasonId,
@@ -126,7 +128,7 @@ export function ScoringFilters({
   setKind: (kind: ScoringKind) => void;
   length: 9 | 18;
   setLength: (length: 9 | 18) => void;
-  periodFilter?: {
+  periodFilter: {
     value: ScoringPeriod;
     onChange: (value: ScoringPeriod) => void;
   };
@@ -138,11 +140,7 @@ export function ScoringFilters({
   };
   return (
     <div className="scoring-filters">
-      <div
-        className={
-          periodFilter ? "stats-toolbar stats-toolbar-period" : "stats-toolbar"
-        }
-      >
+      <div className="stats-toolbar stats-toolbar-period">
         <label className="scoring-kind">
           Round type
           <select
@@ -161,24 +159,22 @@ export function ScoringFilters({
             <option value="practice">Practice</option>
           </select>
         </label>
-        {periodFilter && (
-          <label className="scoring-kind scoring-period">
-            Period
-            <select
-              value={periodFilter.value}
-              onChange={(change) => {
-                const period = change.target.value;
-                periodFilter.onChange(
-                  period === "30" || period === "90" ? period : "season",
-                );
-              }}
-            >
-              <option value="season">Full season</option>
-              <option value="30">Last 30 days</option>
-              <option value="90">Last 90 days</option>
-            </select>
-          </label>
-        )}
+        <label className="scoring-kind">
+          Period
+          <select
+            value={periodFilter.value}
+            onChange={(change) => {
+              const period = change.target.value;
+              periodFilter.onChange(
+                period === "30" ? 30 : period === "90" ? 90 : "season",
+              );
+            }}
+          >
+            <option value="season">Full season</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+        </label>
         <LengthFilter length={length} setLength={setLength} />
         <p className="entry-hint scoring-source">{sources[kind]}</p>
       </div>

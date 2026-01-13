@@ -38,7 +38,7 @@ export function ScoringMeasures({
           <dd>
             {best?.gross ?? "—"}
             {best && (
-              <span className="stats-best-detail">
+              <span className="stats-ledger-detail">
                 <GolfDate value={best.date} />
                 <span>{best.courseName}</span>
               </span>
@@ -68,14 +68,20 @@ export function ScoringMeasures({
                   </p>
                 }
               >
-                <Suspense fallback={<p role="status">Loading chart…</p>}>
+                <Suspense
+                  fallback={
+                    <p className="stats-plot entry-hint" role="status">
+                      Loading chart…
+                    </p>
+                  }
+                >
                   <div className="stats-plot">
                     <ScoreTrendChart points={metrics.trend} />
                   </div>
-                  <div className="score-legend" aria-label="Chart series">
-                    <span>Round score</span>
-                    {metrics.trend.length >= 5 && <span>5-round average</span>}
-                  </div>
+                  <ul className="score-legend" aria-label="Chart series">
+                    <li>Round score</li>
+                    {metrics.trend.length >= 5 && <li>5-round average</li>}
+                  </ul>
                 </Suspense>
               </AppErrorBoundary>
               {metrics.improvement && (

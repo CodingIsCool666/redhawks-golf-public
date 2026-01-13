@@ -581,7 +581,7 @@
   letter-spacing: -0.055em;
 }
 
-.stats-best-detail {
+.stats-ledger-detail {
   display: grid;
   gap: 2px;
   margin-top: 7px;
@@ -637,21 +637,22 @@
   gap: 7px 17px;
   color: var(--muted);
   font-size: 0.79rem;
+  list-style: none;
 }
 
-.score-legend > span {
+.score-legend > li {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.score-legend > span::before {
+.score-legend > li::before {
   width: 13px;
   border-top: 2px solid var(--brand);
   content: "";
 }
 
-.score-legend > span + span::before {
+.score-legend > li + li::before {
   border-top: 2px dashed var(--focus);
 }
 
@@ -784,6 +785,45 @@
   background: var(--surface);
 }
 
+.coach-team-averages {
+  margin-block: 12px 28px;
+}
+
+.coach-performance-refresh {
+  flex: none;
+}
+
+.coach-team-averages h2,
+.coach-comparison-heading h2 {
+  font-size: 1.15rem;
+  font-weight: 660;
+}
+
+.coach-team-averages .entry-hint {
+  margin-block: 3px 10px;
+}
+
+.coach-team-averages .stats-ledger dd {
+  font-size: clamp(1.48rem, 4vw, 2.55rem);
+}
+
+.coach-comparison-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-block: 0 10px;
+}
+
+.coach-comparison-heading .entry-hint {
+  margin-top: 3px;
+}
+
+.coach-comparison-heading .scoring-kind {
+  min-width: min(185px, 100%);
+}
+
 .coach-practice-table table {
   width: 100%;
   border-collapse: collapse;
@@ -813,6 +853,18 @@
   min-height: 44px;
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+.coach-practice-table .coach-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.coach-practice-table tbody td {
+  white-space: nowrap;
 }
 
 @media (max-width: 650px) {
@@ -866,6 +918,21 @@
 }
 
 @media (max-width: 510px) {
+  .coach-performance-heading {
+    flex-wrap: nowrap;
+    column-gap: 12px;
+  }
+
+  .coach-performance-refresh {
+    width: 44px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .coach-performance-refresh span {
+    display: none;
+  }
+
   .stats-toolbar-period {
     display: grid;
     grid-template-columns: minmax(152px, 1fr) minmax(0, 1fr);
