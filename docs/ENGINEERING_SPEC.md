@@ -364,6 +364,8 @@ Inputs: validated roster/member status, selected season, policy, valid event/eve
 
 Example: 3 players with display metrics 1.2, 1.2, 2.0 get ranks 1,1,3. Four qualifying rounds at a min of five = provisional. A low practice round doesn't alter rank. A DQ does not become zero. Unknown rating excludes normalized ranking but not raw confirmed scoring history. Coach preview shows why each exclusion happened; no invisible selection bias. Make official roster coverage visible to deter selective submission; rankings are incomplete if known event slots have pending results. Coach must acknowledge any unresolved results before publishing, with status label. Do not require entering all practice rounds for rankings.
 
+The calculation uses exact integer fractions for the gross and normalized mean, then rounds once to integer tenths. Repeated slot IDs are excluded and counted once. The cutoff bounds confirmation and correction times in the supplied source records. The supplied event and roster records describe the preview snapshot. See ADR-033.
+
 ### 7.3 Privacy-safe publication design
 
 No paid backend. Authorized coach browser fetches server-confirmed canonical data, computes ranking preview and publishes an immutable snapshot in a bounded Firestore batch, with pointer switch last within same atomic commit. Coach is trusted to publish; rules prevent non-coach publication but do not mathematically verify ranking computations. This is not a tamper-proof externally certified ranking. Only release fields approved for audience. Do not allow ordinary players to fetch private rounds to calculate rank.

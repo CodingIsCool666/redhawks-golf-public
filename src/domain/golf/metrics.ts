@@ -1,3 +1,4 @@
+import type { CourseSnapshot } from "./course";
 import type { ActiveRound, PracticeDetail, RoundRecord } from "./round";
 import { holeKey } from "./values";
 
@@ -31,6 +32,16 @@ function compareText(a: string, b: string): number {
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
+type RoundOrder = Pick<ActiveRound, "playedOn" | "eventSequence" | "id">;
+
+export function compareRoundOrder(a: RoundOrder, b: RoundOrder): number {
+  return (
+    compareText(a.playedOn, b.playedOn) ||
+    (a.eventSequence ?? 0) - (b.eventSequence ?? 0) ||
+    compareText(a.id, b.id)
+  );
+}
+
 export function selectCompletedRounds(
   records: readonly RoundRecord[],
   selection: Selection,
@@ -51,12 +62,7 @@ export function selectCompletedRounds(
           (round.eventRoundId !== null &&
             selection.eligibleEventRoundIds.has(round.eventRoundId))),
     )
-    .sort(
-      (a, b) =>
-        compareText(a.playedOn, b.playedOn) ||
-        (a.eventSequence ?? 0) - (b.eventSequence ?? 0) ||
-        compareText(a.id, b.id),
-    );
+    .sort(compareRoundOrder);
 }
 
 type Pair = { value: number; coverage: number };
@@ -197,11 +203,24 @@ export function equalPlayerMean(
   );
 }
 
-export function normalizedScore(round: CompletedRound): number | null {
-  const { length, courseRatingTenths, slopeRating } = round.courseSnapshot;
+export function normalizedTenthsFraction(
+  { length, courseRatingTenths, slopeRating }: CourseSnapshot,
+  grossScore: number,
+) {
   return length === 18 && courseRatingTenths !== null && slopeRating !== null
-    ? (113 / slopeRating) * (round.result.grossScore - courseRatingTenths / 10)
+    ? {
+        numerator: 113 * (10 * grossScore - courseRatingTenths),
+        denominator: slopeRating,
+      }
     : null;
+}
+
+export function normalizedScore(round: CompletedRound): number | null {
+  const value = normalizedTenthsFraction(
+    round.courseSnapshot,
+    round.result.grossScore,
+  );
+  return value ? value.numerator / (10 * value.denominator) : null;
 }
 
 function improvement(values: number[]) {
