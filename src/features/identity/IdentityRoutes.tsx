@@ -49,12 +49,17 @@ const CoachPerformance = lazy(async () => ({
 const CoachEvents = lazy(async () => ({
   default: (await import("../events/CoachEvents")).CoachEvents,
 }));
+const CoachRankingPreview = lazy(async () => ({
+  default: (await import("../rankings/CoachRankingPreview"))
+    .CoachRankingPreview,
+}));
 const memberPaths = new Set([
   "/player/home",
   "/player/rounds",
   "/player/rounds/new",
   "/player/stats",
   "/coach/overview",
+  "/coach/rankings",
   "/coach/events",
   "/coach/members",
   "/coach/courses",
@@ -338,7 +343,12 @@ function AuthorizedWorkspace({
             className="workspace-subnav coach-navigation"
             aria-label="Coach workspace"
           >
-            <NavLink to="/coach/overview" className="nav-link">
+            <NavLink
+              to="/coach/overview"
+              className={
+                pathname === "/coach/rankings" ? "nav-link active" : "nav-link"
+              }
+            >
               Performance
             </NavLink>
             <NavLink to="/coach/events" className="nav-link">
@@ -420,6 +430,25 @@ function AuthorizedWorkspace({
                     rounds={practice}
                     official={official}
                     events={events}
+                  />
+                </Suspense>
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/rankings"
+            element={
+              isCoach ? (
+                <Suspense
+                  fallback={<p role="status">Opening ranking preview…</p>}
+                >
+                  <CoachRankingPreview
+                    uid={member.uid}
+                    identity={repository}
+                    events={events}
+                    official={official}
                   />
                 </Suspense>
               ) : (

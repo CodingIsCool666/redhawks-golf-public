@@ -81,6 +81,10 @@ Rules require the correction to appear in the same write as the result revision 
 
 Select the latest valid rounds by played date, event sequence, and document ID. Quantize the selected mean once, in tenths, using exact integer fractions for gross and normalized scores. The policy bounds the window to 30 rounds so the calculation is small and deterministic, including halfway ties below zero. Entries below the policy minimum are provisional. The coach still needs to approve the sporting policy before using rankings for the team. The policy validator and calculation add no stored records in this slice. Rollback can remove these domain exports before any policy persistence is introduced.
 
+**ADR-034, 2026-11-30.** The coach ranking preview reads every page of the active-season roster, event rounds and official slots through the existing coach repositories. Past eligible rounds are checked against their locked entrant lists. An unreadable record, repeated slot, or missing locked list prevents publication. Known gaps in slot creation, result confirmation and ratings require the coach's acknowledgment. Scheduled future rounds are outside the preview's played-date cutoff.
+
+A SHA-256 fingerprint covers the proposed policy and audience, team visibility, roster, event setup, expected entrants, and official result revisions. Checking the source again compares fresh server reads against the preview. Supplemental scorecard edits do not affect the fingerprint because rankings use official results. A different source clears the acknowledgment and requires a fresh preview. The preview is coach-only and in memory. The route can be removed without a data migration.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

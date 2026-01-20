@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { webcrypto } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import {
+  loadRankingPreview,
+  previewReadiness,
+} from "../../src/application/golf/rankingPreview";
 import type { GolfEvent, GolfEventRound } from "../../src/domain/golf/event";
 import {
   rankSeason,
@@ -433,4 +438,141 @@ describe("coach rankings", () => {
       { playerId: player, metricTenths: 760, rank: 2 },
     ]);
   });
+});
+
+it("loads every source page and invalidates review when the official records change", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  try {
+    const first = fixture("preview-first", player, 76);
+    const pending = fixture("preview-pending", player, null, {
+      outcome: "pending",
+    });
+    const other = {
+      ...defaultRoster[0],
+      uid: "other-preview",
+      displayName: "Another Player",
+    };
+    const policy = versionRankingPolicy(
+      { ...settings, eligibleKinds: ["tournament"], minimumRounds: 1 },
+      audit,
+      null,
+    );
+    const team = {
+      ...audit,
+      name: "Fictional team",
+      timezone: "America/Chicago",
+      activeSeasonId: season.id,
+      activePolicyId: null,
+      rankingVisibility: "coachOnly",
+      updatedAt: stamp,
+    } as const;
+    let posted = first.slot;
+    let invalidCount = 0;
+    const options: Parameters<typeof loadRankingPreview>[0] = {
+      policy,
+      visibility: "ownOnly",
+      now: () => new Date(asOf),
+      identity: {
+        async getTeamContext() {
+          return {
+            team,
+            season: {
+              ...audit,
+              name: "Fall",
+              status: "active",
+              startsOn: season.startsOn,
+              endsOn: season.endsOn,
+              updatedAt: stamp,
+            },
+          };
+        },
+        async listRoster(cursor) {
+          return {
+            entries: [
+              {
+                ...(cursor === null ? defaultRoster[0] : other),
+                ...audit,
+                updatedAt: stamp,
+              },
+            ],
+            nextCursor: cursor === null ? player : null,
+          };
+        },
+      },
+      events: {
+        async listEvents() {
+          return {
+            records: [first.event, pending.event],
+            invalidCount: 0,
+            nextCursor: null,
+          };
+        },
+        async listRounds(id) {
+          return {
+            records: [id === first.event.id ? first.round : pending.round],
+            invalidCount: 0,
+            nextCursor: null,
+          };
+        },
+        async getRoundEntries(id) {
+          return {
+            ...audit,
+            updatedAt: stamp,
+            confirmedAt: stamp,
+            confirmedBy: coach,
+            expectedPlayerIds:
+              id === first.round.id ? [player, other.uid] : [player],
+          };
+        },
+      },
+      official: {
+        async listOfficialRounds(_season, _kind, _player, cursor) {
+          return cursor === null
+            ? {
+                records: [pending.slot],
+                invalidCount: 0,
+                nextCursor: {
+                  playedOn: pending.slot.playedOn,
+                  id: pending.slot.id,
+                },
+              }
+            : { records: [posted], invalidCount, nextCursor: null };
+        },
+      },
+    };
+    const initial = await loadRankingPreview(options);
+    expect(initial).toMatchObject({
+      missingSlots: 1,
+      unreadable: 0,
+      activePlayers: 2,
+      ranking: { rankedCount: 1, excluded: { pending: 1 } },
+    });
+    expect(previewReadiness(initial, false, false)).toBe("reviewRequired");
+    expect(previewReadiness(initial, false, true)).toBe("ready");
+    const same = await loadRankingPreview({
+      ...options,
+      now: () => new Date(asOf + 1000),
+    });
+    expect(same.sourceFingerprint).toBe(initial.sourceFingerprint);
+    posted = {
+      ...posted,
+      resultRevision: 2,
+      result: { ...posted.result, grossScore: 75 },
+    };
+    const changed = await loadRankingPreview(options);
+    expect(changed.sourceFingerprint).not.toBe(initial.sourceFingerprint);
+    expect(
+      previewReadiness(
+        initial,
+        changed.sourceFingerprint !== initial.sourceFingerprint,
+        true,
+      ),
+    ).toBe("stale");
+    invalidCount = 1;
+    const incomplete = await loadRankingPreview(options);
+    expect(incomplete.unreadable).toBe(1);
+    expect(previewReadiness(incomplete, false, true)).toBe("unreadable");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

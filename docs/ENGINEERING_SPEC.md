@@ -380,6 +380,8 @@ No paid backend. Authorized coach browser fetches server-confirmed canonical dat
 
 Coach views preview with sorting, eligibility, excluded counts, pending slots, selected policy, visibility. Confirm publish; disabled offline. After official score correction, event cancellation, roster change or policy change, prompt coach to recompute; display last published time. Do not silently pretend previous board is current. Coach UI compares source fingerprint to live records when opened. Players see only snapshot and timestamp, no speculative live rank. If current season changes, old board remains coach archive; new board starts unpublished. Clear pointers on privacy changes. Test repeated publish, incomplete batch, malformed audience, direct player write, cross-player read, historical access and tie behavior.
 
+The coach preview reads every source page and requires a valid active season on both sides of the read. It shows the proposed audience without changing team settings. The coverage check reports missing slots, pending scores, incomplete entrant setup and unrated rounds. Acknowledgment applies to that preview and its fingerprint. Checking for changes refreshes the fingerprint from server reads and requires a new preview when the inputs change. See ADR-034.
+
 ## 8. Practice and drills — versioned protocol
 
 ### 8.1 Data design

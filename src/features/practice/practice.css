@@ -789,6 +789,21 @@
   margin-block: 12px 28px;
 }
 
+.coach-team-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.ranking-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 5px;
+}
+
 .coach-performance-refresh {
   flex: none;
 }
