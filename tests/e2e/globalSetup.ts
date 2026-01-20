@@ -6,6 +6,7 @@ import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
 import { fixtureDetailed, fixtureSnapshot, practiceId } from "../fixtures/golf";
+import { seedRankingFixture } from "./rankingFixture";
 
 export default async function setup() {
   if (
@@ -126,6 +127,7 @@ export default async function setup() {
           detailUpdatedAt: serverTimestamp(),
         });
       }
+      seedRankingFixture(batch, team);
       await batch.commit();
     });
   } finally {

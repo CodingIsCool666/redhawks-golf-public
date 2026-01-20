@@ -1,6 +1,13 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, RefreshCw } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  RefreshCw,
+} from "lucide-react";
 import { useCallback, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type {
   EventRepository,
   OfficialRoundRepository,
@@ -379,7 +386,12 @@ function TeamAverages({
       className="coach-team-averages"
       aria-labelledby="team-averages-title"
     >
-      <h2 id="team-averages-title">Team averages</h2>
+      <div className="coach-team-title">
+        <h2 id="team-averages-title">Team averages</h2>
+        <Link className="text-link ranking-open" to="/coach/rankings">
+          Ranking preview <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
       <p className="entry-hint">Each player with data counts equally.</p>
       <dl className="stats-ledger">
         {keys.map((key) => {
