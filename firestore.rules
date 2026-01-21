@@ -557,6 +557,245 @@ service cloud.firestore {
         && data.deletedAt == request.time;
     }
 
+    function rankingTeamPath(teamId) {
+      return /databases/$(database)/documents/teams/$(teamId);
+    }
+
+    function rankingPolicyPath(teamId, id) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingPolicies/$(id);
+    }
+
+    function publicationPath(teamId, id) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingPublications/$(id);
+    }
+
+    function rankingStatePath(teamId, seasonId) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingState/$(seasonId);
+    }
+
+    function rankingBuildPath(teamId, id) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingPublications/$(id)/build/manifest;
+    }
+
+    function rankingAudiencePath(teamId, id, audienceId) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingPublications/$(id)/audiences/$(audienceId);
+    }
+
+    function rankingChunkPath(teamId, id, chunkId) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingPublications/$(id)/teamChunks/$(chunkId);
+    }
+
+    function rankingPartPath(teamId, id, partId) {
+      return /databases/$(database)/documents/teams/$(teamId)/rankingPublications/$(id)/teamParts/$(partId);
+    }
+
+    function allowsRankingVisibility(team, visibility) {
+      return visibility in ['coachOnly', 'team', 'ownOnly']
+        && (visibility == 'coachOnly' || visibility == team.rankingVisibility);
+    }
+
+    function validRankingPolicy(d) {
+      return exact(d, ['schemaVersion', 'version', 'seasonId', 'name', 'eligibleKinds', 'length',
+          'metric', 'windowSize', 'minimumRounds', 'tieDecimals', 'groupMode', 'createdBy', 'createdAt'])
+        && d.schemaVersion == 1 && d.version is int && d.version > 0
+        && golfId(d.seasonId) && validName(d.name)
+        && d.eligibleKinds is list && d.eligibleKinds.size() > 0 && d.eligibleKinds.size() <= 2
+        && d.eligibleKinds.toSet().size() == d.eligibleKinds.size()
+        && d.eligibleKinds.hasOnly(['tournament', 'qualifier'])
+        && d.length == 18 && d.metric in ['normalizedMean', 'grossMean']
+        && intBetween(d.windowSize, 5, 30) && intBetween(d.minimumRounds, 1, d.windowSize)
+        && d.tieDecimals == 1 && d.groupMode == 'team'
+        && d.createdBy == request.auth.uid && d.createdAt == request.time;
+    }
+
+    function linkedRankingPolicy(teamId, id, d) {
+      let team = get(rankingTeamPath(teamId)).data;
+      let previous = team.activePolicyId == null ? null : get(rankingPolicyPath(teamId, team.activePolicyId));
+      let publication = getAfter(publicationPath(teamId, id));
+      return team.activeSeasonId == d.seasonId && publication != null && publication.data.policyId == id
+        && publication.data.publishedAt == request.time
+        && d.version == (previous == null || previous.data.seasonId != d.seasonId
+          ? 1 : previous.data.version + 1);
+    }
+
+    function rankRow(d, uid) {
+      return exact(d, ['playerId', 'displayName', 'rank', 'provisional', 'eligibleRounds', 'roundsUsed', 'metricTenths', 'group'])
+        && d.playerId == uid && validName(d.displayName)
+        && d.provisional is bool && d.eligibleRounds is int
+        && intBetween(d.roundsUsed, 0, 30) && d.roundsUsed <= d.eligibleRounds
+        && (d.group == null || validGroup(d.group))
+        && (d.provisional ? (d.rank == null && d.metricTenths == null)
+          : (d.roundsUsed > 0 && intBetween(d.rank, 1, 60) && intBetween(d.metricTenths, -12000, 12000)));
+    }
+
+    function rankRowAt(entries, ids, index) {
+      return index >= ids.size() || rankRow(entries[index], ids[index]);
+    }
+
+    function rankChunkRows(entries, ids) {
+      return entries.size() == ids.size()
+        && rankRowAt(entries, ids, 0) && rankRowAt(entries, ids, 1) && rankRowAt(entries, ids, 2)
+        && rankRowAt(entries, ids, 3);
+    }
+
+    function validRankingBuild(teamId, publicationId, d) {
+      let team = get(rankingTeamPath(teamId)).data;
+      return exact(d, ['schemaVersion', 'seasonId', 'policyId', 'computedAt', 'visibility',
+          'playerIds', 'cursor', 'createdAt', 'createdBy', 'sourceFingerprint'])
+        && d.schemaVersion == 1 && d.policyId == publicationId && d.cursor == 0
+        && team.activeSeasonId == d.seasonId && allowsRankingVisibility(team, d.visibility)
+        && d.playerIds is list && intBetween(d.playerIds.size(), 1, 60) && validExpectedIds(d.playerIds)
+        && d.computedAt is timestamp && d.computedAt <= request.time
+        && d.createdAt == request.time && d.createdBy == request.auth.uid
+        && d.sourceFingerprint is string && d.sourceFingerprint.matches('^[a-f0-9]{64}$')
+        && !exists(publicationPath(teamId, publicationId));
+    }
+
+    function advancesRankingBuild(teamId, id, old, next) {
+      let path = rankingAudiencePath(teamId, id, 'p_' + old.playerIds[old.cursor]);
+      return old.visibility == 'ownOnly' && old.createdBy == request.auth.uid
+        && next.cursor == old.cursor + 1 && next.cursor <= old.playerIds.size()
+        && !exists(path) && existsAfter(path)
+        && !exists(publicationPath(teamId, id));
+    }
+
+    function mayStageRanking(teamId, id, build) {
+      return build != null && build.createdBy == request.auth.uid && !exists(publicationPath(teamId, id));
+    }
+
+    function validRankingChunk(teamId, id, chunkId, d) {
+      let build = get(rankingBuildPath(teamId, id)).data;
+      let start = (int(chunkId[0:1]) * 5 + int(chunkId[2:3])) * 4;
+      let end = start + 4 > build.playerIds.size() ? build.playerIds.size() : start + 4;
+      let ids = start >= end ? [] : build.playerIds[start:end];
+      return mayStageRanking(teamId, id, build) && build.visibility in ['team', 'coachOnly']
+        && exact(d, ['schemaVersion', 'entries']) && d.schemaVersion == 1 && d.entries is list
+        && rankChunkRows(d.entries, ids);
+    }
+
+    function validRankingPart(teamId, id, partId, d) {
+      let build = get(rankingBuildPath(teamId, id)).data;
+      let first = get(rankingChunkPath(teamId, id, partId + '-0'));
+      let second = get(rankingChunkPath(teamId, id, partId + '-1'));
+      let third = get(rankingChunkPath(teamId, id, partId + '-2'));
+      let fourth = get(rankingChunkPath(teamId, id, partId + '-3'));
+      let fifth = get(rankingChunkPath(teamId, id, partId + '-4'));
+      return mayStageRanking(teamId, id, build) && build.visibility in ['team', 'coachOnly']
+        && exact(d, ['schemaVersion', 'entries']) && d.schemaVersion == 1 && d.entries is list
+        && first != null && second != null && third != null && fourth != null
+        && fifth != null
+        && d.entries == first.data.entries.concat(second.data.entries).concat(third.data.entries)
+          .concat(fourth.data.entries).concat(fifth.data.entries);
+    }
+
+    function expectedTeamEntries(teamId, id, entries) {
+      let first = get(rankingPartPath(teamId, id, '0'));
+      let second = get(rankingPartPath(teamId, id, '1'));
+      let third = get(rankingPartPath(teamId, id, '2'));
+      return first != null && second != null && third != null
+        && entries == first.data.entries.concat(second.data.entries).concat(third.data.entries);
+    }
+
+    function stagingOwnAudience(teamId, id, audienceId, build, d) {
+      let next = getAfter(rankingBuildPath(teamId, id)).data;
+      let uid = build.playerIds[build.cursor];
+      return audienceId == 'p_' + uid && d.audienceType == 'player' && d.playerId == uid
+        && d.entries.size() == 1 && rankRow(d.entries[0], uid)
+        && next.cursor == build.cursor + 1;
+    }
+
+    function validRankingAudience(teamId, id, audienceId, d) {
+      let build = get(rankingBuildPath(teamId, id)).data;
+      return mayStageRanking(teamId, id, build)
+        && exact(d, ['schemaVersion', 'seasonId', 'policyId', 'computedAt', 'audienceType', 'playerId', 'entries'])
+        && d.schemaVersion == 1 && d.seasonId == build.seasonId && d.policyId == build.policyId
+        && d.computedAt == build.computedAt && d.entries is list
+        && (
+          (((build.visibility == 'team' && audienceId == 'team' && d.audienceType == 'team')
+              || (build.visibility == 'coachOnly' && audienceId == 'coach' && d.audienceType == 'coach'))
+            && d.playerId == null && d.entries.size() == build.playerIds.size()
+            && expectedTeamEntries(teamId, id, d.entries))
+          || (build.visibility == 'ownOnly' && stagingOwnAudience(teamId, id, audienceId, build, d))
+        );
+    }
+
+    function validRankingExclusions(d) {
+      return exact(d, ['missingSlots', 'unlockedPlayedRounds', 'cancelled', 'nonCompleted', 'missingRating', 'outsideSelection'])
+        && d.missingSlots is int && d.missingSlots >= 0
+        && d.unlockedPlayedRounds is int && d.unlockedPlayedRounds >= 0
+        && d.cancelled is int && d.cancelled >= 0
+        && d.nonCompleted is int && d.nonCompleted >= 0
+        && d.missingRating is int && d.missingRating >= 0
+        && d.outsideSelection is int && d.outsideSelection >= 0;
+    }
+
+    function validRankingPublication(d) {
+      return exact(d, ['schemaVersion', 'seasonId', 'policyId', 'policyVersion', 'rankingType', 'cohort',
+          'visibility', 'computedAt', 'publishedAt', 'publishedBy', 'eligibleCount', 'provisionalCount',
+          'pendingSlotCount', 'exclusionCounts', 'acknowledgedIncomplete', 'sourceFingerprint', 'sourceCutoffLabel'])
+        && d.schemaVersion == 1 && d.rankingType == 'overall' && d.cohort == 'Active team players'
+        && d.publishedAt == request.time && d.publishedBy == request.auth.uid && d.computedAt is timestamp
+        && d.policyVersion is int && d.policyVersion > 0
+        && intBetween(d.eligibleCount, 1, 60) && intBetween(d.provisionalCount, 0, 59)
+        && d.pendingSlotCount is int && d.pendingSlotCount >= 0
+        && d.acknowledgedIncomplete is bool && validRankingExclusions(d.exclusionCounts)
+        && ((d.pendingSlotCount + d.exclusionCounts.missingSlots
+          + d.exclusionCounts.unlockedPlayedRounds + d.exclusionCounts.missingRating) == 0
+          || d.acknowledgedIncomplete)
+        && d.sourceFingerprint is string && d.sourceFingerprint.matches('^[a-f0-9]{64}$')
+        && golfText(d.sourceCutoffLabel, 100);
+    }
+
+    function hasPreparedRanking(teamId, id, d) {
+      let build = get(rankingBuildPath(teamId, id));
+      return build != null && build.data.createdBy == request.auth.uid
+        && d.seasonId == build.data.seasonId && d.policyId == build.data.policyId
+        && d.computedAt == build.data.computedAt && d.visibility == build.data.visibility
+        && d.sourceFingerprint == build.data.sourceFingerprint
+        && d.eligibleCount + d.provisionalCount == build.data.playerIds.size()
+        && ((d.visibility == 'coachOnly' && exists(rankingAudiencePath(teamId, id, 'coach')))
+          || (d.visibility == 'ownOnly' && build.data.cursor == build.data.playerIds.size())
+          || (d.visibility == 'team' && exists(rankingAudiencePath(teamId, id, 'team'))));
+    }
+
+    function linksRankingActivation(teamId, id, d) {
+      let state = getAfter(rankingStatePath(teamId, d.seasonId));
+      let policy = getAfter(rankingPolicyPath(teamId, id));
+      let team = getAfter(rankingTeamPath(teamId));
+      return d.policyId == id && state != null && policy != null && team != null
+        && state.data.activePublicationId == id && state.data.publishedAt == request.time
+        && policy.data.createdAt == request.time && policy.data.version == d.policyVersion
+        && team.data.activePolicyId == id && team.data.activeSeasonId == d.seasonId
+        && allowsRankingVisibility(team.data, d.visibility);
+    }
+
+    function validRankingPointer(teamId, seasonId, d) {
+      let path = publicationPath(teamId, d.activePublicationId);
+      let publication = getAfter(path);
+      return exact(d, ['schemaVersion', 'activePublicationId', 'policyId', 'publishedAt'])
+        && d.schemaVersion == 1 && golfId(d.activePublicationId) && d.policyId == d.activePublicationId
+        && d.publishedAt == request.time && !exists(path) && publication != null
+        && publication.data.seasonId == seasonId && publication.data.policyId == d.policyId
+        && publication.data.publishedAt == request.time;
+    }
+
+    function advancesActivePolicy(teamId, d) {
+      let state = getAfter(rankingStatePath(teamId, d.activeSeasonId));
+      return writtenNow(d) && changedOnly(['activePolicyId', 'updatedAt'])
+        && golfId(d.activePolicyId) && state != null && state.data.publishedAt == request.time
+        && state.data.policyId == d.activePolicyId;
+    }
+
+    function rankingAudienceVisible(teamId, id, audienceId, d) {
+      let team = get(rankingTeamPath(teamId));
+      let state = get(rankingStatePath(teamId, d.seasonId));
+      return team != null && state != null && team.data.activeSeasonId == d.seasonId
+        && state.data.activePublicationId == id && state.data.policyId == d.policyId
+        && ((team.data.rankingVisibility == 'team' && audienceId == 'team' && d.audienceType == 'team')
+          || (team.data.rankingVisibility == 'ownOnly' && d.audienceType == 'player'
+            && d.playerId == request.auth.uid && audienceId == 'p_' + request.auth.uid));
+    }
+
     match /users/{uid} {
       allow get: if self(uid);
       allow create: if self(uid) && validUser(request.resource.data) && createdNow(request.resource.data);
@@ -566,6 +805,53 @@ service cloud.firestore {
 
     match /teams/{teamId} {
       allow get: if active(teamId);
+      allow update: if coach(teamId) && advancesActivePolicy(teamId, request.resource.data);
+
+      match /rankingPolicies/{id} {
+        allow get: if coach(teamId);
+        allow list: if coach(teamId) && bounded();
+        allow create: if coach(teamId) && golfId(id) && validRankingPolicy(request.resource.data)
+          && linkedRankingPolicy(teamId, id, request.resource.data);
+      }
+
+      match /rankingState/{seasonId} {
+        allow get: if coach(teamId) || (active(teamId) && activeSeason(teamId, seasonId, null));
+        allow create, update: if coach(teamId) && activeSeason(teamId, seasonId, null)
+          && validRankingPointer(teamId, seasonId, request.resource.data);
+      }
+
+      match /rankingPublications/{id} {
+        allow get: if coach(teamId);
+        allow list: if coach(teamId) && bounded();
+        allow create: if coach(teamId) && golfId(id) && validRankingPublication(request.resource.data)
+          && hasPreparedRanking(teamId, id, request.resource.data)
+          && linksRankingActivation(teamId, id, request.resource.data);
+
+        match /build/manifest {
+          allow get: if coach(teamId);
+          allow create: if coach(teamId) && golfId(id) && validRankingBuild(teamId, id, request.resource.data);
+          allow update: if coach(teamId) && changedOnly(['cursor'])
+            && advancesRankingBuild(teamId, id, resource.data, request.resource.data);
+        }
+
+        match /teamChunks/{chunkId} {
+          allow get: if coach(teamId);
+          allow create: if coach(teamId) && chunkId.matches('^[012]-[0-4]$')
+            && validRankingChunk(teamId, id, chunkId, request.resource.data);
+        }
+
+        match /teamParts/{partId} {
+          allow get: if coach(teamId);
+          allow create: if coach(teamId) && partId in ['0', '1', '2']
+            && validRankingPart(teamId, id, partId, request.resource.data);
+        }
+
+        match /audiences/{audienceId} {
+          allow get: if coach(teamId)
+            || (active(teamId) && rankingAudienceVisible(teamId, id, audienceId, resource.data));
+          allow create: if coach(teamId) && validRankingAudience(teamId, id, audienceId, request.resource.data);
+        }
+      }
 
       match /seasons/{seasonId} {
         allow get: if active(teamId);

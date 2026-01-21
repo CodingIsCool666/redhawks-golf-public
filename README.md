@@ -8,7 +8,9 @@ qualifier rounds. Players and coaches can compare scores in separate practice,
 tournament and qualifier views. Player stats show a scoring trend and the
 coverage behind hole-by-hole measures. Coaches can choose entrants and confirm
 posted results for tournaments and qualifiers. **Performance** compares players,
-shows the coverage behind team averages and opens the coach ranking preview.
+shows the coverage behind team averages and opens the coach ranking workflow.
+Coaches can review scoring gaps and confirm an immutable ranking publication
+for the audience permitted by team settings.
 **View sample app** opens the original fictional preview without sign-in.
 
 ## Run locally

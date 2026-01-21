@@ -16,6 +16,7 @@ const audit = {
 };
 
 const group = z.enum(["varsity", "jv", "unassigned"]);
+export const rankingVisibilitySchema = z.enum(["coachOnly", "team", "ownOnly"]);
 
 export const userSchema = z.strictObject({
   ...audit,
@@ -42,7 +43,7 @@ export const teamSchema = z.strictObject({
       }
     }),
   activeSeasonId: id.nullable(),
-  rankingVisibility: z.enum(["coachOnly", "team", "ownOnly"]),
+  rankingVisibility: rankingVisibilitySchema,
   activePolicyId: id.nullable(),
 });
 
