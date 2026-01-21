@@ -1,6 +1,7 @@
 import type { Team } from "../../domain/identity/schemas";
 import { RankingInputError, rankSeason } from "../../domain/golf/ranking";
 import type { RankingPolicy } from "../../domain/golf/ranking";
+import { rankingPlayerLimit } from "../../domain/golf/rankingPublication";
 import { localGolfDate, officialRoundId } from "../../domain/golf/values";
 import type { IdentityRepository } from "../identity/repository";
 import type {
@@ -12,7 +13,6 @@ import type {
   PracticeCursor,
 } from "./repositories";
 
-export const maxRankingPlayers = 60;
 export type RankingVisibility = Team["rankingVisibility"];
 
 async function readPages<T, Cursor>(
@@ -191,7 +191,16 @@ export async function loadRankingPreview({
   // Include the official result fields and their revisions. Supplemental cards
   // and the preview timestamp have no effect on the standings.
   const signature = JSON.stringify([
-    policy,
+    {
+      seasonId: policy.seasonId,
+      eligibleKinds: [...policy.eligibleKinds].sort(),
+      length: policy.length,
+      metric: policy.metric,
+      windowSize: policy.windowSize,
+      minimumRounds: policy.minimumRounds,
+      tieDecimals: policy.tieDecimals,
+      groupMode: policy.groupMode,
+    },
     visibility,
     latestContext.team.rankingVisibility,
     context.team.timezone,
@@ -252,6 +261,8 @@ export async function loadRankingPreview({
     policy,
     visibility,
     sourceFingerprint,
+    currentVisibility: latestContext.team.rankingVisibility,
+    activePolicyId: latestContext.team.activePolicyId,
     timeZone: context.team.timezone,
     ranking,
     missingSlots,
@@ -274,7 +285,7 @@ export function previewReadiness(
 ) {
   if (sourceChanged) return "stale";
   if (preview.unreadable > 0) return "unreadable";
-  if (preview.activePlayers > maxRankingPlayers) return "rosterTooLarge";
+  if (preview.activePlayers > rankingPlayerLimit) return "rosterTooLarge";
   if (preview.ranking.rankedCount === 0) return "insufficientScores";
   const requiresReview =
     preview.missingSlots > 0 ||

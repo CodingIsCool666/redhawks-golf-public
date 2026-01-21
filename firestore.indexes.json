@@ -111,6 +111,10 @@
       "fieldPath": "newResult",
       "indexes": []
     },
-    { "collectionGroup": "corrections", "fieldPath": "reason", "indexes": [] }
+    { "collectionGroup": "corrections", "fieldPath": "reason", "indexes": [] },
+    { "collectionGroup": "build", "fieldPath": "playerIds", "indexes": [] },
+    { "collectionGroup": "teamChunks", "fieldPath": "entries", "indexes": [] },
+    { "collectionGroup": "teamParts", "fieldPath": "entries", "indexes": [] },
+    { "collectionGroup": "audiences", "fieldPath": "entries", "indexes": [] }
   ]
 }

@@ -1,18 +1,23 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw } from "lucide-react";
-import { useCallback, useState } from "react";
-import type { FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Check, RefreshCw } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ZodError } from "zod";
 import {
   loadRankingPreview,
-  maxRankingPlayers,
   previewReadiness,
 } from "../../application/golf/rankingPreview";
 import type {
   RankingPreview,
   RankingVisibility,
 } from "../../application/golf/rankingPreview";
+import {
+  RankingPublicationError,
+  publishRanking,
+  rankingVisibilityAllowed,
+} from "../../application/golf/rankingPublisher";
+import type { RankingPublicationStore } from "../../application/golf/rankingPublisher";
 import type {
   EventRepository,
   OfficialRoundRepository,
@@ -24,6 +29,7 @@ import {
   versionRankingPolicy,
 } from "../../domain/golf/ranking";
 import type { RankingPolicy } from "../../domain/golf/ranking";
+import { rankingPlayerLimit } from "../../domain/golf/rankingPublication";
 import "../practice/practice.css";
 import "./rankings.css";
 
@@ -40,6 +46,11 @@ const audiences = {
   ownOnly: "Each player sees their own",
   team: "Active team members",
 };
+const publicationAccess = {
+  coachOnly: "Only coaches can see this snapshot.",
+  ownOnly: "Each player can see their own entry.",
+  team: "Active team members can see these standings.",
+};
 
 type PreviewRequest = {
   action: "calculate" | "check";
@@ -47,16 +58,31 @@ type PreviewRequest = {
   visibility: RankingVisibility;
 };
 
+type PublicationAttempt = {
+  id: string;
+  preview: RankingPreview;
+};
+
+function formatRankingTime(time: number, timeZone: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(time);
+}
+
 export function CoachRankingPreview({
   uid,
   identity,
   events,
   official,
+  store,
 }: {
   uid: string;
   identity: IdentityRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
+  store: RankingPublicationStore;
 }) {
   const [draft, setDraft] = useState<Draft>({
     metric: "normalizedMean",
@@ -70,11 +96,64 @@ export function CoachRankingPreview({
   const [acknowledged, setAcknowledged] = useState(false);
   const [checked, setChecked] = useState(false);
   const [policyError, setPolicyError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const attempt = useRef<PublicationAttempt | null>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const queryClient = useQueryClient();
   const access = useQuery({
     queryKey: ["identity", demoTeamId, uid, "team"],
     queryFn: () => identity.getTeamContext(),
   });
   const seasonId = access.data?.team.activeSeasonId;
+  const publishedKey = ["rankings", demoTeamId, uid, seasonId, "publication"];
+  const latest = useQuery({
+    queryKey: publishedKey,
+    queryFn: () => (seasonId ? store.latestReceipt(seasonId) : null),
+    enabled: !!seasonId,
+  });
+  const publication = useMutation({
+    networkMode: "always",
+    mutationFn: (selected: PublicationAttempt) => {
+      if (!navigator.onLine)
+        throw new Error("Reconnect to publish the ranking.");
+      return publishRanking({
+        uid,
+        publicationId: selected.id,
+        preview: selected.preview,
+        acknowledged,
+        store,
+        loadPreview: () =>
+          loadRankingPreview({
+            policy: selected.preview.policy,
+            visibility: selected.preview.visibility,
+            identity,
+            events,
+            official,
+          }),
+      });
+    },
+    onSuccess(receipt) {
+      setConfirming(false);
+      setChecked(false);
+      setPreview((current) =>
+        current ? { ...current, activePolicyId: receipt.policyId } : current,
+      );
+      queryClient.setQueryData(
+        ["rankings", demoTeamId, uid, receipt.seasonId, "publication"],
+        receipt,
+      );
+    },
+    onError(error) {
+      if (
+        error instanceof RankingInputError ||
+        (error instanceof RankingPublicationError &&
+          ["stale", "conflict", "visibility"].includes(error.code))
+      ) {
+        setSourceChanged(true);
+        setAcknowledged(false);
+      }
+    },
+  });
   const request = useMutation({
     mutationFn: ({ policy, visibility }: PreviewRequest) =>
       loadRankingPreview({ policy, visibility, identity, events, official }),
@@ -84,7 +163,18 @@ export function CoachRankingPreview({
         setSourceChanged(false);
         setAcknowledged(false);
         setChecked(false);
-      } else if (next.sourceFingerprint === preview?.sourceFingerprint) {
+        setConfirming(false);
+        publication.reset();
+        if (
+          attempt.current?.preview.sourceFingerprint !==
+            next.sourceFingerprint ||
+          attempt.current?.preview.activePolicyId !== next.activePolicyId
+        )
+          attempt.current = null;
+      } else if (
+        next.sourceFingerprint === preview?.sourceFingerprint &&
+        next.activePolicyId === preview.activePolicyId
+      ) {
         setPreview(next);
         setSourceChanged(false);
         setChecked(true);
@@ -100,18 +190,41 @@ export function CoachRankingPreview({
       setChecked(false);
     },
   });
+  const busy = request.isPending || publication.isPending;
+  const stale = sourceChanged || seasonId !== preview?.policy.seasonId;
+  const visibilityAllowed =
+    preview !== null &&
+    rankingVisibilityAllowed(
+      preview.visibility,
+      access.data?.team.rankingVisibility ?? preview.currentVisibility,
+    );
+  const alreadyPublished =
+    preview !== null &&
+    latest.data?.sourceFingerprint === preview.sourceFingerprint;
+  const publishReady =
+    preview !== null &&
+    !busy &&
+    !alreadyPublished &&
+    visibilityAllowed &&
+    previewReadiness(preview, stale, acknowledged) === "ready";
+  const focusSection = useCallback((node: HTMLElement | null) => {
+    node?.focus();
+  }, []);
 
   function edit(change: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...change }));
     setPreview(null);
     setAcknowledged(false);
     setPolicyError("");
+    setConfirming(false);
+    attempt.current = null;
     request.reset();
+    publication.reset();
   }
 
   function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!seasonId || request.isPending) return;
+    if (!seasonId || busy) return;
     if (!draft.eligibleKinds.length) {
       setPolicyError("Select at least one round type.");
       return;
@@ -147,6 +260,26 @@ export function CoachRankingPreview({
     }
   }
 
+  function confirmPublication() {
+    if (!preview || !publishReady) return;
+    if (attempt.current === null)
+      attempt.current = { id: crypto.randomUUID(), preview };
+    publication.mutate(attempt.current);
+  }
+
+  function closeConfirmation() {
+    setConfirming(false);
+    publication.reset();
+    requestAnimationFrame(() => reviewButton.current?.focus());
+  }
+
+  const publicationProblem = publication.isError
+    ? publication.error instanceof RankingPublicationError ||
+      publication.error instanceof RankingInputError
+      ? publication.error.message
+      : "Publication couldn’t be confirmed. Check your connection and try again."
+    : null;
+
   return (
     <div className="ranking-workspace">
       <Link className="entry-back" to="/coach/overview">
@@ -178,146 +311,286 @@ export function CoachRankingPreview({
           A ranking preview needs an active season.
         </p>
       )}
-      {seasonId && !access.isError && (
-        <form
-          onSubmit={calculate}
-          className="ranking-policy-form"
-          aria-label="Scoring policy"
+      {seasonId && access.data && !access.isError && (
+        <div
+          className="ranking-last-published"
+          role="group"
+          aria-label="Publication status"
         >
-          <h2>Scoring policy</h2>
-          <p className="entry-hint">
-            Use the latest eligible 18-hole rounds. Lower averages rank higher.
-          </p>
-          <fieldset className="ranking-fields" disabled={request.isPending}>
-            <legend className="sr-only">Ranking settings</legend>
-            <label className="scoring-kind">
-              Ranking metric
-              <select
-                value={draft.metric}
-                onChange={(event) =>
-                  edit({
-                    metric:
-                      event.target.value === "grossMean"
-                        ? "grossMean"
-                        : "normalizedMean",
-                  })
-                }
+          <strong>Last published</strong>
+          {latest.isPending ? (
+            <span role="status">Checking…</span>
+          ) : latest.isError ? (
+            <span>
+              Status unavailable{" "}
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => void latest.refetch()}
               >
-                <option value="normalizedMean">Normalized mean</option>
-                <option value="grossMean">Gross mean</option>
-              </select>
-            </label>
-            <label className="scoring-kind">
-              Latest rounds
-              <input
-                type="number"
-                value={draft.window}
-                min={5}
-                max={30}
-                required
-                onChange={(event) => edit({ window: event.target.value })}
-              />
-            </label>
-            <label className="scoring-kind">
-              Minimum rounds
-              <input
-                type="number"
-                value={draft.minimum}
-                min={1}
-                max={30}
-                required
-                onChange={(event) => edit({ minimum: event.target.value })}
-              />
-            </label>
-            <fieldset className="ranking-kinds">
-              <legend>Eligible rounds</legend>
-              {(["tournament", "qualifier"] as const).map((kind) => (
-                <label key={kind}>
-                  <input
-                    type="checkbox"
-                    checked={draft.eligibleKinds.includes(kind)}
-                    onChange={(event) =>
-                      edit({
-                        eligibleKinds: event.target.checked
-                          ? [...draft.eligibleKinds, kind]
-                          : draft.eligibleKinds.filter(
-                              (entry) => entry !== kind,
-                            ),
-                      })
-                    }
-                  />
-                  {kind === "tournament" ? "Tournaments" : "Qualifiers"}
-                </label>
-              ))}
-            </fieldset>
-            <label className="scoring-kind ranking-audience">
-              Proposed audience
-              <select
-                value={draft.visibility}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  edit({
-                    visibility:
-                      value === "team" || value === "ownOnly"
-                        ? value
-                        : "coachOnly",
-                  });
-                }}
-              >
-                <option value="coachOnly">{audiences.coachOnly}</option>
-                <option value="ownOnly">{audiences.ownOnly}</option>
-                <option value="team">{audiences.team}</option>
-              </select>
-            </label>
-          </fieldset>
-          {policyError && (
-            <p className="identity-error" role="alert">
-              {policyError}
-            </p>
+                Retry
+              </button>
+            </span>
+          ) : latest.data ? (
+            <span>
+              <time dateTime={new Date(latest.data.publishedAt).toISOString()}>
+                {formatRankingTime(
+                  latest.data.publishedAt,
+                  access.data.team.timezone,
+                )}
+              </time>
+              {" · "}
+              {audiences[latest.data.visibility]}
+            </span>
+          ) : (
+            <span>No ranking published this season</span>
           )}
-          <div className="ranking-form-actions">
-            <button
-              type="submit"
-              className="button button-primary"
-              disabled={request.isPending}
+        </div>
+      )}
+      <div className="ranking-review-grid">
+        {seasonId && !access.isError && (
+          <form
+            onSubmit={calculate}
+            className="ranking-policy-form"
+            aria-label="Scoring policy"
+          >
+            <h2>Scoring policy</h2>
+            <p className="entry-hint">
+              Use the latest eligible 18-hole rounds. Lower averages rank
+              higher.
+            </p>
+            <fieldset
+              className="ranking-fields"
+              disabled={busy}
+              aria-describedby={
+                policyError ? "ranking-policy-error" : undefined
+              }
             >
-              {preview ? "Recalculate preview" : "Calculate preview"}
-            </button>
-            {request.isPending && (
-              <p className="entry-hint" role="status">
-                {request.variables?.action === "check"
-                  ? "Checking for scoring changes…"
-                  : "Reading the season’s roster and official scores…"}
+              <legend className="sr-only">Ranking settings</legend>
+              <label className="scoring-kind">
+                Ranking metric
+                <select
+                  value={draft.metric}
+                  onChange={(event) =>
+                    edit({
+                      metric:
+                        event.target.value === "grossMean"
+                          ? "grossMean"
+                          : "normalizedMean",
+                    })
+                  }
+                >
+                  <option value="normalizedMean">Normalized mean</option>
+                  <option value="grossMean">Gross mean</option>
+                </select>
+              </label>
+              <label className="scoring-kind">
+                Latest rounds
+                <input
+                  type="number"
+                  value={draft.window}
+                  min={5}
+                  max={30}
+                  required
+                  onChange={(event) => edit({ window: event.target.value })}
+                />
+              </label>
+              <label className="scoring-kind">
+                Minimum rounds
+                <input
+                  type="number"
+                  value={draft.minimum}
+                  min={1}
+                  max={30}
+                  required
+                  onChange={(event) => edit({ minimum: event.target.value })}
+                />
+              </label>
+              <fieldset className="ranking-kinds">
+                <legend>Eligible rounds</legend>
+                {(["tournament", "qualifier"] as const).map((kind) => (
+                  <label key={kind}>
+                    <input
+                      type="checkbox"
+                      checked={draft.eligibleKinds.includes(kind)}
+                      onChange={(event) =>
+                        edit({
+                          eligibleKinds: event.target.checked
+                            ? [...draft.eligibleKinds, kind]
+                            : draft.eligibleKinds.filter(
+                                (entry) => entry !== kind,
+                              ),
+                        })
+                      }
+                    />
+                    {kind === "tournament" ? "Tournaments" : "Qualifiers"}
+                  </label>
+                ))}
+              </fieldset>
+              <label className="scoring-kind ranking-audience">
+                Proposed audience
+                <select
+                  value={draft.visibility}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    edit({
+                      visibility:
+                        value === "team" || value === "ownOnly"
+                          ? value
+                          : "coachOnly",
+                    });
+                  }}
+                >
+                  <option value="coachOnly">{audiences.coachOnly}</option>
+                  <option value="ownOnly">{audiences.ownOnly}</option>
+                  <option value="team">{audiences.team}</option>
+                </select>
+              </label>
+            </fieldset>
+            {policyError && (
+              <p
+                className="identity-error"
+                id="ranking-policy-error"
+                role="alert"
+              >
+                {policyError}
               </p>
             )}
-          </div>
-        </form>
-      )}
-      {request.isError && (
-        <p className="identity-error" role="alert">
-          {request.error instanceof RankingInputError
-            ? request.error.message
-            : "Ranking data couldn’t be checked. Try calculating the preview again."}
-        </p>
-      )}
-      {preview && (
-        <PreviewResults
-          key={preview.sourceFingerprint}
-          preview={preview}
-          sourceChanged={sourceChanged || seasonId !== preview.policy.seasonId}
-          acknowledged={acknowledged}
-          setAcknowledged={setAcknowledged}
-          checked={checked}
-          busy={request.isPending}
-          checkForChanges={() =>
-            request.mutate({
-              action: "check",
-              policy: preview.policy,
-              visibility: preview.visibility,
-            })
-          }
-        />
-      )}
+            <div className="ranking-form-actions">
+              <button
+                type="submit"
+                className={`button ${preview ? "button-secondary" : "button-primary"}`}
+                disabled={busy}
+              >
+                {preview ? "Recalculate preview" : "Calculate preview"}
+              </button>
+              {request.isPending && (
+                <p className="entry-hint" role="status">
+                  {request.variables?.action === "check"
+                    ? "Checking for scoring changes…"
+                    : "Reading the season’s roster and official scores…"}
+                </p>
+              )}
+            </div>
+            {request.isError && (
+              <p className="identity-error" role="alert">
+                {request.error instanceof RankingInputError
+                  ? request.error.message
+                  : "Ranking data couldn’t be checked. Try calculating the preview again."}
+              </p>
+            )}
+          </form>
+        )}
+        {preview && (
+          <PreviewResults
+            key={preview.sourceFingerprint}
+            preview={preview}
+            sourceChanged={stale}
+            acknowledged={acknowledged}
+            setAcknowledged={setAcknowledged}
+            checked={checked}
+            published={alreadyPublished}
+            busy={busy}
+            checkForChanges={() =>
+              request.mutate({
+                action: "check",
+                policy: preview.policy,
+                visibility: preview.visibility,
+              })
+            }
+          >
+            <div className="ranking-release">
+              {alreadyPublished ? (
+                <p
+                  className="ranking-published"
+                  role="status"
+                  tabIndex={publication.isSuccess ? -1 : undefined}
+                  ref={publication.isSuccess ? focusSection : undefined}
+                >
+                  <Check size={18} aria-hidden="true" />
+                  {publication.isSuccess
+                    ? "Ranking published"
+                    : "These standings are already published"}
+                </p>
+              ) : !visibilityAllowed ? (
+                <p className="entry-hint">
+                  Current team visibility is “
+                  {
+                    audiences[
+                      access.data?.team.rankingVisibility ??
+                        preview.currentVisibility
+                    ]
+                  }
+                  ”.
+                </p>
+              ) : confirming ? (
+                <section
+                  className="ranking-publish-confirm"
+                  aria-labelledby="ranking-publish-title"
+                >
+                  <h3
+                    id="ranking-publish-title"
+                    tabIndex={-1}
+                    ref={focusSection}
+                  >
+                    Publish standings
+                  </h3>
+                  <p>
+                    {publicationAccess[preview.visibility]}
+                    {latest.data && " It will replace the current publication."}
+                  </p>
+                  {acknowledged && (
+                    <p className="entry-hint">
+                      The coverage gaps above will be recorded with this
+                      snapshot.
+                    </p>
+                  )}
+                  <div className="ranking-form-actions">
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={!publishReady}
+                      onClick={confirmPublication}
+                    >
+                      {publication.isPending
+                        ? "Publishing…"
+                        : "Confirm publication"}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={busy}
+                      onClick={closeConfirmation}
+                    >
+                      Keep preview
+                    </button>
+                  </div>
+                  {publication.isPending && (
+                    <p className="entry-hint" role="status">
+                      Checking official scores and saving the snapshot…
+                    </p>
+                  )}
+                  {publicationProblem && (
+                    <p className="identity-error" role="alert">
+                      {publicationProblem}
+                    </p>
+                  )}
+                </section>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  ref={reviewButton}
+                  disabled={!publishReady}
+                  onClick={() => setConfirming(true)}
+                >
+                  Review publication
+                </button>
+              )}
+            </div>
+          </PreviewResults>
+        )}
+      </div>
     </div>
   );
 }
@@ -328,16 +601,20 @@ function PreviewResults({
   acknowledged,
   setAcknowledged,
   checked,
+  published,
   busy,
   checkForChanges,
+  children,
 }: {
   preview: RankingPreview;
   sourceChanged: boolean;
   acknowledged: boolean;
   setAcknowledged: (value: boolean) => void;
   checked: boolean;
+  published: boolean;
   busy: boolean;
   checkForChanges: () => void;
+  children: ReactNode;
 }) {
   const { ranking, policy } = preview;
   const focusHeading = useCallback((heading: HTMLHeadingElement | null) => {
@@ -345,6 +622,7 @@ function PreviewResults({
   }, []);
   const status = previewReadiness(preview, sourceChanged, acknowledged);
   const showAcknowledgment =
+    !published &&
     previewReadiness(preview, sourceChanged, false) === "reviewRequired";
   const notes = [
     ["Missing score slots", preview.missingSlots],
@@ -365,16 +643,12 @@ function PreviewResults({
     stale: "The ranking source needs review. Recalculate the preview.",
     unreadable:
       "Resolve the unreadable or repeated records before publication.",
-    rosterTooLarge: `Publication supports up to ${maxRankingPlayers} active players.`,
+    rosterTooLarge: `Publication supports up to ${rankingPlayerLimit} active players.`,
     insufficientScores: "No player meets the minimum round count yet.",
     reviewRequired: "Review the missing data before publication.",
     ready: "Preview ready for coach review.",
   };
-  const asOf = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: preview.timeZone,
-  }).format(ranking.asOf);
+  const asOf = formatRankingTime(ranking.asOf, preview.timeZone);
   return (
     <section
       className="ranking-results"
@@ -431,16 +705,25 @@ function PreviewResults({
           I reviewed the missing results and ratings in this preview.
         </label>
       )}
-      {!busy && (
+      {!busy && (!published || sourceChanged || checked) && (
         <p className="ranking-status entry-hint" role="status">
-          {checked && !sourceChanged && "Source records match this preview. "}
-          {statusText[status]}
+          {checked && !sourceChanged
+            ? published
+              ? "Source records match this publication."
+              : "Source records match this preview. " + statusText[status]
+            : statusText[status]}
         </p>
       )}
       {ranking.entries.length > 0 && (
         <div className="coach-practice-table ranking-table">
           <table>
             <caption className="sr-only">Coach ranking preview</caption>
+            <colgroup>
+              <col className="ranking-rank-column" />
+              <col />
+              <col className="ranking-mean-column" />
+              <col className="ranking-coverage-column" />
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">Rank</th>
@@ -476,6 +759,7 @@ function PreviewResults({
           </table>
         </div>
       )}
+      {children}
     </section>
   );
 }

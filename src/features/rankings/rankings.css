@@ -13,6 +13,22 @@
   font-weight: 670;
 }
 
+.ranking-last-published {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-block-start: 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-last-published strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
 .ranking-fields {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
@@ -65,6 +81,12 @@
   width: 17px;
   height: 17px;
   accent-color: var(--brand);
+}
+
+.ranking-workspace
+  :is(input, h2[tabindex], h3[tabindex], .ranking-published):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
 }
 
 .ranking-form-actions,
@@ -120,13 +142,28 @@
   margin-block: 9px 13px;
 }
 
-.ranking-table :is(th, td):first-child {
-  width: 56px;
+.ranking-table table {
+  table-layout: fixed;
+}
+
+.ranking-rank-column {
+  width: clamp(48px, 7vw, 66px);
+}
+
+.ranking-mean-column {
+  width: clamp(56px, 13vw, 96px);
+}
+
+.ranking-coverage-column {
+  width: clamp(70px, 17vw, 120px);
+}
+
+.ranking-table.coach-practice-table :is(th, td):first-child {
+  width: auto;
   text-align: start;
 }
 
 .ranking-table :is(th, td):nth-child(2) {
-  width: 48%;
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -134,6 +171,68 @@
 .ranking-table th[scope="row"] .entry-hint {
   display: block;
   font-weight: 500;
+}
+
+.ranking-release {
+  margin-block-start: 16px;
+}
+
+.ranking-publish-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.ranking-publish-confirm h3 {
+  justify-self: start;
+  font-size: 1.025rem;
+  font-weight: 690;
+}
+
+.ranking-publish-confirm p {
+  text-wrap: pretty;
+}
+
+.ranking-publish-confirm .ranking-form-actions {
+  margin-block-start: 4px;
+}
+
+.ranking-published {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--focus);
+  font-weight: 660;
+}
+
+@media (min-width: 1100px) {
+  .ranking-review-grid:has(.ranking-results) {
+    display: grid;
+    grid-template-columns: minmax(295px, 1fr) minmax(0, 1.8fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .ranking-review-grid:has(.ranking-results) .ranking-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ranking-review-grid:has(.ranking-results)
+    .ranking-fields
+    > label:first-of-type,
+  .ranking-review-grid:has(.ranking-results) .ranking-audience {
+    grid-column: 1 / -1;
+  }
+
+  .ranking-results {
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+    padding: 0 0 0 20px;
+  }
 }
 
 @media (max-width: 560px) {
@@ -149,5 +248,9 @@
 
   .ranking-coverage {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ranking-release > .button {
+    width: 100%;
   }
 }

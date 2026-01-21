@@ -20,6 +20,7 @@ import type {
   PracticeRepository,
 } from "../../application/golf/repositories";
 import type { IdentityRepository } from "../../application/identity/repository";
+import type { RankingPublicationStore } from "../../application/golf/rankingPublisher";
 import {
   officialRoundIdSchema,
   practiceIdSchema,
@@ -85,6 +86,7 @@ export function IdentityRoutes({
   practice,
   events,
   official,
+  ranking,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
@@ -92,6 +94,7 @@ export function IdentityRoutes({
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
+  ranking: RankingPublicationStore;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -181,6 +184,7 @@ export function IdentityRoutes({
       practice={practice}
       events={events}
       official={official}
+      ranking={ranking}
     />
   );
 }
@@ -194,6 +198,7 @@ function VerifiedAccess({
   practice,
   events,
   official,
+  ranking,
 }: {
   uid: string;
   returnTo: string | undefined;
@@ -203,6 +208,7 @@ function VerifiedAccess({
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
+  ranking: RankingPublicationStore;
 }) {
   const { state, lastReady, retry } = useIdentityRecord(
     uid,
@@ -228,6 +234,7 @@ function VerifiedAccess({
         practice={practice}
         events={events}
         official={official}
+        ranking={ranking}
         localOnly={localOnly}
       />
     );
@@ -280,6 +287,7 @@ function AuthorizedWorkspace({
   practice,
   events,
   official,
+  ranking,
   localOnly,
 }: {
   member: Member;
@@ -290,6 +298,7 @@ function AuthorizedWorkspace({
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
+  ranking: RankingPublicationStore;
   localOnly: boolean;
 }) {
   const [queryClient] = useState(
@@ -449,6 +458,7 @@ function AuthorizedWorkspace({
                     identity={repository}
                     events={events}
                     official={official}
+                    store={ranking}
                   />
                 </Suspense>
               ) : (
