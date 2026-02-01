@@ -46,6 +46,7 @@ const teamIds = {
 const coach = "ranking-coach-user";
 const player = "ranking-player";
 const teammate = "ranking-teammate";
+const latePlayer = "ranking-late-player";
 const outsider = "ranking-outsider";
 const computedAt = Timestamp.fromMillis(Date.parse("2026-09-29T18:00:00Z"));
 const sourceFingerprint = "0".repeat(64);
@@ -53,7 +54,7 @@ const adapterTeam = "ranking-adapter";
 const apps: FirebaseApp[] = [];
 let environment: RulesTestEnvironment | undefined;
 
-function dbFor(uid: string) {
+function dbFor(uid: string, emailVerified = true) {
   if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080")
     throw new Error("Run through test:rules.");
   const app = initializeApp(
@@ -63,7 +64,7 @@ function dbFor(uid: string) {
   apps.push(app);
   const db = initializeFirestore(app, {});
   connectFirestoreEmulator(db, "127.0.0.1", 8080, {
-    mockUserToken: { sub: uid, email_verified: true },
+    mockUserToken: { sub: uid, email_verified: emailVerified },
   });
   return db;
 }
@@ -111,7 +112,7 @@ beforeAll(async () => {
         endsOn: "2026-11-30",
         status: "active",
       });
-      for (const uid of [coach, player, teammate]) {
+      for (const uid of [coach, player, teammate, latePlayer]) {
         batch.set(doc(team, "members", uid), {
           ...audit,
           uid,
@@ -217,6 +218,7 @@ function activate(
   visibility: Visibility,
   players: number,
   version = 1,
+  sharingMinimum = 5,
 ) {
   const { team, policy, pub, state } = refs(db, teamId, id);
   const batch = writeBatch(db);
@@ -262,10 +264,23 @@ function activate(
     sourceCutoffLabel: "Fictional season records",
   });
   batch.set(state, {
-    schemaVersion: 1,
+    schemaVersion: 2,
     activePublicationId: id,
     policyId: id,
     publishedAt: serverTimestamp(),
+    sharing:
+      visibility === "coachOnly"
+        ? null
+        : {
+            visibility,
+            computedAt,
+            policy: {
+              metric: "grossMean",
+              eligibleKinds: ["tournament"],
+              windowSize: 10,
+              minimumRounds: sharingMinimum,
+            },
+          },
   });
   batch.update(team, { activePolicyId: id, updatedAt: serverTimestamp() });
   return batch.commit();
@@ -333,11 +348,20 @@ it("requires current coaches and a linked atomic publication", async () => {
   expect(
     (await getDocFromServer(playerRefs.state)).get("activePublicationId"),
   ).toBe(id);
+  const playerRead = createRankingPublicationStore(playerDb, team);
+  expect(
+    await playerRead.loadPlayerRanking(season, player, "coachOnly"),
+  ).toEqual({
+    status: "coachOnly",
+  });
   await assertFails(getDocFromServer(playerRefs.pub));
   await assertFails(getDocFromServer(playerRefs.policy));
   await assertFails(getDocFromServer(playerRefs.build));
   await assertFails(getDocFromServer(playerRefs.audience("team")));
   await assertFails(getDocFromServer(playerRefs.audience("coach")));
+  await assertFails(
+    getDocFromServer(refs(dbFor(player, false), team, id).state),
+  );
   expect(
     (await getDocFromServer(coachRefs.audience("coach"))).get("entries"),
   ).toEqual(entries);
@@ -351,6 +375,9 @@ it("keeps own-only audiences private until the last planned player is prepared",
   const viewer = dbFor(player);
   const ownerRefs = refs(owner, team, id);
   const viewerRefs = refs(viewer, team, id);
+  const lateViewer = dbFor(latePlayer);
+  const ownReader = createRankingPublicationStore(viewer, team);
+  const lateReader = createRankingPublicationStore(lateViewer, team);
   const firstEntry = entry(player);
   const secondEntry = entry(teammate, 2);
   const entries = [firstEntry, secondEntry];
@@ -379,11 +406,30 @@ it("keeps own-only audiences private until the last planned player is prepared",
   );
   second.update(ownerRefs.build, { cursor: 2 });
   await assertSucceeds(second.commit());
+  await assertFails(activate(owner, team, id, "ownOnly", 2, 1, 4));
   await assertSucceeds(activate(owner, team, id, "ownOnly", 2));
   expect(
     (await getDocFromServer(viewerRefs.audience("p_" + player))).get("entries"),
   ).toEqual([firstEntry]);
+  expect(
+    await ownReader.loadPlayerRanking(season, player, "ownOnly"),
+  ).toMatchObject({
+    status: "shared",
+    sharing: {
+      visibility: "ownOnly",
+      computedAt: computedAt.toMillis(),
+      policy: { minimumRounds: 5, metric: "grossMean" },
+    },
+    entries: [firstEntry],
+  });
+  expect(
+    await lateReader.loadPlayerRanking(season, latePlayer, "ownOnly"),
+  ).toMatchObject({
+    status: "shared",
+    entries: [],
+  });
   await assertFails(getDocFromServer(viewerRefs.audience("p_" + teammate)));
+  await assertFails(getDocFromServer(viewerRefs.audience("p_" + latePlayer)));
   await assertFails(
     getDocsFromServer(query(collection(viewerRefs.pub, "audiences"), limit(2))),
   );
@@ -400,6 +446,9 @@ it("keeps own-only audiences private until the last planned player is prepared",
   await prepareCoachAudience(replacement, next, entries);
   await assertSucceeds(activate(owner, team, next, "coachOnly", 2, 2));
   await assertFails(getDocFromServer(viewerRefs.audience("p_" + player)));
+  expect(await ownReader.loadPlayerRanking(season, player, "ownOnly")).toEqual({
+    status: "coachOnly",
+  });
   await assertFails(activate(owner, team, id, "ownOnly", 2, 3));
 });
 
@@ -410,6 +459,10 @@ it("validates and publishes sixty team entries through private bounded chunks", 
   const viewer = dbFor(player);
   const ownerRefs = refs(owner, team, id);
   const viewerRefs = refs(viewer, team, id);
+  const reader = createRankingPublicationStore(viewer, team);
+  expect(await reader.loadPlayerRanking(season, player, "team")).toEqual({
+    status: "unpublished",
+  });
   const entries = Array.from({ length: 60 }, (_, index) =>
     entry(index === 0 ? player : "synthetic-" + index, index + 1),
   );
@@ -467,6 +520,14 @@ it("validates and publishes sixty team entries through private bounded chunks", 
   expect(
     (await getDocFromServer(viewerRefs.audience("team"))).get("entries"),
   ).toEqual(entries);
+  expect(await reader.loadPlayerRanking(season, player, "team")).toMatchObject({
+    status: "shared",
+    sharing: {
+      visibility: "team",
+      policy: { eligibleKinds: ["tournament"], windowSize: 10 },
+    },
+    entries,
+  });
   await assertFails(getDocFromServer(viewerRefs.pub));
   await assertFails(
     setDoc(
@@ -580,4 +641,29 @@ it("rechecks a staged snapshot and resumes only the reviewed publication attempt
     },
   });
   expect(confirmedAgain).toEqual(receipt);
+  if (!environment)
+    throw new Error("The Rules test emulator was not initialized.");
+  const savedAt: unknown = (
+    await getDocFromServer(refs(owner, adapterTeam, id).state)
+  ).get("publishedAt");
+  if (!(savedAt instanceof Timestamp))
+    throw new Error("The published timestamp was not acknowledged.");
+  await environment.withSecurityRulesDisabled(async (context) =>
+    setDoc(
+      doc(context.firestore(), "teams", adapterTeam, "rankingState", season),
+      {
+        schemaVersion: 1,
+        activePublicationId: id,
+        policyId: id,
+        publishedAt: savedAt,
+      },
+    ),
+  );
+  expect(await store.latestReceipt(season)).toEqual(receipt);
+  expect(
+    await createRankingPublicationStore(
+      dbFor(player),
+      adapterTeam,
+    ).loadPlayerRanking(season, player, "ownOnly"),
+  ).toEqual({ status: "legacy" });
 });

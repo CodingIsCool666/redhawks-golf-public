@@ -123,9 +123,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     ).toBeVisible();
     await coach.getByRole("button", { name: "Approve " + name }).click();
     await expect(page.getByRole("heading", { name: "My team" })).toBeVisible();
-    await expect(
-      page.getByText("Your coach approved your team access."),
-    ).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByRole("link", { name: "Log a round" })).toBeVisible({
+      timeout: 12_000,
+    });
     await page
       .getByRole("navigation", { name: "Player workspace" })
       .getByRole("link", { name: "Stats" })
@@ -356,9 +356,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(
       page.getByRole("heading", { name: "Access revoked" }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(
-      page.getByText("Your coach approved your team access."),
-    ).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Log a round" })).toHaveCount(
+      0,
+    );
 
     await coach.getByRole("button", { name: "Sign out" }).click();
     await expect(coach.getByRole("heading", { name: "Sign in" })).toBeVisible();

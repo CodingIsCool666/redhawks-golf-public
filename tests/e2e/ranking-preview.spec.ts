@@ -189,4 +189,14 @@ test("coach reviews publication and confirms a durable snapshot", async ({
   await expect(page.getByLabel("Publication status")).toContainText(
     "Coaches only",
   );
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/player/home");
+  await page.getByLabel("Email", { exact: true }).fill("player@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const playerRanking = page.getByRole("region", { name: "Season ranking" });
+  await expect(playerRanking).toContainText(
+    "Season standings are visible to coaches.",
+  );
+  await expect(playerRanking.getByRole("table")).toHaveCount(0);
 });

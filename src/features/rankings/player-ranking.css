@@ -1,0 +1,123 @@
+.player-ranking {
+  margin-block: 22px;
+}
+
+.player-ranking h2 {
+  margin-block-end: 8px;
+  font-size: 1.15rem;
+  font-weight: 690;
+}
+
+.player-ranking-score {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  column-gap: 14px;
+  padding: 12px clamp(12px, 3vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--score-tint);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-ranking-score > div + div {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 14px;
+}
+
+.player-ranking-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.player-ranking-number {
+  font-size: clamp(2rem, 5vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.player-ranking-provisional {
+  font-size: clamp(1rem, 4vw, 1.3rem);
+  font-weight: 700;
+}
+
+.player-ranking-metric {
+  font-size: 1.05rem;
+  font-weight: 680;
+}
+
+.player-ranking-context {
+  display: grid;
+  gap: 3px;
+  margin-block-start: 9px;
+}
+
+.player-ranking-timestamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 16px;
+}
+
+.player-ranking-standings {
+  margin-block-start: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.player-ranking-standings summary {
+  min-height: 44px;
+  padding: 10px 8px;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 670;
+}
+
+.player-ranking-standings summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.player-ranking-standings table {
+  width: 100%;
+  table-layout: fixed;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-ranking-standings :is(th, td) {
+  padding: 8px clamp(6px, 1.5vw, 14px);
+  text-align: end;
+}
+
+.player-ranking-standings :is(th, td):nth-child(-n + 2) {
+  text-align: start;
+}
+
+.player-ranking-standings thead {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.player-ranking-standings tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.player-ranking-standings th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
+.player-ranking-standings th[scope="row"] .entry-hint {
+  display: block;
+  font-weight: 500;
+}
+
+.player-rank-column {
+  width: clamp(42px, 8vw, 64px);
+}
+
+.player-mean-column {
+  width: clamp(54px, 12vw, 100px);
+}
+
+.player-rounds-column {
+  width: clamp(65px, 15vw, 112px);
+}

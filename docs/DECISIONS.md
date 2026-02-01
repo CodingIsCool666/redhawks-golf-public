@@ -91,6 +91,12 @@ For an own-only board, pair each audience creation with one advance of the stagi
 
 Each prepared audience carries the preview computation time. The pointer carries the moment the completed snapshot became visible. Audience rows carry both the eligible round count and the number of rounds used by the policy. Coach-only standings are stored in an audience that only coaches can read. It uses the same bounded staging as the team board. Publishing uses the team's existing visibility permission. A coach-only publication is available under any team setting. A shared board requires the matching team setting. All collections are additive. Rollback can remove publication writes and player audience reads while retaining policy history and staged records.
 
+**ADR-036, 2026-11-30.** A player starts with the active season's ranking pointer. Version 2 adds a nullable `sharing` field. A coach-only publication sets it to null. A shared publication includes its scope, computation time, metric, eligible round types, window and minimum so the player can interpret the approved snapshot in one read. Rules match these fields to the publication and immutable policy in the activation transaction. The pointer contains no names, scores, exclusions or coach audit data.
+
+The player then reads exactly the current team audience or their own audience, as permitted. The active own-only path can return a missing document for a player who joined after the coach published. The app shows a distinct state for that player. Reads use server acknowledgment and in-memory state. The player UI does not load the coach policy, ranking source, or private publication records.
+
+The coach reader accepts the version 1 pointer in existing emulator data. The player view recognizes version 1 as an older publication and the coach can republish it with the new presentation fields. Policy, audience, and publication records keep their version 1 shapes. No production records exist. Rollback in development can use a fresh emulator or restore the prior synthetic snapshot. Archived ranking records need no rewrite.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

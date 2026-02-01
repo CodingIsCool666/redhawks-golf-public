@@ -772,11 +772,23 @@ service cloud.firestore {
     function validRankingPointer(teamId, seasonId, d) {
       let path = publicationPath(teamId, d.activePublicationId);
       let publication = getAfter(path);
-      return exact(d, ['schemaVersion', 'activePublicationId', 'policyId', 'publishedAt'])
-        && d.schemaVersion == 1 && golfId(d.activePublicationId) && d.policyId == d.activePublicationId
+      return exact(d, ['schemaVersion', 'activePublicationId', 'policyId', 'publishedAt', 'sharing'])
+        && d.schemaVersion == 2 && golfId(d.activePublicationId) && d.policyId == d.activePublicationId
         && d.publishedAt == request.time && !exists(path) && publication != null
         && publication.data.seasonId == seasonId && publication.data.policyId == d.policyId
-        && publication.data.publishedAt == request.time;
+        && publication.data.publishedAt == request.time
+        && (publication.data.visibility == 'coachOnly'
+          ? d.sharing == null
+          : validRankingSharing(teamId, d.policyId, d.sharing, publication.data));
+    }
+
+    function validRankingSharing(teamId, policyId, sharing, publication) {
+      let policy = getAfter(rankingPolicyPath(teamId, policyId)).data;
+      return exact(sharing, ['visibility', 'computedAt', 'policy'])
+        && sharing.visibility == publication.visibility && sharing.computedAt == publication.computedAt
+        && exact(sharing.policy, ['metric', 'eligibleKinds', 'windowSize', 'minimumRounds'])
+        && sharing.policy.metric == policy.metric && sharing.policy.eligibleKinds == policy.eligibleKinds
+        && sharing.policy.windowSize == policy.windowSize && sharing.policy.minimumRounds == policy.minimumRounds;
     }
 
     function advancesActivePolicy(teamId, d) {
@@ -786,14 +798,18 @@ service cloud.firestore {
         && state.data.policyId == d.activePolicyId;
     }
 
-    function rankingAudienceVisible(teamId, id, audienceId, d) {
-      let team = get(rankingTeamPath(teamId));
-      let state = get(rankingStatePath(teamId, d.seasonId));
-      return team != null && state != null && team.data.activeSeasonId == d.seasonId
-        && state.data.activePublicationId == id && state.data.policyId == d.policyId
-        && ((team.data.rankingVisibility == 'team' && audienceId == 'team' && d.audienceType == 'team')
-          || (team.data.rankingVisibility == 'ownOnly' && d.audienceType == 'player'
-            && d.playerId == request.auth.uid && audienceId == 'p_' + request.auth.uid));
+    function rankingAudienceVisible(teamId, id, audienceId) {
+      let team = get(rankingTeamPath(teamId)).data;
+      let state = get(rankingStatePath(teamId, team.activeSeasonId)).data;
+      let own = team.rankingVisibility == 'ownOnly' && audienceId == 'p_' + request.auth.uid;
+      return state.activePublicationId == id
+        && (state.schemaVersion == 1
+          || (state.schemaVersion == 2 && state.sharing != null && state.sharing.visibility == team.rankingVisibility))
+        && (resource == null
+          ? (own && state.schemaVersion == 2)
+          : (resource.data.seasonId == team.activeSeasonId && resource.data.policyId == state.policyId
+            && ((team.rankingVisibility == 'team' && audienceId == 'team' && resource.data.audienceType == 'team')
+              || (own && resource.data.audienceType == 'player' && resource.data.playerId == request.auth.uid))));
     }
 
     match /users/{uid} {
@@ -848,7 +864,7 @@ service cloud.firestore {
 
         match /audiences/{audienceId} {
           allow get: if coach(teamId)
-            || (active(teamId) && rankingAudienceVisible(teamId, id, audienceId, resource.data));
+            || (active(teamId) && rankingAudienceVisible(teamId, id, audienceId));
           allow create: if coach(teamId) && validRankingAudience(teamId, id, audienceId, request.resource.data);
         }
       }

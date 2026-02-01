@@ -11,28 +11,40 @@ import {
   trimmedText,
 } from "./values";
 
+const scoringSettings = {
+  eligibleKinds: z
+    .array(eventTypeSchema)
+    .min(1)
+    .max(2)
+    .refine((kinds) => new Set(kinds).size === kinds.length)
+    .readonly(),
+  metric: z.enum(["normalizedMean", "grossMean"]),
+  windowSize: z.int().min(5).max(30),
+  minimumRounds: z.int().positive(),
+};
+
+function validMinimum(policy: { minimumRounds: number; windowSize: number }) {
+  return policy.minimumRounds <= policy.windowSize;
+}
+
+export const rankingPolicySummarySchema = z
+  .strictObject(scoringSettings)
+  .refine(validMinimum);
+
 export const rankingPolicySchema = z
   .strictObject({
+    ...scoringSettings,
     schemaVersion: z.literal(1),
     version: z.int().positive(),
     seasonId: documentIdSchema,
     name: trimmedText(80),
-    eligibleKinds: z
-      .array(eventTypeSchema)
-      .min(1)
-      .max(2)
-      .refine((kinds) => new Set(kinds).size === kinds.length)
-      .readonly(),
     length: z.literal(18),
-    metric: z.enum(["normalizedMean", "grossMean"]),
-    windowSize: z.int().min(5).max(30),
-    minimumRounds: z.int().positive(),
     tieDecimals: z.literal(1),
     groupMode: z.enum(["team", "currentGroup"]),
     createdBy: documentIdSchema,
     createdAt: instantSchema,
   })
-  .refine((policy) => policy.minimumRounds <= policy.windowSize, {
+  .refine(validMinimum, {
     path: ["minimumRounds"],
     message: "The minimum cannot exceed the ranking window.",
   })

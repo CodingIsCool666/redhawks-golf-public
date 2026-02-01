@@ -3,6 +3,7 @@ import {
   displayNameSchema,
   rankingVisibilitySchema,
 } from "../identity/schemas";
+import { rankingPolicySummarySchema } from "./ranking";
 import type { RankingEntry } from "./ranking";
 import { documentIdSchema, instantSchema, trimmedText } from "./values";
 
@@ -148,15 +149,38 @@ export const rankingPublicationSchema = z
         rankingPlayerLimit,
   );
 
+const pointerFields = {
+  activePublicationId: documentIdSchema.nullable(),
+  policyId: documentIdSchema.nullable(),
+  publishedAt: instantSchema.nullable(),
+};
+
+export const rankingSharingSchema = z.strictObject({
+  visibility: z.enum(["ownOnly", "team"]),
+  computedAt: instantSchema,
+  policy: rankingPolicySummarySchema,
+});
+
 export const rankingStateSchema = z
-  .strictObject({
-    schemaVersion: z.literal(1),
-    activePublicationId: documentIdSchema.nullable(),
-    policyId: documentIdSchema.nullable(),
-    publishedAt: instantSchema.nullable(),
-  })
+  .discriminatedUnion("schemaVersion", [
+    z.strictObject({
+      ...pointerFields,
+      schemaVersion: z.literal(1),
+    }),
+    z.strictObject({
+      ...pointerFields,
+      schemaVersion: z.literal(2),
+      sharing: rankingSharingSchema.nullable(),
+    }),
+  ])
   .refine((state) =>
     state.activePublicationId === null
-      ? state.policyId === null && state.publishedAt === null
-      : state.policyId !== null && state.publishedAt !== null,
+      ? state.policyId === null &&
+        state.publishedAt === null &&
+        (state.schemaVersion === 1 || state.sharing === null)
+      : state.policyId === state.activePublicationId &&
+        state.publishedAt !== null &&
+        (state.schemaVersion === 1 ||
+          state.sharing === null ||
+          state.sharing.computedAt <= state.publishedAt),
   );

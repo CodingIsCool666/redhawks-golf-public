@@ -8,9 +8,11 @@ import type {
   OfficialRoundRepository,
   PracticeRepository,
 } from "../../application/golf/repositories";
+import type { PlayerRankingReader } from "../../application/golf/playerRanking";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { localGolfDate } from "../../domain/golf/values";
+import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { AssignedRounds } from "./AssignedRounds";
 import { DraftScore } from "./DraftScore";
 import { PracticeHistory } from "./PracticeHistory";
@@ -30,6 +32,7 @@ export function PracticeRoutes({
   practice,
   official,
   events,
+  ranking,
   localOnly,
 }: {
   uid: string;
@@ -38,6 +41,7 @@ export function PracticeRoutes({
   practice: PracticeRepository;
   official: OfficialRoundRepository;
   events: EventRepository;
+  ranking: PlayerRankingReader;
   localOnly: boolean;
 }) {
   const drafts = useMemo(() => practiceDrafts(uid), [uid]);
@@ -90,21 +94,27 @@ export function PracticeRoutes({
                   </button>
                 </p>
               )}
-              {!localOnly && access.data && (
+              {!localOnly && access.data && !active && (
                 <section
                   className="practice-intro"
                   aria-labelledby="player-team-name"
                 >
                   <div>
                     <h2 id="player-team-name">{access.data.team.name}</h2>
-                    <p>Your coach approved your team access.</p>
-                  </div>
-                  {!active && (
                     <p>Round logging opens when your coach starts a season.</p>
-                  )}
+                  </div>
                 </section>
               )}
               <DraftList uid={uid} drafts={drafts} />
+              {active && (
+                <PlayerSeasonRanking
+                  uid={uid}
+                  seasonId={active.seasonId}
+                  visibility={active.team.rankingVisibility}
+                  timeZone={active.team.timezone}
+                  reader={ranking}
+                />
+              )}
               {active && (
                 <LatestPractice
                   uid={uid}
