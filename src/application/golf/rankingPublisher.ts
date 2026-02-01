@@ -2,6 +2,7 @@ import { versionRankingPolicy } from "../../domain/golf/ranking";
 import type { RankingPolicy } from "../../domain/golf/ranking";
 import type { rankingPublicationSchema } from "../../domain/golf/rankingPublication";
 import type { z } from "zod";
+import type { PlayerRankingReader } from "./playerRanking";
 import { previewReadiness } from "./rankingPreview";
 import type { RankingPreview, RankingVisibility } from "./rankingPreview";
 
@@ -15,7 +16,7 @@ export type RankingRelease = {
   acknowledgedIncomplete: boolean;
 };
 
-export interface RankingPublicationStore {
+export interface RankingPublicationStore extends PlayerRankingReader {
   loadPolicy(id: string): Promise<RankingPolicy | null>;
   latestReceipt(seasonId: string): Promise<PublishedRanking | null>;
   activeReceipt(

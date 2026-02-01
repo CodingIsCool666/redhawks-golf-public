@@ -8,6 +8,8 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import type { DocumentReference, Firestore } from "firebase/firestore";
+import { FirebaseError } from "firebase/app";
+import type { PlayerRanking } from "../../application/golf/playerRanking";
 import {
   RankingPublicationError,
   rankingVisibilityAllowed,
@@ -62,9 +64,12 @@ export function createRankingPublicationStore(
 
   async function loadPointer(seasonId: string) {
     const state = await getConfirmed(stateRef(seasonId));
-    return state.exists()
-      ? rankingStateSchema.parse(timestampFields(state.data(), ["publishedAt"]))
-      : null;
+    if (!state.exists()) return null;
+    const data = timestampFields(state.data(), ["publishedAt"]);
+    if (data?.sharing)
+      data.sharing =
+        timestampFields(data.sharing, ["computedAt"]) ?? data.sharing;
+    return rankingStateSchema.parse(data);
   }
 
   async function loadReceipt(id: string) {
@@ -84,7 +89,9 @@ export function createRankingPublicationStore(
       value.seasonId !== seasonId ||
       pointer?.activePublicationId !== id ||
       pointer.policyId !== value.policyId ||
-      pointer.publishedAt !== value.publishedAt
+      pointer.publishedAt !== value.publishedAt ||
+      (pointer.schemaVersion === 2 &&
+        (pointer.sharing?.visibility ?? "coachOnly") !== value.visibility)
     )
       throw changedPublication();
     return value;
@@ -92,6 +99,69 @@ export function createRankingPublicationStore(
 
   return {
     activeReceipt,
+    async loadPlayerRanking(seasonId, uid, visibility) {
+      type Pointer = Awaited<ReturnType<typeof loadPointer>>;
+      const playerId = documentIdSchema.parse(uid);
+      async function loadAudience(state: Pointer): Promise<PlayerRanking> {
+        if (!state?.activePublicationId || state.publishedAt === null)
+          return { status: "unpublished" };
+        if (visibility === "coachOnly") return { status: "coachOnly" };
+        if (state.schemaVersion === 1) return { status: "legacy" };
+        const { sharing, publishedAt } = state;
+        if (!sharing) return { status: "coachOnly" };
+        if (sharing.visibility !== visibility) return { status: "unpublished" };
+
+        const audienceId = visibility === "team" ? "team" : "p_" + playerId;
+        const ref = doc(
+          publicationRef(state.activePublicationId),
+          "audiences",
+          audienceId,
+        );
+        const snapshot = await getConfirmed(ref);
+        if (!snapshot.exists() && visibility === "ownOnly")
+          return { status: "shared", sharing, publishedAt, entries: [] };
+        const audience = rankingAudienceSchema.parse(
+          timestampFields(snapshot.data(), ["computedAt"]),
+        );
+        if (
+          audience.seasonId !== seasonId ||
+          audience.policyId !== state.policyId ||
+          audience.computedAt !== sharing.computedAt ||
+          audience.entries.some(
+            (entry) =>
+              entry.roundsUsed > sharing.policy.windowSize ||
+              entry.provisional !==
+                entry.roundsUsed < sharing.policy.minimumRounds,
+          ) ||
+          (visibility === "team"
+            ? audience.audienceType !== "team"
+            : audience.audienceType !== "player" ||
+              audience.playerId !== playerId)
+        )
+          throw changedPublication();
+        return {
+          status: "shared",
+          sharing,
+          publishedAt,
+          entries: audience.entries,
+        };
+      }
+
+      const pointer = await loadPointer(seasonId);
+      try {
+        return await loadAudience(pointer);
+      } catch (error) {
+        if (
+          !(error instanceof FirebaseError) ||
+          error.code !== "permission-denied"
+        )
+          throw error;
+        const current = await loadPointer(seasonId);
+        if (current?.activePublicationId === pointer?.activePublicationId)
+          throw error;
+        return loadAudience(current);
+      }
+    },
     async latestReceipt(seasonId) {
       const pointer = await loadPointer(seasonId);
       if (!pointer?.activePublicationId) return null;
@@ -100,7 +170,9 @@ export function createRankingPublicationStore(
         !value ||
         value.seasonId !== seasonId ||
         value.policyId !== pointer.policyId ||
-        value.publishedAt !== pointer.publishedAt
+        value.publishedAt !== pointer.publishedAt ||
+        (pointer.schemaVersion === 2 &&
+          (pointer.sharing?.visibility ?? "coachOnly") !== value.visibility)
       )
         throw changedPublication();
       return value;
@@ -261,11 +333,25 @@ export function createRankingPublicationStore(
           createdAt: serverTimestamp(),
         });
         transaction.set(publication, publicationFields(release));
+        const { visibility, ranking } = release.preview;
         transaction.set(state, {
-          schemaVersion: 1,
+          schemaVersion: 2,
           activePublicationId: id,
           policyId: id,
           publishedAt: serverTimestamp(),
+          sharing:
+            visibility === "coachOnly"
+              ? null
+              : {
+                  visibility,
+                  computedAt: Timestamp.fromMillis(ranking.asOf),
+                  policy: {
+                    metric: policy.metric,
+                    eligibleKinds: policy.eligibleKinds,
+                    windowSize: policy.windowSize,
+                    minimumRounds: policy.minimumRounds,
+                  },
+                },
         });
         transaction.update(team, {
           activePolicyId: id,

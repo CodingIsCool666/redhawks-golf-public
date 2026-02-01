@@ -420,6 +420,7 @@ function AuthorizedWorkspace({
                     practice={practice}
                     official={official}
                     events={events}
+                    ranking={ranking}
                     localOnly={localOnly}
                   />
                 </Suspense>
