@@ -53,6 +53,7 @@ function openRanking(
         seasonId="fictional-season"
         timeZone="America/Chicago"
         reader={reader}
+        showStandings
       />
     </QueryClientProvider>,
   );

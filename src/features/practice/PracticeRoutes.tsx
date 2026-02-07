@@ -54,7 +54,11 @@ export function PracticeRoutes({
   const { pathname } = useLocation();
   const refreshTeam = access.refetch;
   useEffect(() => {
-    if (pathname === "/player/home" && !localOnly) void refreshTeam();
+    if (
+      !localOnly &&
+      (pathname === "/player/home" || pathname === "/player/team")
+    )
+      void refreshTeam();
   }, [pathname, localOnly, refreshTeam]);
   const active =
     !localOnly && access.data?.team.activeSeasonId && access.data.season
@@ -190,6 +194,51 @@ export function PracticeRoutes({
               {!localOnly && access.isSuccess && !active && (
                 <p className="practice-empty">
                   Stats appear when your coach starts a season.
+                </p>
+              )}
+            </>
+          }
+        />
+        <Route
+          path="team"
+          element={
+            <>
+              <header className="practice-heading">
+                <div>
+                  {active && (
+                    <p className="practice-overline">{active.season.name}</p>
+                  )}
+                  <h1>Team</h1>
+                </div>
+              </header>
+              {active && (
+                <PlayerSeasonRanking
+                  uid={uid}
+                  seasonId={active.seasonId}
+                  timeZone={active.team.timezone}
+                  reader={ranking}
+                  showStandings
+                />
+              )}
+              {!localOnly && access.isPending && (
+                <p role="status">Loading your team…</p>
+              )}
+              {!localOnly && access.isError && (
+                <p role="alert">
+                  Team details couldn’t be loaded.{" "}
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => void refreshTeam()}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!localOnly && access.isSuccess && !active && (
+                <p className="practice-empty">
+                  Standings appear when your coach starts a season and publishes
+                  rankings.
                 </p>
               )}
             </>

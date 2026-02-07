@@ -11,7 +11,8 @@ posted results for tournaments and qualifiers. **Performance** compares players,
 shows the coverage behind team averages and opens the coach ranking workflow.
 Coaches can review scoring gaps and confirm an immutable ranking publication
 for the audience permitted by team settings.
-**My team** shows the player's authorized ranking, sample and publication dates.
+**My team** shows the player's authorized rank and sample. **Team** holds the
+published standings, scoring policy and publication dates.
 The coach can withdraw a ranking or change who can see the next publication.
 **View sample app** opens the original fictional preview without sign-in.
 

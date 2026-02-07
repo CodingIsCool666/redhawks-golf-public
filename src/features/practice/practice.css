@@ -893,7 +893,8 @@
     z-index: 3;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     border-top: 1px solid var(--line);
     padding: 6px max(14px, env(safe-area-inset-right))
       max(6px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -906,6 +907,11 @@
 
   .player-navigation .nav-link {
     justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 48px;
+    padding: 5px 4px;
+    font-size: 0.75rem;
   }
 
   .entry-continue {

@@ -18,11 +18,13 @@ export function PlayerSeasonRanking({
   seasonId,
   timeZone,
   reader,
+  showStandings = false,
 }: {
   uid: string;
   seasonId: string;
   timeZone: string;
   reader: PlayerRankingReader;
+  showStandings?: boolean;
 }) {
   const ranking = useQuery({
     queryKey: ["rankings", demoTeamId, uid, seasonId, "player"],
@@ -50,7 +52,12 @@ export function PlayerSeasonRanking({
           </button>
         </p>
       ) : (
-        <RankingSnapshot ranking={ranking.data} uid={uid} timeZone={timeZone} />
+        <RankingSnapshot
+          ranking={ranking.data}
+          uid={uid}
+          timeZone={timeZone}
+          showStandings={showStandings}
+        />
       )}
     </section>
   );
@@ -60,10 +67,12 @@ function RankingSnapshot({
   ranking,
   uid,
   timeZone,
+  showStandings,
 }: {
   ranking: PlayerRanking;
   uid: string;
   timeZone: string;
+  showStandings: boolean;
 }) {
   if (ranking.status !== "shared")
     return <p className="entry-hint">{rankingMessage[ranking.status]}</p>;
@@ -130,24 +139,30 @@ function RankingSnapshot({
               {formatTime.format(computed)}
             </time>
           </p>
-          <p>
-            Published{" "}
-            <time dateTime={published.toISOString()}>
-              {formatTime.format(published)}
-            </time>
-          </p>
+          {showStandings && (
+            <p>
+              Published{" "}
+              <time dateTime={published.toISOString()}>
+                {formatTime.format(published)}
+              </time>
+            </p>
+          )}
         </div>
-        <p>
-          18-hole {policy.eligibleKinds.join(" and ")} results · Latest{" "}
-          {policy.windowSize} · {policy.minimumRounds} to rank
-        </p>
-        <p>
-          {policy.metric === "normalizedMean"
-            ? "Normalized mean uses the played tee’s rating and slope."
-            : "Gross mean averages strokes on the course and tees played."}
-        </p>
+        {showStandings && (
+          <>
+            <p>
+              18-hole {policy.eligibleKinds.join(" and ")} results · Latest{" "}
+              {policy.windowSize} · {policy.minimumRounds} to rank
+            </p>
+            <p>
+              {policy.metric === "normalizedMean"
+                ? "Normalized mean uses the played tee’s rating and slope."
+                : "Gross mean averages strokes on the course and tees played."}
+            </p>
+          </>
+        )}
       </div>
-      {sharing.visibility === "team" && (
+      {showStandings && sharing.visibility === "team" && (
         <details className="player-ranking-standings">
           <summary>Team standings</summary>
           <table>

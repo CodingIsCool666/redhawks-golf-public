@@ -1,6 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:4173";
+const rankingFlow = "**/ranking-flow.spec.ts";
+const desktop = {
+  ...devices["Desktop Chrome"],
+  viewport: { width: 1440, height: 900 },
+};
+const phone = { ...devices["iPhone 13"] };
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -16,12 +22,24 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1440, height: 900 },
-      },
+      use: desktop,
+      testIgnore: rankingFlow,
     },
-    { name: "webkit", use: { ...devices["iPhone 13"] } },
+    { name: "webkit", use: phone, testIgnore: rankingFlow },
+    // Publication tests for E04 use the same fictional team. Run their
+    // mutations after the other browser projects and one browser at a time.
+    {
+      name: "ranking-chromium",
+      use: desktop,
+      testMatch: rankingFlow,
+      dependencies: ["chromium", "webkit"],
+    },
+    {
+      name: "ranking-webkit",
+      use: phone,
+      testMatch: rankingFlow,
+      dependencies: ["ranking-chromium"],
+    },
   ],
   webServer: {
     command: "npm run preview -- --bypass-lock",
