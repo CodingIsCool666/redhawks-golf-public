@@ -15,6 +15,7 @@ import {
 import type { Firestore } from "firebase/firestore";
 import type { z } from "zod";
 import { demoTeamId } from "../../application/identity/repository";
+import { unpublishedRankingState } from "../../domain/golf/rankingPublication";
 import type {
   IdentityRead,
   IdentityRepository,
@@ -285,7 +286,9 @@ export function createIdentityRepository(db: Firestore): IdentityRepository {
           rosterSchema,
           true,
         );
+        const team = readIdentity(await transaction.get(teamRef), teamSchema);
         if (
+          !team ||
           member?.role !== "player" ||
           member.status !== "active" ||
           !roster?.active
@@ -302,6 +305,12 @@ export function createIdentityRepository(db: Firestore): IdentityRepository {
           active: false,
           updatedAt: serverTimestamp(),
         });
+        transaction.update(teamRef, { updatedAt: serverTimestamp() });
+        if (team.activeSeasonId)
+          transaction.set(
+            recordRef("rankingState", team.activeSeasonId),
+            unpublishedRankingState,
+          );
       });
     },
   };

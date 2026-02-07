@@ -30,6 +30,10 @@ import {
 } from "../../domain/golf/ranking";
 import type { RankingPolicy } from "../../domain/golf/ranking";
 import { rankingPlayerLimit } from "../../domain/golf/rankingPublication";
+import {
+  RankingAccessSettings,
+  rankingVisibilityLabels as audiences,
+} from "./RankingAccessSettings";
 import "../practice/practice.css";
 import "./rankings.css";
 
@@ -41,11 +45,6 @@ type Draft = {
   visibility: RankingVisibility;
 };
 
-const audiences = {
-  coachOnly: "Coaches only",
-  ownOnly: "Each player sees their own",
-  team: "Active team members",
-};
 const publicationAccess = {
   coachOnly: "Only coaches can see this snapshot.",
   ownOnly: "Each player can see their own entry.",
@@ -97,6 +96,7 @@ export function CoachRankingPreview({
   const [checked, setChecked] = useState(false);
   const [policyError, setPolicyError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [settingsBusy, setSettingsBusy] = useState(false);
   const attempt = useRef<PublicationAttempt | null>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const queryClient = useQueryClient();
@@ -110,6 +110,31 @@ export function CoachRankingPreview({
     queryKey: publishedKey,
     queryFn: () => (seasonId ? store.latestReceipt(seasonId) : null),
     enabled: !!seasonId,
+  });
+  const receipt = latest.data;
+  const freshness = useQuery({
+    queryKey: ["rankings", demoTeamId, uid, receipt?.policyId, "source-status"],
+    enabled: !!receipt && !latest.isError,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      if (!receipt) return null;
+      const policy = await store.loadPolicy(receipt.policyId);
+      if (!policy || policy.seasonId !== receipt.seasonId)
+        throw new RankingPublicationError(
+          "conflict",
+          "The published policy couldn’t be read.",
+        );
+      const current = await loadRankingPreview({
+        policy,
+        visibility: receipt.visibility,
+        identity,
+        events,
+        official,
+      });
+      return current.sourceFingerprint === receipt.sourceFingerprint
+        ? "current"
+        : "changed";
+    },
   });
   const publication = useMutation({
     networkMode: "always",
@@ -136,12 +161,19 @@ export function CoachRankingPreview({
       setConfirming(false);
       setChecked(false);
       setPreview((current) =>
-        current ? { ...current, activePolicyId: receipt.policyId } : current,
+        current
+          ? {
+              ...current,
+              activePolicyId: receipt.policyId,
+              teamUpdatedAt: receipt.publishedAt,
+            }
+          : current,
       );
       queryClient.setQueryData(
         ["rankings", demoTeamId, uid, receipt.seasonId, "publication"],
         receipt,
       );
+      void access.refetch();
     },
     onError(error) {
       if (
@@ -168,12 +200,14 @@ export function CoachRankingPreview({
         if (
           attempt.current?.preview.sourceFingerprint !==
             next.sourceFingerprint ||
-          attempt.current?.preview.activePolicyId !== next.activePolicyId
+          attempt.current?.preview.activePolicyId !== next.activePolicyId ||
+          attempt.current?.preview.teamUpdatedAt !== next.teamUpdatedAt
         )
           attempt.current = null;
       } else if (
         next.sourceFingerprint === preview?.sourceFingerprint &&
-        next.activePolicyId === preview.activePolicyId
+        next.activePolicyId === preview.activePolicyId &&
+        next.teamUpdatedAt === preview.teamUpdatedAt
       ) {
         setPreview(next);
         setSourceChanged(false);
@@ -190,8 +224,13 @@ export function CoachRankingPreview({
       setChecked(false);
     },
   });
-  const busy = request.isPending || publication.isPending;
-  const stale = sourceChanged || seasonId !== preview?.policy.seasonId;
+  const busy = request.isPending || publication.isPending || settingsBusy;
+  const stale =
+    sourceChanged ||
+    seasonId !== preview?.policy.seasonId ||
+    (!!preview &&
+      !!access.data &&
+      access.data.team.updatedAt > preview.teamUpdatedAt);
   const visibilityAllowed =
     preview !== null &&
     rankingVisibilityAllowed(
@@ -273,6 +312,18 @@ export function CoachRankingPreview({
     requestAnimationFrame(() => reviewButton.current?.focus());
   }
 
+  async function refreshRankingSettings() {
+    setPreview(null);
+    setAcknowledged(false);
+    setChecked(false);
+    setConfirming(false);
+    setPolicyError("");
+    attempt.current = null;
+    publication.reset();
+    request.reset();
+    await Promise.all([access.refetch(), latest.refetch()]);
+  }
+
   const publicationProblem = publication.isError
     ? publication.error instanceof RankingPublicationError ||
       publication.error instanceof RankingInputError
@@ -331,21 +382,61 @@ export function CoachRankingPreview({
                 Retry
               </button>
             </span>
-          ) : latest.data ? (
+          ) : receipt ? (
             <span>
-              <time dateTime={new Date(latest.data.publishedAt).toISOString()}>
+              <time dateTime={new Date(receipt.publishedAt).toISOString()}>
                 {formatRankingTime(
-                  latest.data.publishedAt,
+                  receipt.publishedAt,
                   access.data.team.timezone,
                 )}
               </time>
               {" · "}
-              {audiences[latest.data.visibility]}
+              {audiences[receipt.visibility]}
+              {" · "}
+              <span
+                role="status"
+                className={
+                  freshness.data === "changed" && !freshness.isFetching
+                    ? "ranking-source-changed"
+                    : undefined
+                }
+              >
+                {freshness.isFetching || freshness.isPending
+                  ? "Checking source records…"
+                  : freshness.isError
+                    ? "Source check unavailable"
+                    : freshness.data === "current"
+                      ? "Matches current records"
+                      : "Source changed. Recalculate to update."}
+              </span>
+              {freshness.isError && (
+                <button
+                  type="button"
+                  className="text-link ranking-source-retry"
+                  onClick={() => void freshness.refetch()}
+                >
+                  Retry source check
+                </button>
+              )}
             </span>
           ) : (
-            <span>No ranking published this season</span>
+            <span>No active publication this season</span>
           )}
         </div>
+      )}
+      {access.data && !access.isError && (
+        <RankingAccessSettings
+          uid={uid}
+          team={access.data.team}
+          season={access.data.season}
+          publication={latest.isError ? null : receipt}
+          store={store}
+          disabled={
+            request.isPending || publication.isPending || access.isFetching
+          }
+          onBusyChange={setSettingsBusy}
+          refresh={refreshRankingSettings}
+        />
       )}
       <div className="ranking-review-grid">
         {seasonId && !access.isError && (

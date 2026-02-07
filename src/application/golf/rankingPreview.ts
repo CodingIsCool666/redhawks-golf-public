@@ -134,6 +134,10 @@ export async function loadRankingPreview({
     throw new RankingInputError(
       "The active season changed. Reopen the preview.",
     );
+  if (context.team.updatedAt !== latestContext.team.updatedAt)
+    throw new RankingInputError(
+      "Team access or publication changed. Calculate the preview again.",
+    );
   const asOf = now().getTime();
   if (localGolfDate(new Date(asOf), context.team.timezone) !== playedThrough)
     throw new RankingInputError(
@@ -141,12 +145,13 @@ export async function loadRankingPreview({
     );
   const roster = rosterPage.records;
   const slots = slotPages.flatMap((page) => page.records);
+  const playedSlots = slots.filter((slot) => slot.playedOn <= playedThrough);
   const ranking = rankSeason(
     { ...context.season, id: policy.seasonId },
     policy,
     {
       roster,
-      rounds: slots.filter((slot) => slot.playedOn <= playedThrough),
+      rounds: playedSlots,
       events: eventById,
       eventRounds: eventRoundById,
       asOf,
@@ -206,7 +211,6 @@ export async function loadRankingPreview({
     context.team.timezone,
     context.season.startsOn,
     context.season.endsOn,
-    playedThrough,
     sortTuples(
       roster
         .filter((player) => player.active)
@@ -216,7 +220,7 @@ export async function loadRankingPreview({
       seasonEvents.map((event) => [event.id, event.type, event.status]),
     ),
     sortTuples(
-      allRounds.map((round) => [
+      roundsForCoverage.map((round) => [
         round.id,
         round.eventId,
         round.status,
@@ -233,14 +237,16 @@ export async function loadRankingPreview({
       ]),
     ),
     sortTuples(
-      slots.map((slot) => [
+      playedSlots.map((slot) => [
         slot.id,
         slot.resultRevision,
         slot.resultUpdatedAt,
+        slot.resultUpdatedAt <= asOf,
         slot.playedOn,
         slot.result.outcome,
         slot.result.grossScore,
         slot.result.confirmedAt,
+        slot.result.confirmedAt !== null && slot.result.confirmedAt <= asOf,
         slot.result.confirmedBy,
         slot.result.source,
         slot.courseSnapshot.length,
@@ -263,6 +269,7 @@ export async function loadRankingPreview({
     sourceFingerprint,
     currentVisibility: latestContext.team.rankingVisibility,
     activePolicyId: latestContext.team.activePolicyId,
+    teamUpdatedAt: latestContext.team.updatedAt,
     timeZone: context.team.timezone,
     ranking,
     missingSlots,

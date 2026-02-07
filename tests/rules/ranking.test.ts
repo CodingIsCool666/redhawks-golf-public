@@ -34,8 +34,11 @@ import {
   rankingChunkSize,
   rankingChunksPerPart,
   rankingPartCount,
+  unpublishedRankingState,
 } from "../../src/domain/golf/rankingPublication";
+import { teamSchema } from "../../src/domain/identity/schemas";
 import { createRankingPublicationStore } from "../../src/infrastructure/firebase/rankingPublicationStore";
+import { timestampFields } from "../../src/infrastructure/firebase/timestamps";
 
 const season = "ranking-season";
 const teamIds = {
@@ -51,6 +54,10 @@ const outsider = "ranking-outsider";
 const computedAt = Timestamp.fromMillis(Date.parse("2026-09-29T18:00:00Z"));
 const sourceFingerprint = "0".repeat(64);
 const adapterTeam = "ranking-adapter";
+const privacyTeam = "ranking-privacy";
+const revocationTeam = "ranking-revocation";
+const seasonTeam = "ranking-season-switch";
+const nextSeason = "ranking-next-season";
 const apps: FirebaseApp[] = [];
 let environment: RulesTestEnvironment | undefined;
 
@@ -95,10 +102,14 @@ beforeAll(async () => {
     for (const [visibility, id] of [
       ...Object.entries(teamIds),
       ["ownOnly", adapterTeam],
+      ["team", privacyTeam],
+      ["team", revocationTeam],
+      ["team", seasonTeam],
     ] as const) {
       const team = doc(db, "teams", id);
       batch.set(team, {
         ...audit,
+        updatedAt: computedAt,
         name: "Fictional Ranking Team",
         timezone: "America/Chicago",
         activeSeasonId: season,
@@ -112,6 +123,14 @@ beforeAll(async () => {
         endsOn: "2026-11-30",
         status: "active",
       });
+      if (id === seasonTeam)
+        batch.set(doc(team, "seasons", nextSeason), {
+          ...audit,
+          name: "Fictional spring season",
+          startsOn: "2027-02-01",
+          endsOn: "2027-05-30",
+          status: "active",
+        });
       for (const uid of [coach, player, teammate, latePlayer]) {
         batch.set(doc(team, "members", uid), {
           ...audit,
@@ -124,6 +143,15 @@ beforeAll(async () => {
           revokedBy: null,
           revokedAt: null,
         });
+        if (uid !== coach) {
+          batch.set(doc(team, "roster", uid), {
+            ...audit,
+            uid,
+            displayName: "Sample " + uid,
+            group: "unassigned",
+            active: true,
+          });
+        }
       }
     }
     batch.set(doc(db, "teams", "ranking-other-team", "members", outsider), {
@@ -180,9 +208,10 @@ function begin(
   id: string,
   visibility: Visibility,
   entries: RankingAudienceEntry[],
+  teamUpdatedAt = computedAt,
 ) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     seasonId: season,
     policyId: id,
     computedAt,
@@ -192,6 +221,7 @@ function begin(
     createdAt: serverTimestamp(),
     createdBy: coach,
     sourceFingerprint,
+    teamUpdatedAt,
   };
 }
 
@@ -286,10 +316,11 @@ function activate(
   return batch.commit();
 }
 
-async function prepareCoachAudience(
+async function prepareFullAudience(
   owner: ReturnType<typeof refs>,
   id: string,
   entries: RankingAudienceEntry[],
+  scope: "coach" | "team" = "coach",
 ) {
   for (let index = 0; index < rankingChunkCount; index += 1) {
     const start = index * rankingChunkSize;
@@ -311,9 +342,9 @@ async function prepareCoachAudience(
     );
   }
   await assertSucceeds(
-    setDoc(owner.audience("coach"), {
+    setDoc(owner.audience(scope), {
       ...audience(id, entries),
-      audienceType: "coach",
+      audienceType: scope,
     }),
   );
 }
@@ -343,15 +374,13 @@ it("requires current coaches and a linked atomic publication", async () => {
   );
   await assertFails(activate(owner, team, id, "coachOnly", 1));
   await assertFails(setDoc(coachRefs.audience("team"), audience(id, entries)));
-  await prepareCoachAudience(coachRefs, id, entries);
+  await prepareFullAudience(coachRefs, id, entries);
   await assertSucceeds(activate(owner, team, id, "coachOnly", 1));
   expect(
     (await getDocFromServer(playerRefs.state)).get("activePublicationId"),
   ).toBe(id);
   const playerRead = createRankingPublicationStore(playerDb, team);
-  expect(
-    await playerRead.loadPlayerRanking(season, player, "coachOnly"),
-  ).toEqual({
+  expect(await playerRead.loadPlayerRanking(season, player)).toEqual({
     status: "coachOnly",
   });
   await assertFails(getDocFromServer(playerRefs.pub));
@@ -411,9 +440,7 @@ it("keeps own-only audiences private until the last planned player is prepared",
   expect(
     (await getDocFromServer(viewerRefs.audience("p_" + player))).get("entries"),
   ).toEqual([firstEntry]);
-  expect(
-    await ownReader.loadPlayerRanking(season, player, "ownOnly"),
-  ).toMatchObject({
+  expect(await ownReader.loadPlayerRanking(season, player)).toMatchObject({
     status: "shared",
     sharing: {
       visibility: "ownOnly",
@@ -422,9 +449,7 @@ it("keeps own-only audiences private until the last planned player is prepared",
     },
     entries: [firstEntry],
   });
-  expect(
-    await lateReader.loadPlayerRanking(season, latePlayer, "ownOnly"),
-  ).toMatchObject({
+  expect(await lateReader.loadPlayerRanking(season, latePlayer)).toMatchObject({
     status: "shared",
     entries: [],
   });
@@ -440,13 +465,18 @@ it("keeps own-only audiences private until the last planned player is prepared",
 
   const next = "coach-replacement";
   const replacement = refs(owner, team, next);
-  await assertSucceeds(
-    setDoc(replacement.build, begin(next, "coachOnly", entries)),
+  const revisedAt: unknown = (await getDocFromServer(replacement.team)).get(
+    "updatedAt",
   );
-  await prepareCoachAudience(replacement, next, entries);
+  if (!(revisedAt instanceof Timestamp))
+    throw new Error("The publication did not update the team audit time.");
+  await assertSucceeds(
+    setDoc(replacement.build, begin(next, "coachOnly", entries, revisedAt)),
+  );
+  await prepareFullAudience(replacement, next, entries);
   await assertSucceeds(activate(owner, team, next, "coachOnly", 2, 2));
   await assertFails(getDocFromServer(viewerRefs.audience("p_" + player)));
-  expect(await ownReader.loadPlayerRanking(season, player, "ownOnly")).toEqual({
+  expect(await ownReader.loadPlayerRanking(season, player)).toEqual({
     status: "coachOnly",
   });
   await assertFails(activate(owner, team, id, "ownOnly", 2, 3));
@@ -460,7 +490,7 @@ it("validates and publishes sixty team entries through private bounded chunks", 
   const ownerRefs = refs(owner, team, id);
   const viewerRefs = refs(viewer, team, id);
   const reader = createRankingPublicationStore(viewer, team);
-  expect(await reader.loadPlayerRanking(season, player, "team")).toEqual({
+  expect(await reader.loadPlayerRanking(season, player)).toEqual({
     status: "unpublished",
   });
   const entries = Array.from({ length: 60 }, (_, index) =>
@@ -520,7 +550,7 @@ it("validates and publishes sixty team entries through private bounded chunks", 
   expect(
     (await getDocFromServer(viewerRefs.audience("team"))).get("entries"),
   ).toEqual(entries);
-  expect(await reader.loadPlayerRanking(season, player, "team")).toMatchObject({
+  expect(await reader.loadPlayerRanking(season, player)).toMatchObject({
     status: "shared",
     sharing: {
       visibility: "team",
@@ -562,6 +592,7 @@ it("rechecks a staged snapshot and resumes only the reviewed publication attempt
     currentVisibility: "ownOnly",
     sourceFingerprint,
     activePolicyId: null,
+    teamUpdatedAt: computedAt.toMillis(),
     timeZone: "America/Chicago",
     ranking: {
       asOf: computedAt.toMillis(),
@@ -664,6 +695,153 @@ it("rechecks a staged snapshot and resumes only the reviewed publication attempt
     await createRankingPublicationStore(
       dbFor(player),
       adapterTeam,
-    ).loadPlayerRanking(season, player, "ownOnly"),
+    ).loadPlayerRanking(season, player),
   ).toEqual({ status: "legacy" });
+});
+
+async function activeTeamBoard(db: Firestore, teamId: string, id: string) {
+  const board = refs(db, teamId, id);
+  const entries = [entry(player), entry(teammate, 2)];
+  await assertSucceeds(setDoc(board.build, begin(id, "team", entries)));
+  await prepareFullAudience(board, id, entries, "team");
+  await assertSucceeds(activate(db, teamId, id, "team", entries.length));
+  return board;
+}
+
+async function readTeam(board: ReturnType<typeof refs>) {
+  const snapshot = await getDocFromServer(board.team);
+  return teamSchema.parse(
+    timestampFields(snapshot.data(), ["createdAt", "updatedAt"]),
+  );
+}
+
+it("narrows visibility only with an atomic withdrawal and preserves the historical receipt", async () => {
+  const db = dbFor(coach);
+  const id = "team-before-privacy-change";
+  const board = await activeTeamBoard(db, privacyTeam, id);
+  const viewer = dbFor(player);
+  const viewerRefs = refs(viewer, privacyTeam, id);
+  const store = createRankingPublicationStore(db, privacyTeam);
+  const expected = await readTeam(board);
+  await assertSucceeds(getDocFromServer(viewerRefs.audience("team")));
+  await assertFails(
+    updateDoc(board.team, {
+      rankingVisibility: "ownOnly",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(setDoc(board.state, unpublishedRankingState));
+  await assertFails(
+    createRankingPublicationStore(viewer, privacyTeam).changeSettings(
+      { kind: "visibility", visibility: "ownOnly" },
+      expected,
+    ),
+  );
+  await store.changeSettings(
+    { kind: "visibility", visibility: "ownOnly" },
+    expected,
+  );
+  await assertFails(getDocFromServer(viewerRefs.audience("team")));
+  expect((await readTeam(board)).rankingVisibility).toBe("ownOnly");
+  expect((await readTeam(board)).activePolicyId).toBe(id);
+  expect((await getDocFromServer(board.pub)).exists()).toBe(true);
+  expect(await store.latestReceipt(season)).toBeNull();
+  await expect(
+    store.changeSettings({ kind: "visibility", visibility: "team" }, expected),
+  ).rejects.toMatchObject({ code: "conflict" });
+});
+
+it("revocation clears a shared snapshot and invalidates a previously prepared replacement", async () => {
+  const db = dbFor(coach);
+  const id = "team-before-revocation";
+  const board = await activeTeamBoard(db, revocationTeam, id);
+  const next = "team-prepared-before-revocation";
+  const prepared = refs(db, revocationTeam, next);
+  const time: unknown = (await getDocFromServer(board.team)).get("updatedAt");
+  if (!(time instanceof Timestamp))
+    throw new Error("The team audit time was unavailable.");
+  const replacementRows = [entry(player), entry(teammate, 2)];
+  await assertSucceeds(
+    setDoc(prepared.build, begin(next, "team", replacementRows, time)),
+  );
+  await prepareFullAudience(prepared, next, replacementRows, "team");
+
+  function revoke(clearRanking: boolean) {
+    const batch = writeBatch(db);
+    batch.update(doc(board.team, "members", teammate), {
+      status: "revoked",
+      revokedAt: serverTimestamp(),
+      revokedBy: coach,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(board.team, "roster", teammate), {
+      active: false,
+      updatedAt: serverTimestamp(),
+    });
+    if (clearRanking) {
+      batch.update(board.team, { updatedAt: serverTimestamp() });
+      batch.set(board.state, unpublishedRankingState);
+    }
+    return batch.commit();
+  }
+
+  const viewerRefs = refs(dbFor(player), revocationTeam, id);
+  await assertSucceeds(getDocFromServer(viewerRefs.audience("team")));
+  await assertFails(revoke(false));
+  await assertSucceeds(revoke(true));
+  await assertFails(getDocFromServer(viewerRefs.audience("team")));
+  await assertFails(
+    getDocFromServer(refs(dbFor(teammate), revocationTeam, id).state),
+  );
+  await assertFails(activate(db, revocationTeam, next, "team", 2, 2));
+});
+
+it("switches to the next season only with both pointers cleared", async () => {
+  const db = dbFor(coach);
+  const id = "team-before-season-switch";
+  const board = await activeTeamBoard(db, seasonTeam, id);
+  const viewer = dbFor(player);
+  const viewerRefs = refs(viewer, seasonTeam, id);
+  const store = createRankingPublicationStore(db, seasonTeam);
+  const expected = await readTeam(board);
+  expect(await store.nextSeason("2026-11-30")).toMatchObject({
+    id: nextSeason,
+  });
+  await assertSucceeds(getDocFromServer(viewerRefs.audience("team")));
+
+  const partial = writeBatch(db);
+  partial.update(board.team, {
+    activeSeasonId: nextSeason,
+    updatedAt: serverTimestamp(),
+  });
+  partial.set(
+    doc(board.team, "rankingState", nextSeason),
+    unpublishedRankingState,
+  );
+  await assertFails(partial.commit());
+  await store.changeSettings(
+    { kind: "season", seasonId: nextSeason },
+    expected,
+  );
+  await assertFails(getDocFromServer(viewerRefs.state));
+  await assertFails(getDocFromServer(viewerRefs.audience("team")));
+  expect((await getDocFromServer(board.pub)).exists()).toBe(true);
+  expect(
+    await createRankingPublicationStore(viewer, seasonTeam).loadPlayerRanking(
+      nextSeason,
+      player,
+    ),
+  ).toEqual({ status: "unpublished" });
+
+  const obsolete = writeBatch(db);
+  obsolete.update(board.team, {
+    activeSeasonId: season,
+    updatedAt: serverTimestamp(),
+  });
+  obsolete.set(board.state, unpublishedRankingState);
+  obsolete.set(
+    doc(board.team, "rankingState", nextSeason),
+    unpublishedRankingState,
+  );
+  await assertFails(obsolete.commit());
 });

@@ -700,6 +700,11 @@ h2 {
   gap: 8px 12px;
 }
 
+.access-revoke-review {
+  display: grid;
+  gap: 8px;
+}
+
 .identity-actions,
 .identity-links {
   margin-top: 14px;

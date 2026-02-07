@@ -3,7 +3,6 @@ import type {
   RankingAudienceEntry,
   rankingSharingSchema,
 } from "../../domain/golf/rankingPublication";
-import type { Team } from "../../domain/identity/schemas";
 
 export type PlayerRanking =
   | { status: "unpublished" | "coachOnly" | "legacy" }
@@ -15,9 +14,5 @@ export type PlayerRanking =
     };
 
 export interface PlayerRankingReader {
-  loadPlayerRanking(
-    seasonId: string,
-    uid: string,
-    visibility: Team["rankingVisibility"],
-  ): Promise<PlayerRanking>;
+  loadPlayerRanking(seasonId: string, uid: string): Promise<PlayerRanking>;
 }

@@ -554,6 +554,11 @@ it("loads every source page and invalidates review when the official records cha
       now: () => new Date(asOf + 1000),
     });
     expect(same.sourceFingerprint).toBe(initial.sourceFingerprint);
+    const nextDay = await loadRankingPreview({
+      ...options,
+      now: () => new Date(asOf + 24 * 60 * 60 * 1000),
+    });
+    expect(nextDay.sourceFingerprint).toBe(initial.sourceFingerprint);
     posted = {
       ...posted,
       resultRevision: 2,

@@ -1,12 +1,17 @@
 import { versionRankingPolicy } from "../../domain/golf/ranking";
 import type { RankingPolicy } from "../../domain/golf/ranking";
 import type { rankingPublicationSchema } from "../../domain/golf/rankingPublication";
+import type { Season, Team } from "../../domain/identity/schemas";
 import type { z } from "zod";
 import type { PlayerRankingReader } from "./playerRanking";
 import { previewReadiness } from "./rankingPreview";
 import type { RankingPreview, RankingVisibility } from "./rankingPreview";
 
 export type PublishedRanking = z.infer<typeof rankingPublicationSchema>;
+export type RankingSettingsChange =
+  | { kind: "visibility"; visibility: RankingVisibility }
+  | { kind: "withdraw" }
+  | { kind: "season"; seasonId: string };
 
 export type RankingRelease = {
   id: string;
@@ -25,6 +30,10 @@ export interface RankingPublicationStore extends PlayerRankingReader {
   ): Promise<PublishedRanking | null>;
   prepare(release: RankingRelease): Promise<void>;
   activate(release: RankingRelease): Promise<PublishedRanking>;
+  nextSeason(
+    currentEndsOn: string | null,
+  ): Promise<{ id: string; season: Season } | null>;
+  changeSettings(change: RankingSettingsChange, expected: Team): Promise<void>;
 }
 
 export class RankingPublicationError extends Error {
@@ -89,6 +98,7 @@ export async function publishRanking({
   if (
     current.sourceFingerprint !== preview.sourceFingerprint ||
     current.activePolicyId !== preview.activePolicyId ||
+    current.teamUpdatedAt !== preview.teamUpdatedAt ||
     previewReadiness(current, false, acknowledged) !== "ready"
   )
     throw new RankingPublicationError(
@@ -120,6 +130,7 @@ export async function publishRanking({
   if (
     checked.sourceFingerprint !== preview.sourceFingerprint ||
     checked.activePolicyId !== current.activePolicyId ||
+    checked.teamUpdatedAt !== current.teamUpdatedAt ||
     previewReadiness(checked, false, acknowledged) !== "ready"
   )
     throw new RankingPublicationError(

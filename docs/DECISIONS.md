@@ -97,6 +97,14 @@ The player then reads exactly the current team audience or their own audience, a
 
 The coach reader accepts the version 1 pointer in existing emulator data. The player view recognizes version 1 as an older publication and the coach can republish it with the new presentation fields. Policy, audience, and publication records keep their version 1 shapes. No production records exist. Rollback in development can use a fresh emulator or restore the prior synthetic snapshot. Archived ranking records need no rewrite.
 
+**ADR-037, 2026-11-30.** Changing ranking visibility, withdrawing a ranking, or revoking membership clears the current season pointer and updates the team's audit time in the same transaction. A season switch clears the previous and destination pointers in the same transaction as the team change. The destination must be a provisioned active season after the previous season's date range. Season creation and archival stay in M8.04. Clearing a pointer preserves policy versions and the coach's publication history.
+
+Version 2 of the private staging manifest records the team audit time used during preview. Activation checks that time against the team record before replacing the pointer. A privacy or membership change during staging therefore requires a fresh review. Previous manifests remain private and require a new preview to publish. Existing policies, audience documents and published snapshots remain readable according to the pointer and current access rules. Rollback in development can use a fresh emulator or restore the prior synthetic snapshot.
+
+The coach compares stored publication inputs against server reads when opening the ranking workspace. A new calendar date alone does not change the fingerprint. Newly eligible rounds, revised scores and roster changes do. Publications created with the previous fingerprint can be recomputed and confirmed by the coach. Players continue to see a dated snapshot from the active pointer.
+
+The player picks the audience path from the server-confirmed pointer. The Rules still verify the team's current permission on that exact read. This keeps a stale team setting in memory from hiding a newly shared ranking. The player workspace rechecks the team context when returning home so season switches update the page.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

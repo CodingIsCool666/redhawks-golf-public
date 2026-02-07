@@ -101,6 +101,7 @@ export function rankingChunkId(index: number): string {
 export const rankingBuildSchema = z
   .strictObject({
     ...audienceFields,
+    schemaVersion: z.literal(2),
     visibility: rankingVisibilitySchema,
     sourceFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
     playerIds: z
@@ -111,6 +112,7 @@ export const rankingBuildSchema = z
     cursor: boundedPlayerCount,
     createdAt: instantSchema,
     createdBy: documentIdSchema,
+    teamUpdatedAt: instantSchema,
   })
   .refine((build) =>
     build.visibility === "ownOnly"
@@ -160,6 +162,14 @@ export const rankingSharingSchema = z.strictObject({
   computedAt: instantSchema,
   policy: rankingPolicySummarySchema,
 });
+
+export const unpublishedRankingState = {
+  schemaVersion: 2,
+  activePublicationId: null,
+  policyId: null,
+  publishedAt: null,
+  sharing: null,
+} as const;
 
 export const rankingStateSchema = z
   .discriminatedUnion("schemaVersion", [
