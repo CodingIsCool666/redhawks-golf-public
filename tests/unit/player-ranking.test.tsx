@@ -51,9 +51,6 @@ function openRanking(
       <PlayerSeasonRanking
         uid={playerId}
         seasonId="fictional-season"
-        visibility={
-          result.status === "shared" ? result.sharing.visibility : "coachOnly"
-        }
         timeZone="America/Chicago"
         reader={reader}
       />
@@ -153,7 +150,7 @@ it("reports an unreadable snapshot and retries the same scoped request", async (
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Normalized mean")).toBeVisible();
   expect(loadPlayerRanking.mock.calls).toEqual([
-    ["fictional-season", playerId, "ownOnly"],
-    ["fictional-season", playerId, "ownOnly"],
+    ["fictional-season", playerId],
+    ["fictional-season", playerId],
   ]);
 });

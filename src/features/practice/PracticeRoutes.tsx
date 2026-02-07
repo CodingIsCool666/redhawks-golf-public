@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Plus } from "lucide-react";
-import { useMemo } from "react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useMemo } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type {
   CourseLibrary,
   EventRepository,
@@ -51,6 +51,11 @@ export function PracticeRoutes({
     queryFn: () => identity.getTeamContext(),
     enabled: !localOnly,
   });
+  const { pathname } = useLocation();
+  const refreshTeam = access.refetch;
+  useEffect(() => {
+    if (pathname === "/player/home" && !localOnly) void refreshTeam();
+  }, [pathname, localOnly, refreshTeam]);
   const active =
     !localOnly && access.data?.team.activeSeasonId && access.data.season
       ? {
@@ -110,7 +115,6 @@ export function PracticeRoutes({
                 <PlayerSeasonRanking
                   uid={uid}
                   seasonId={active.seasonId}
-                  visibility={active.team.rankingVisibility}
                   timeZone={active.team.timezone}
                   reader={ranking}
                 />

@@ -169,6 +169,12 @@ service cloud.firestore {
         && rosterPaired(roster.data, uid, previous.data.displayName, group, false);
     }
 
+    function revocationClearsRanking(teamId) {
+      let team = getAfter(rankingTeamPath(teamId));
+      return team != null && team.data.updatedAt == request.time
+        && rankingClearedAfter(teamId, team.data.activeSeasonId);
+    }
+
     function rosterMatchesRevocation(teamId, uid, data) {
       let previous = get(memberPath(teamId, uid));
       let member = getAfter(memberPath(teamId, uid));
@@ -641,9 +647,10 @@ service cloud.firestore {
     function validRankingBuild(teamId, publicationId, d) {
       let team = get(rankingTeamPath(teamId)).data;
       return exact(d, ['schemaVersion', 'seasonId', 'policyId', 'computedAt', 'visibility',
-          'playerIds', 'cursor', 'createdAt', 'createdBy', 'sourceFingerprint'])
-        && d.schemaVersion == 1 && d.policyId == publicationId && d.cursor == 0
+          'playerIds', 'cursor', 'createdAt', 'createdBy', 'sourceFingerprint', 'teamUpdatedAt'])
+        && d.schemaVersion == 2 && d.policyId == publicationId && d.cursor == 0
         && team.activeSeasonId == d.seasonId && allowsRankingVisibility(team, d.visibility)
+        && d.teamUpdatedAt == team.updatedAt
         && d.playerIds is list && intBetween(d.playerIds.size(), 1, 60) && validExpectedIds(d.playerIds)
         && d.computedAt is timestamp && d.computedAt <= request.time
         && d.createdAt == request.time && d.createdBy == request.auth.uid
@@ -748,7 +755,9 @@ service cloud.firestore {
 
     function hasPreparedRanking(teamId, id, d) {
       let build = get(rankingBuildPath(teamId, id));
+      let team = get(rankingTeamPath(teamId)).data;
       return build != null && build.data.createdBy == request.auth.uid
+        && build.data.teamUpdatedAt == team.updatedAt
         && d.seasonId == build.data.seasonId && d.policyId == build.data.policyId
         && d.computedAt == build.data.computedAt && d.visibility == build.data.visibility
         && d.sourceFingerprint == build.data.sourceFingerprint
@@ -798,11 +807,45 @@ service cloud.firestore {
         && state.data.policyId == d.activePolicyId;
     }
 
+    function emptyRankingPointer(d) {
+      return exact(d, ['schemaVersion', 'activePublicationId', 'policyId', 'publishedAt', 'sharing'])
+        && d.schemaVersion == 2 && d.activePublicationId == null && d.policyId == null
+        && d.publishedAt == null && d.sharing == null;
+    }
+
+    function rankingClearedAfter(teamId, seasonId) {
+      let pointer = seasonId == null ? null : getAfter(rankingStatePath(teamId, seasonId));
+      return seasonId == null || (pointer != null && emptyRankingPointer(pointer.data));
+    }
+
+    function clearsRankingState(teamId, seasonId) {
+      let before = get(rankingTeamPath(teamId)).data;
+      let after = getAfter(rankingTeamPath(teamId)).data;
+      return after.updatedAt == request.time
+        && seasonId in [before.activeSeasonId, after.activeSeasonId];
+    }
+
+    function advancesSeason(teamId, before, after) {
+      let next = get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(after));
+      let previous = before == null ? null : get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(before));
+      return golfId(after) && next != null && next.data.status == 'active'
+        && (before == null || (previous != null && next.data.startsOn > previous.data.endsOn));
+    }
+
+    function changesRankingSettings(teamId, before, after) {
+      return writtenNow(after) && changedOnly(['rankingVisibility', 'activeSeasonId', 'updatedAt'])
+        && after.rankingVisibility in ['coachOnly', 'team', 'ownOnly']
+        && rankingClearedAfter(teamId, after.activeSeasonId)
+        && (before.activeSeasonId == after.activeSeasonId
+          || (advancesSeason(teamId, before.activeSeasonId, after.activeSeasonId)
+            && rankingClearedAfter(teamId, before.activeSeasonId)));
+    }
+
     function rankingAudienceVisible(teamId, id, audienceId) {
       let team = get(rankingTeamPath(teamId)).data;
       let state = get(rankingStatePath(teamId, team.activeSeasonId)).data;
       let own = team.rankingVisibility == 'ownOnly' && audienceId == 'p_' + request.auth.uid;
-      return state.activePublicationId == id
+      return activeSeason(teamId, team.activeSeasonId, null) && state.activePublicationId == id
         && (state.schemaVersion == 1
           || (state.schemaVersion == 2 && state.sharing != null && state.sharing.visibility == team.rankingVisibility))
         && (resource == null
@@ -821,7 +864,10 @@ service cloud.firestore {
 
     match /teams/{teamId} {
       allow get: if active(teamId);
-      allow update: if coach(teamId) && advancesActivePolicy(teamId, request.resource.data);
+      allow update: if coach(teamId)
+        && ((resource.data.activePolicyId != request.resource.data.activePolicyId
+            && advancesActivePolicy(teamId, request.resource.data))
+          || changesRankingSettings(teamId, resource.data, request.resource.data));
 
       match /rankingPolicies/{id} {
         allow get: if coach(teamId);
@@ -832,8 +878,10 @@ service cloud.firestore {
 
       match /rankingState/{seasonId} {
         allow get: if coach(teamId) || (active(teamId) && activeSeason(teamId, seasonId, null));
-        allow create, update: if coach(teamId) && activeSeason(teamId, seasonId, null)
-          && validRankingPointer(teamId, seasonId, request.resource.data);
+        allow create, update: if coach(teamId)
+          && ((emptyRankingPointer(request.resource.data) && clearsRankingState(teamId, seasonId))
+            || (activeSeason(teamId, seasonId, null)
+              && validRankingPointer(teamId, seasonId, request.resource.data)));
       }
 
       match /rankingPublications/{id} {
@@ -1042,7 +1090,8 @@ service cloud.firestore {
           && (
             (resource.data.status == 'active' && revokedNow(request.resource.data, uid)
               && changedOnly(['status', 'updatedAt', 'revokedAt', 'revokedBy'])
-              && revocationHasRoster(teamId, uid, resource.data.group))
+              && revocationHasRoster(teamId, uid, resource.data.group)
+              && revocationClearsRanking(teamId))
             || (resource.data.status == 'revoked' && approvedNow(request.resource.data, uid)
               && changedOnly(['status', 'updatedAt', 'approvedBy', 'revokedAt', 'revokedBy'])
               && matchesApproval(teamId, uid, resource.data.group))

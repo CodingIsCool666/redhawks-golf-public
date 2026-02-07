@@ -5,7 +5,6 @@ import type {
 } from "../../application/golf/playerRanking";
 import { demoTeamId } from "../../application/identity/repository";
 import type { RankingAudienceEntry } from "../../domain/golf/rankingPublication";
-import type { Team } from "../../domain/identity/schemas";
 import "./player-ranking.css";
 
 const rankingMessage = {
@@ -17,19 +16,17 @@ const rankingMessage = {
 export function PlayerSeasonRanking({
   uid,
   seasonId,
-  visibility,
   timeZone,
   reader,
 }: {
   uid: string;
   seasonId: string;
-  visibility: Team["rankingVisibility"];
   timeZone: string;
   reader: PlayerRankingReader;
 }) {
   const ranking = useQuery({
-    queryKey: ["rankings", demoTeamId, uid, seasonId, "player", visibility],
-    queryFn: () => reader.loadPlayerRanking(seasonId, uid, visibility),
+    queryKey: ["rankings", demoTeamId, uid, seasonId, "player"],
+    queryFn: () => reader.loadPlayerRanking(seasonId, uid),
     retry: false,
     staleTime: 0,
     gcTime: 0,

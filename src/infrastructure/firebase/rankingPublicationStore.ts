@@ -1,10 +1,16 @@
 import {
   Timestamp,
+  collection,
   doc,
   getDocFromServer,
+  getDocsFromServer,
+  limit,
+  orderBy,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
+  where,
   writeBatch,
 } from "firebase/firestore";
 import type { DocumentReference, Firestore } from "firebase/firestore";
@@ -32,9 +38,10 @@ import {
   rankingPartSchema,
   rankingPublicationSchema,
   rankingStateSchema,
+  unpublishedRankingState,
 } from "../../domain/golf/rankingPublication";
 import { documentIdSchema, sameGolfPayload } from "../../domain/golf/values";
-import { teamSchema } from "../../domain/identity/schemas";
+import { seasonSchema, teamSchema } from "../../domain/identity/schemas";
 import { timestampFields } from "./timestamps";
 
 function changedPublication() {
@@ -61,6 +68,8 @@ export function createRankingPublicationStore(
     doc(team, "rankingPublications", documentIdSchema.parse(id));
   const stateRef = (seasonId: string) =>
     doc(team, "rankingState", documentIdSchema.parse(seasonId));
+  const seasonRef = (seasonId: string) =>
+    doc(team, "seasons", documentIdSchema.parse(seasonId));
 
   async function loadPointer(seasonId: string) {
     const state = await getConfirmed(stateRef(seasonId));
@@ -99,18 +108,82 @@ export function createRankingPublicationStore(
 
   return {
     activeReceipt,
-    async loadPlayerRanking(seasonId, uid, visibility) {
+    async nextSeason(currentEndsOn) {
+      const range = currentEndsOn
+        ? [where("startsOn", ">", currentEndsOn)]
+        : [];
+      const results = await getDocsFromServer(
+        query(
+          collection(team, "seasons"),
+          where("status", "==", "active"),
+          ...range,
+          orderBy("startsOn"),
+          limit(1),
+        ),
+      );
+      const next = results.docs[0];
+      return next
+        ? {
+            id: documentIdSchema.parse(next.id),
+            season: seasonSchema.parse(
+              timestampFields(next.data(), ["createdAt", "updatedAt"]),
+            ),
+          }
+        : null;
+    },
+    async changeSettings(change, expected) {
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(team);
+        const current = teamSchema.parse(
+          timestampFields(snapshot.data(), ["createdAt", "updatedAt"]),
+        );
+        if (
+          current.updatedAt !== expected.updatedAt ||
+          current.activeSeasonId !== expected.activeSeasonId ||
+          current.rankingVisibility !== expected.rankingVisibility ||
+          current.activePolicyId !== expected.activePolicyId
+        )
+          throw changedPublication();
+        let seasonId = current.activeSeasonId;
+        if (change.kind === "season") {
+          const next = await transaction.get(seasonRef(change.seasonId));
+          const season = seasonSchema.parse(
+            timestampFields(next.data(), ["createdAt", "updatedAt"]),
+          );
+          if (season.status !== "active") throw changedPublication();
+          if (seasonId) {
+            const old = await transaction.get(seasonRef(seasonId));
+            const previous = seasonSchema.parse(
+              timestampFields(old.data(), ["createdAt", "updatedAt"]),
+            );
+            if (season.startsOn <= previous.endsOn) throw changedPublication();
+          }
+          seasonId = change.seasonId;
+        }
+        transaction.update(team, {
+          activeSeasonId: seasonId,
+          rankingVisibility:
+            change.kind === "visibility"
+              ? change.visibility
+              : current.rankingVisibility,
+          updatedAt: serverTimestamp(),
+        });
+        for (const id of new Set([current.activeSeasonId, seasonId])) {
+          if (id) transaction.set(stateRef(id), unpublishedRankingState);
+        }
+      });
+    },
+    async loadPlayerRanking(seasonId, uid) {
       type Pointer = Awaited<ReturnType<typeof loadPointer>>;
       const playerId = documentIdSchema.parse(uid);
       async function loadAudience(state: Pointer): Promise<PlayerRanking> {
         if (!state?.activePublicationId || state.publishedAt === null)
           return { status: "unpublished" };
-        if (visibility === "coachOnly") return { status: "coachOnly" };
         if (state.schemaVersion === 1) return { status: "legacy" };
         const { sharing, publishedAt } = state;
         if (!sharing) return { status: "coachOnly" };
-        if (sharing.visibility !== visibility) return { status: "unpublished" };
 
+        const { visibility } = sharing;
         const audienceId = visibility === "team" ? "team" : "p_" + playerId;
         const ref = doc(
           publicationRef(state.activePublicationId),
@@ -190,6 +263,13 @@ export function createRankingPublicationStore(
       const publication = publicationRef(id);
       const build = doc(publication, "build", "manifest");
       const entries = preview.ranking.entries.map(audienceEntry);
+      const teamSnapshot = await getConfirmed(team);
+      const teamUpdatedAt: unknown = teamSnapshot.get("updatedAt");
+      if (
+        !(teamUpdatedAt instanceof Timestamp) ||
+        teamUpdatedAt.toMillis() !== preview.teamUpdatedAt
+      )
+        throw changedPublication();
       const fields = {
         schemaVersion: 1,
         seasonId: policy.seasonId,
@@ -198,16 +278,22 @@ export function createRankingPublicationStore(
       } as const;
       const manifest = {
         ...fields,
+        schemaVersion: 2,
         visibility: preview.visibility,
         sourceFingerprint: preview.sourceFingerprint,
         playerIds: entries.map((entry) => entry.playerId),
         createdBy: policy.createdBy,
+        teamUpdatedAt: preview.teamUpdatedAt,
       };
       const existing = await getConfirmed(build);
       let cursor = 0;
       if (existing.exists()) {
         const saved = rankingBuildSchema.parse(
-          timestampFields(existing.data(), ["computedAt", "createdAt"]),
+          timestampFields(existing.data(), [
+            "computedAt",
+            "createdAt",
+            "teamUpdatedAt",
+          ]),
         );
         cursor = saved.cursor;
         if (
@@ -222,6 +308,7 @@ export function createRankingPublicationStore(
         await setDoc(build, {
           ...manifest,
           computedAt: Timestamp.fromMillis(fields.computedAt),
+          teamUpdatedAt,
           cursor,
           createdAt: serverTimestamp(),
         });
@@ -322,6 +409,7 @@ export function createRankingPublicationStore(
         if (
           currentTeam.activeSeasonId !== policy.seasonId ||
           currentTeam.activePolicyId !== previousPolicyId ||
+          currentTeam.updatedAt !== release.preview.teamUpdatedAt ||
           !rankingVisibilityAllowed(
             release.preview.visibility,
             currentTeam.rankingVisibility,

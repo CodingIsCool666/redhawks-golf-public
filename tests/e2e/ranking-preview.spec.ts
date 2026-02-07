@@ -108,7 +108,7 @@ test("coach reviews publication and confirms a durable snapshot", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   if (testInfo.project.name === "chromium") {
     await expect(
-      page.getByText("No ranking published this season"),
+      page.getByText("No active publication this season"),
     ).toBeVisible();
   } else {
     // The projects share a team. Use a different preview for the WebKit review.

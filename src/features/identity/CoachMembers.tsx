@@ -50,7 +50,14 @@ export function CoachMembers({
       action === "revoke"
         ? repository.revokePlayer(uid, player)
         : repository.reviewRequest(uid, player, action),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: scope }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: scope }),
+        queryClient.invalidateQueries({
+          queryKey: ["rankings", demoTeamId, uid],
+        }),
+      ]);
+    },
   });
 
   const applicants = requests.data?.pages.flatMap((page) => page.entries) ?? [];
@@ -210,26 +217,33 @@ export function CoachMembers({
                     </div>
                     {player.active ? (
                       confirmRevoke === player.uid ? (
-                        <div className="access-row-actions">
-                          <button
-                            className="button button-primary"
-                            disabled={update.isPending}
-                            onClick={() =>
-                              update.mutate(
-                                { uid: player.uid, action: "revoke" },
-                                { onSuccess: () => setConfirmRevoke(null) },
-                              )
-                            }
-                          >
-                            Confirm revocation
-                          </button>
-                          <button
-                            className="button button-secondary"
-                            disabled={update.isPending}
-                            onClick={() => setConfirmRevoke(null)}
-                          >
-                            Keep access
-                          </button>
+                        <div className="access-revoke-review">
+                          <p className="muted" id="revoke-ranking-note">
+                            Any current ranking is withdrawn with this
+                            revocation.
+                          </p>
+                          <div className="access-row-actions">
+                            <button
+                              className="button button-primary"
+                              aria-describedby="revoke-ranking-note"
+                              disabled={update.isPending}
+                              onClick={() =>
+                                update.mutate(
+                                  { uid: player.uid, action: "revoke" },
+                                  { onSuccess: () => setConfirmRevoke(null) },
+                                )
+                              }
+                            >
+                              Confirm revocation
+                            </button>
+                            <button
+                              className="button button-secondary"
+                              disabled={update.isPending}
+                              onClick={() => setConfirmRevoke(null)}
+                            >
+                              Keep access
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <button
