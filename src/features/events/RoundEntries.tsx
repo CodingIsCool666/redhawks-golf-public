@@ -602,7 +602,7 @@ function SlotGrid({
       />
     );
   }
-  if (resultEntry && editable && completeRead) {
+  if (resultEntry && editable && completeRead && pendingResults.length > 0) {
     return (
       <CoachResultsForm
         uid={uid}
@@ -650,9 +650,12 @@ function SlotGrid({
                   : "button button-primary"
               }
               disabled={create.isPending || slots.isFetching}
-              onClick={() => setResultEntry(true)}
+              onClick={async () => {
+                const refreshed = await slots.refetch();
+                if (refreshed.isSuccess) setResultEntry(true);
+              }}
             >
-              Enter results
+              {slots.isFetching ? "Checking score slots…" : "Enter results"}
             </button>
           )}
         </div>

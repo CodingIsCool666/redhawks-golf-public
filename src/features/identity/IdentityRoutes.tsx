@@ -3,6 +3,7 @@ import {
   ChartNoAxesColumnIncreasing,
   ClipboardList,
   House,
+  UsersRound,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
@@ -59,6 +60,7 @@ const memberPaths = new Set([
   "/player/rounds",
   "/player/rounds/new",
   "/player/stats",
+  "/player/team",
   "/coach/overview",
   "/coach/rankings",
   "/coach/events",
@@ -387,6 +389,10 @@ function AuthorizedWorkspace({
             <NavLink to="/player/stats" className="nav-link">
               <ChartNoAxesColumnIncreasing size={18} aria-hidden="true" />
               Stats
+            </NavLink>
+            <NavLink to="/player/team" className="nav-link">
+              <UsersRound size={18} aria-hidden="true" />
+              Team
             </NavLink>
           </nav>
         )}

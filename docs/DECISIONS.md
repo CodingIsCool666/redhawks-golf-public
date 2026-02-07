@@ -134,5 +134,13 @@ This is initial workflow feedback. Official scoring workflow, ranking visibility
 | G11 Historical roster | Decide archive/access/deletion on graduation and transfer; revoke access immediately when required. | Real deployment |
 | G12 Age/account administration | Confirm school-approved student account sign-up, consent and eligibility; no assumptions about provider terms or student age. | Real deployment |
 
+### Ranking policy for coach review
+
+The proposed policy uses the latest 10 coach-confirmed 18-hole tournament and qualifier results. Five eligible results are needed for a rank. Players below that minimum show as provisional with their progress toward five. The normalized mean adjusts for the played tee's rating and slope. Rounds with unknown ratings remain in official scoring history and are excluded from that mean. Lower averages place higher. Equal values after rounding to tenths share a place, so two golfers tied for first are followed by third.
+
+The local review fixture uses a one-round minimum to exercise the workflow. Two fictional players each had an official 76 and shared first at a normalized mean of 2.0. A player-entered 74 remained attached as a scorecard. An unrated round and a pending result appeared in the coach's coverage review. The coach makes the tournament selection using the standings and the rest of the team's performance record.
+
+G3 awaits the coach's decision on the eligible events, score metric, round window, minimum and ties. G2 and G4 remain open for the school-approved sharing scope and the coach's validation of actual tee ratings.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
