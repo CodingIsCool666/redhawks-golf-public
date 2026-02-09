@@ -9,13 +9,21 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
-import { doc, getDocFromServer } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  limit,
+  query,
+} from "firebase/firestore";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { createAuthService } from "../../src/infrastructure/firebase/authService";
 import { initializeDemoClient } from "../../src/infrastructure/firebase/demoClient";
+import { createDrillLibrary } from "../../src/infrastructure/firebase/drillLibrary";
 
-it("seeds repeatable verified Auth fixtures while Firestore stays closed", async () => {
+it("seeds repeatable verified accounts and preserves revised fictional drills", async () => {
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099") {
     throw new Error("Run this test through npm run test:integration.");
   }
@@ -27,9 +35,6 @@ it("seeds repeatable verified Auth fixtures while Firestore stays closed", async
   const executeSeed = promisify(execFile);
   const env = { ...process.env, REDHAWKS_DEMO_PASSWORD: password };
   await executeSeed(process.execPath, [script], { env });
-  await executeSeed(process.execPath, [script], {
-    env: { ...env, REDHAWKS_DEMO_PASSWORD: randomUUID() },
-  });
 
   const { app, auth, db } = initializeDemoClient({
     VITE_FIREBASE_MODE: "emulator",
@@ -43,6 +48,45 @@ it("seeds repeatable verified Auth fixtures while Firestore stays closed", async
     );
     expect(coach.user.uid).toBe("demo-coach");
     expect(coach.user.emailVerified).toBe(true);
+    const library = createDrillLibrary(db, "demo-team");
+    const original = await library.getVersion("sample-short-putts-v1");
+    if (!original || original.measurementType !== "successCount")
+      throw new Error("The fictional putting protocol was unavailable.");
+    expect(original).toMatchObject({ versionNumber: 1, targetSuccesses: 18 });
+    const revision = await library.saveVersion({
+      uid: coach.user.uid,
+      drillId: "sample-short-putts",
+      versionId: "sample-short-putts-test-v2",
+      expectedVersionId: "sample-short-putts-v1",
+      protocol: {
+        title: original.title,
+        category: original.category,
+        setup: original.setup,
+        instructions: original.instructions,
+        estimatedMinutes: original.estimatedMinutes,
+        measurementType: original.measurementType,
+        attemptsRequired: original.attemptsRequired,
+        targetSuccesses: 17,
+        targetStrokes: null,
+      },
+    });
+    await executeSeed(process.execPath, [script], {
+      env: { ...env, REDHAWKS_DEMO_PASSWORD: randomUUID() },
+    });
+    expect(
+      (await library.getDrill("sample-short-putts"))?.currentVersionId,
+    ).toBe("sample-short-putts-test-v2");
+    expect(await library.getVersion("sample-short-putts-v1")).toEqual(original);
+    expect(await library.getVersion("sample-short-putts-test-v2")).toEqual(
+      revision,
+    );
+    expect(
+      (
+        await getDocsFromServer(
+          query(collection(db, "teams/demo-team/drills"), limit(10)),
+        )
+      ).size,
+    ).toBe(6);
     await signOut(auth);
 
     const player = await signInWithEmailAndPassword(

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import sampleDrills from "./fixtures/sample-drills.json" with { type: "json" };
 
 const projectId = "demo-redhawks-golf";
 const authOrigin = "http://127.0.0.1:9099";
@@ -84,7 +85,7 @@ async function seed() {
 
   await seedTeam();
   process.stdout.write(
-    "Verified Auth and team fixtures ready for " + projectId + ".\n",
+    "Verified Auth, team and drill fixtures ready for " + projectId + ".\n",
   );
   process.stdout.write(fixtures.map(({ email }) => email).join("\n") + "\n");
 }
@@ -145,6 +146,45 @@ async function seedTeam() {
           revokedAt: null,
           revokedBy: null,
         });
+      });
+      await runTransaction(db, async (transaction) => {
+        const samples = await Promise.all(
+          sampleDrills.map(async ({ id, protocol }) => {
+            const drill = doc(team, "drills", id);
+            const version = doc(team, "drillVersions", id + "-v1");
+            const [root, original] = await Promise.all([
+              transaction.get(drill),
+              transaction.get(version),
+            ]);
+            if (root.exists() !== original.exists())
+              throw new Error(
+                "A fictional drill is missing its original record.",
+              );
+            return { drill, version, protocol, exists: root.exists() };
+          }),
+        );
+        const audit = {
+          schemaVersion: 1,
+          createdBy: coachUid,
+          createdAt: serverTimestamp(),
+        };
+        for (const { drill, version, protocol, exists } of samples) {
+          if (exists) continue;
+          transaction.set(drill, {
+            ...audit,
+            updatedAt: serverTimestamp(),
+            title: protocol.title,
+            category: protocol.category,
+            active: true,
+            currentVersionId: version.id,
+          });
+          transaction.set(version, {
+            ...audit,
+            ...protocol,
+            drillId: drill.id,
+            versionNumber: 1,
+          });
+        }
       });
     });
   } finally {
