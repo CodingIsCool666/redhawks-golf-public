@@ -105,6 +105,10 @@ The coach compares stored publication inputs against server reads when opening t
 
 The player picks the audience path from the server-confirmed pointer. The Rules still verify the team's current permission on that exact read. This keeps a stale team setting in memory from hiding a newly shared ranking. The player workspace rechecks the team context when returning home so season switches update the page.
 
+**ADR-038, 2026-11-30.** A drill root holds its current title, category, activation status and version ID. A coach transaction creates the next immutable protocol and updates that root together. Historical assignments will reference the exact immutable version. A success-count protocol fixes a positive number of attempts. A stroke-count protocol defines the challenge in its instructions and uses a nullable stroke target. The unused measurement fields stay null. Setup and instructions can contain multiple lines.
+
+Six fictional drill protocols seed the emulator library. Reseeding preserves existing records and versions. The coach approves protocols and targets before the real pilot. The drill collections are additive. Rollback can remove the drill routes and access rules while keeping any recorded history. No existing scoring records require a migration.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

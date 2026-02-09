@@ -133,6 +133,12 @@
     },
     { "collectionGroup": "teamChunks", "fieldPath": "entries", "indexes": [] },
     { "collectionGroup": "teamParts", "fieldPath": "entries", "indexes": [] },
-    { "collectionGroup": "audiences", "fieldPath": "entries", "indexes": [] }
+    { "collectionGroup": "audiences", "fieldPath": "entries", "indexes": [] },
+    { "collectionGroup": "drillVersions", "fieldPath": "setup", "indexes": [] },
+    {
+      "collectionGroup": "drillVersions",
+      "fieldPath": "instructions",
+      "indexes": []
+    }
   ]
 }

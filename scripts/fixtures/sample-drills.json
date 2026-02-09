@@ -1,0 +1,86 @@
+[
+  {
+    "id": "sample-short-putts",
+    "protocol": {
+      "title": "Three-foot putting circle",
+      "category": "putting",
+      "setup": "Mark four spots three feet from one hole, one on each side.",
+      "instructions": "Hit five putts from each spot. Count one success for every putt that goes in. Record the makes out of 20.",
+      "estimatedMinutes": 10,
+      "measurementType": "successCount",
+      "attemptsRequired": 20,
+      "targetSuccesses": 18,
+      "targetStrokes": null
+    }
+  },
+  {
+    "id": "sample-lag-ladder",
+    "protocol": {
+      "title": "Lag putting ladder",
+      "category": "putting",
+      "setup": "Choose a practice hole with room to putt from 20, 30 and 40 feet. Mark a three-foot circle around the hole.",
+      "instructions": "Putt five balls from each distance. Count a ball if it stops inside the circle or goes in. Record the successes out of 15.",
+      "estimatedMinutes": 15,
+      "measurementType": "successCount",
+      "attemptsRequired": 15,
+      "targetSuccesses": 12,
+      "targetStrokes": null
+    }
+  },
+  {
+    "id": "sample-up-and-down",
+    "protocol": {
+      "title": "Up-and-down test",
+      "category": "shortGame",
+      "setup": "Choose three fairway lies on the practice area, each 10 yards from the same hole.",
+      "instructions": "Play three balls from each lie. Start every ball from its marked lie and hole it out. Count every stroke and add the nine totals.",
+      "estimatedMinutes": 20,
+      "measurementType": "strokeCount",
+      "attemptsRequired": null,
+      "targetSuccesses": null,
+      "targetStrokes": 24
+    }
+  },
+  {
+    "id": "sample-wedge-windows",
+    "protocol": {
+      "title": "Wedge distance windows",
+      "category": "shortGame",
+      "setup": "Choose range targets at 30, 50 and 70 yards. Identify the landing window within five yards of each target distance.",
+      "instructions": "Hit five balls to each distance. Score a success when the ball first lands in the chosen distance window. Record the successes out of 15.",
+      "estimatedMinutes": 15,
+      "measurementType": "successCount",
+      "attemptsRequired": 15,
+      "targetSuccesses": 10,
+      "targetStrokes": null
+    }
+  },
+  {
+    "id": "sample-driving-corridor",
+    "protocol": {
+      "title": "Driving corridor",
+      "category": "driving",
+      "setup": "On the practice range, pick two visible boundaries about 35 yards apart at your landing distance.",
+      "instructions": "Hit 10 drives from the same tee position. Count a success when the ball first lands between the boundaries. Record the successes out of 10.",
+      "estimatedMinutes": 15,
+      "measurementType": "successCount",
+      "attemptsRequired": 10,
+      "targetSuccesses": 7,
+      "targetStrokes": null
+    }
+  },
+  {
+    "id": "sample-approach-target",
+    "protocol": {
+      "title": "Approach target",
+      "category": "approach",
+      "setup": "Choose the same 100-yard practice target and mark a landing area within 15 yards of it.",
+      "instructions": "Hit 12 balls from the same station. Count a success when the ball first lands inside the target area. Record the successes out of 12.",
+      "estimatedMinutes": 15,
+      "measurementType": "successCount",
+      "attemptsRequired": 12,
+      "targetSuccesses": 8,
+      "targetStrokes": null
+    }
+  }
+]

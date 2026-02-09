@@ -40,7 +40,8 @@ npm run emulators
 In a second terminal, run `npm run seed:emulator`. For manual Auth testing, set
 `REDHAWKS_DEMO_PASSWORD` to a local-only value before the first seed in a fresh
 emulator session. Otherwise the script creates a random password and keeps it
-out of the logs. Repeat seeding keeps existing accounts and passwords.
+out of the logs. The seed also adds six fictional drill protocols. Repeat
+seeding keeps existing accounts, passwords and drill revisions.
 
 Sign in as `coach@example.test` to review requests, manage templates in
 **Course library**, or schedule rounds in **Events**. The verified

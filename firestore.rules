@@ -855,6 +855,73 @@ service cloud.firestore {
               || (own && resource.data.audienceType == 'player' && resource.data.playerId == request.auth.uid))));
     }
 
+    function drillPath(teamId, drillId) {
+      return /databases/$(database)/documents/teams/$(teamId)/drills/$(drillId);
+    }
+
+    function drillVersionPath(teamId, versionId) {
+      return /databases/$(database)/documents/teams/$(teamId)/drillVersions/$(versionId);
+    }
+
+    function validDrillCategory(category) {
+      return category in ['putting', 'shortGame', 'approach', 'driving', 'courseManagement', 'other'];
+    }
+
+    function validDrillText(value) {
+      return value is string && value.size() >= 1 && value.size() <= 1000
+        && value.matches('^\\S([\\s\\S]*\\S)?$');
+    }
+
+    function validDrill(d) {
+      return exact(d, ['schemaVersion', 'createdBy', 'createdAt', 'updatedAt', 'title',
+          'category', 'active', 'currentVersionId'])
+        && golfText(d.title, 120) && validDrillCategory(d.category)
+        && d.active is bool && golfId(d.currentVersionId);
+    }
+
+    function validDrillMeasurement(v) {
+      return (v.measurementType == 'successCount'
+          && v.attemptsRequired is int && v.attemptsRequired > 0 && v.targetStrokes == null
+          && (v.targetSuccesses == null || intBetween(v.targetSuccesses, 0, v.attemptsRequired)))
+        || (v.measurementType == 'strokeCount'
+          && v.attemptsRequired == null && v.targetSuccesses == null
+          && (v.targetStrokes == null || (v.targetStrokes is int && v.targetStrokes > 0)));
+    }
+
+    function validDrillVersion(v) {
+      return exact(v, ['schemaVersion', 'drillId', 'versionNumber', 'createdBy', 'createdAt',
+          'title', 'category', 'setup', 'instructions', 'estimatedMinutes', 'measurementType',
+          'attemptsRequired', 'targetSuccesses', 'targetStrokes'])
+        && v.schemaVersion == 1 && golfId(v.drillId) && v.versionNumber is int && v.versionNumber > 0
+        && v.createdAt == request.time && v.createdBy == request.auth.uid
+        && golfText(v.title, 120) && validDrillCategory(v.category)
+        && validDrillText(v.setup) && validDrillText(v.instructions)
+        && (v.estimatedMinutes == null || (v.estimatedMinutes is int && v.estimatedMinutes > 0))
+        && validDrillMeasurement(v);
+    }
+
+    function linksDrillVersion(teamId, drillId, previousId, d) {
+      let next = getAfter(drillVersionPath(teamId, d.currentVersionId));
+      let previous = previousId == null ? null : get(drillVersionPath(teamId, previousId));
+      return next != null && previousId != d.currentVersionId
+        && next.data.drillId == drillId && next.data.title == d.title && next.data.category == d.category
+        && next.data.createdAt == request.time && next.data.createdBy == request.auth.uid
+        && (previousId == null ? next.data.versionNumber == 1
+          : (previous != null && previous.data.drillId == drillId
+            && next.data.versionNumber == previous.data.versionNumber + 1));
+    }
+
+    function versionUpdatesDrill(teamId, id, v) {
+      let parent = getAfter(drillPath(teamId, v.drillId));
+      return parent != null && parent.data.active && parent.data.currentVersionId == id
+        && parent.data.updatedAt == request.time;
+    }
+
+    function availableDrillVersion(teamId, id, v) {
+      let parent = get(drillPath(teamId, v.drillId));
+      return parent != null && parent.data.active && parent.data.currentVersionId == id;
+    }
+
     match /users/{uid} {
       allow get: if self(uid);
       allow create: if self(uid) && validUser(request.resource.data) && createdNow(request.resource.data);
@@ -868,6 +935,28 @@ service cloud.firestore {
         && ((resource.data.activePolicyId != request.resource.data.activePolicyId
             && advancesActivePolicy(teamId, request.resource.data))
           || changesRankingSettings(teamId, resource.data, request.resource.data));
+
+      match /drills/{id} {
+        allow get: if coach(teamId) || (active(teamId) && resource.data.active == true);
+        allow list: if bounded() && (coach(teamId) || (active(teamId) && resource.data.active == true));
+        allow create: if coach(teamId) && golfId(id) && validDrill(request.resource.data)
+          && createdNow(request.resource.data) && request.resource.data.active == true
+          && linksDrillVersion(teamId, id, null, request.resource.data);
+        allow update: if coach(teamId) && validDrill(request.resource.data)
+          && writtenNow(request.resource.data) && resource.data.active == true
+          && ((request.resource.data.active == false && changedOnly(['active', 'updatedAt']))
+            || (request.resource.data.active == true
+              && changedOnly(['currentVersionId', 'title', 'category', 'updatedAt'])
+              && linksDrillVersion(teamId, id, resource.data.currentVersionId, request.resource.data)));
+      }
+
+      match /drillVersions/{id} {
+        allow get: if coach(teamId)
+          || (active(teamId) && availableDrillVersion(teamId, id, resource.data));
+        allow list: if coach(teamId) && bounded();
+        allow create: if coach(teamId) && golfId(id) && validDrillVersion(request.resource.data)
+          && versionUpdatesDrill(teamId, id, request.resource.data);
+      }
 
       match /rankingPolicies/{id} {
         allow get: if coach(teamId);
