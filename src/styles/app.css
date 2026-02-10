@@ -769,6 +769,23 @@ h2 {
   }
 }
 
+@media (max-width: 505px) {
+  .coach-navigation {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .coach-navigation .nav-link {
+    grid-column: span 2;
+    justify-content: center;
+    padding-inline: 5px;
+  }
+
+  .coach-navigation .nav-link:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+
 .course-workspace {
   display: grid;
   grid-template-columns: minmax(0, 240px) minmax(0, 1fr);

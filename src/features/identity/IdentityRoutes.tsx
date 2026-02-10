@@ -14,6 +14,7 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
+import type { DrillLibrary } from "../../application/golf/drills";
 import type {
   CourseLibrary,
   EventRepository,
@@ -55,6 +56,9 @@ const CoachRankingPreview = lazy(async () => ({
   default: (await import("../rankings/CoachRankingPreview"))
     .CoachRankingPreview,
 }));
+const CoachDrillLibrary = lazy(async () => ({
+  default: (await import("../drills/CoachDrillLibrary")).CoachDrillLibrary,
+}));
 const memberPaths = new Set([
   "/player/home",
   "/player/rounds",
@@ -64,6 +68,7 @@ const memberPaths = new Set([
   "/coach/overview",
   "/coach/rankings",
   "/coach/events",
+  "/coach/practice",
   "/coach/members",
   "/coach/courses",
 ]);
@@ -85,6 +90,7 @@ export function IdentityRoutes({
   auth,
   repository,
   courses,
+  drills,
   practice,
   events,
   official,
@@ -93,6 +99,7 @@ export function IdentityRoutes({
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
+  drills: DrillLibrary;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -183,6 +190,7 @@ export function IdentityRoutes({
       repository={repository}
       auth={auth}
       courses={courses}
+      drills={drills}
       practice={practice}
       events={events}
       official={official}
@@ -197,6 +205,7 @@ function VerifiedAccess({
   repository,
   auth,
   courses,
+  drills,
   practice,
   events,
   official,
@@ -207,6 +216,7 @@ function VerifiedAccess({
   repository: IdentityRepository;
   auth: AuthService;
   courses: CourseLibrary;
+  drills: DrillLibrary;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -233,6 +243,7 @@ function VerifiedAccess({
         repository={repository}
         auth={auth}
         courses={courses}
+        drills={drills}
         practice={practice}
         events={events}
         official={official}
@@ -286,6 +297,7 @@ function AuthorizedWorkspace({
   repository,
   auth,
   courses,
+  drills,
   practice,
   events,
   official,
@@ -297,6 +309,7 @@ function AuthorizedWorkspace({
   repository: IdentityRepository;
   auth: AuthService;
   courses: CourseLibrary;
+  drills: DrillLibrary;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -364,6 +377,9 @@ function AuthorizedWorkspace({
             </NavLink>
             <NavLink to="/coach/events" className="nav-link">
               Events
+            </NavLink>
+            <NavLink to="/coach/practice" className="nav-link">
+              Practice
             </NavLink>
             <NavLink to="/coach/members" className="nav-link">
               Team access
@@ -485,6 +501,20 @@ function AuthorizedWorkspace({
                     events={events}
                     official={official}
                   />
+                </Suspense>
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/practice"
+            element={
+              isCoach ? (
+                <Suspense
+                  fallback={<p role="status">Opening drill library…</p>}
+                >
+                  <CoachDrillLibrary uid={member.uid} library={drills} />
                 </Suspense>
               ) : (
                 denied()

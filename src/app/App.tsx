@@ -1,4 +1,5 @@
 import { Route, Routes } from "react-router-dom";
+import type { DrillLibrary } from "../application/golf/drills";
 import type { RankingPublicationStore } from "../application/golf/rankingPublisher";
 import type {
   CourseLibrary,
@@ -15,6 +16,7 @@ export function App({
   auth,
   repository,
   courses,
+  drills,
   practice,
   events,
   official,
@@ -23,6 +25,7 @@ export function App({
   auth: AuthService;
   repository: IdentityRepository;
   courses: CourseLibrary;
+  drills: DrillLibrary;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -38,6 +41,7 @@ export function App({
             auth={auth}
             repository={repository}
             courses={courses}
+            drills={drills}
             practice={practice}
             events={events}
             official={official}

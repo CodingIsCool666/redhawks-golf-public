@@ -44,7 +44,8 @@ out of the logs. The seed also adds six fictional drill protocols. Repeat
 seeding keeps existing accounts, passwords and drill revisions.
 
 Sign in as `coach@example.test` to review requests, manage templates in
-**Course library**, or schedule rounds in **Events**. The verified
+**Course library**, schedule rounds in **Events**, or manage drills and
+versions in **Practice**. The verified
 `player@example.test` account can request access. You can also register a new
 fictional account and use the verification link printed by the Auth emulator.
 
