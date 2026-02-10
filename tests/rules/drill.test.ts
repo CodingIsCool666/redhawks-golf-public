@@ -199,6 +199,11 @@ it("allows only paired coach writes and keeps player reads within the current ac
   });
   expect(revised).toMatchObject({ versionNumber: 2, targetSuccesses: 19 });
   expect(await library.getVersion(v1)).toEqual(first);
+  expect(await library.saveVersion(input)).toEqual(first);
+  expect((await library.listVersions(id, null)).records).toEqual([
+    { ...revised, id: v2 },
+    { ...first, id: v1 },
+  ]);
   expect((await library.getDrill(id))?.currentVersionId).toBe(v2);
   await assertFails(getDocFromServer(paths(viewer, id, v1).version));
   await assertSucceeds(getDocFromServer(paths(viewer, id, v2).version));
@@ -231,9 +236,26 @@ it("allows only paired coach writes and keeps player reads within the current ac
   await assertSucceeds(
     getDocsFromServer(query(collection(team, "drillVersions"), limit(10))),
   );
-  await assertSucceeds(
-    updateDoc(root, { active: false, updatedAt: serverTimestamp() }),
+  await assertFails(
+    updateDoc(paths(viewer, id, v2).root, {
+      active: false,
+      updatedAt: serverTimestamp(),
+    }),
   );
+  await expect(library.archiveDrill(id, v1)).rejects.toMatchObject({
+    name: "DrillConflict",
+  });
+  await library.archiveDrill(id, v2);
+  await library.archiveDrill(id, v2);
+  expect(
+    (await library.listDrills("all", null)).records.find((row) => row.id === id)
+      ?.active,
+  ).toBe(false);
+  expect(
+    (
+      await createDrillLibrary(viewer, teamId).listDrills("active", null)
+    ).records.some((row) => row.id === id),
+  ).toBe(false);
   await assertFails(getDocFromServer(paths(viewer, id, v2).version));
   expect(await library.getVersion(v1)).toEqual(first);
   expect(await library.getVersion(v2)).toEqual(revised);
