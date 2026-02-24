@@ -50,6 +50,23 @@
       ]
     },
     {
+      "collectionGroup": "assignments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "releaseNumber", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "assignmentMembers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "playerId", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "releaseNumber", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
       "fields": [
@@ -154,6 +171,16 @@
     {
       "collectionGroup": "drillVersions",
       "fieldPath": "instructions",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "assignments",
+      "fieldPath": "protocol",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "practiceAssignmentState",
+      "fieldPath": "playerIds",
       "indexes": []
     }
   ]

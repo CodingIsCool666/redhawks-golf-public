@@ -181,6 +181,8 @@ Firestore document IDs are strings, not display names; UID from Auth; random UUI
 /teams/{teamId}/drillVersions/{versionId}
 /teams/{teamId}/assignments/{assignmentId}
 /teams/{teamId}/assignmentMembers/{assignmentMemberId}
+/teams/{teamId}/practiceAssignmentState/preparation # coach-only unfinished release
+/teams/{teamId}/practiceAssignmentState/release     # last visible release number
 /teams/{teamId}/drillResults/{resultId}
 /teams/{teamId}/rankingPolicies/{policyId} # immutable version definitions
 /teams/{teamId}/rankingPublications/{publicationId} # coach-only metadata
@@ -401,11 +403,15 @@ Opening the coach ranking workspace checks the active snapshot against current s
 
 `drills/{drillId}` root: title, category (`putting|shortGame|approach|driving|courseManagement|other`), active, currentVersionId, audit, schema. `drillVersions/{versionId}` immutable: drillId, versionNumber, title, category, instructions, measurementType (`successCount|strokeCount` in V1), attemptsRequired nullable int, targetSuccesses nullable int, targetStrokes nullable int, estimatedMinutes nullable int, setup/protocol text, createdAt/By, schema. Success drill protocol fixes attempts and target criteria; e.g., 20 attempts at 3 feet, target 18; compare only same version. StrokeCount defines same challenge and lower better; no arbitrary unit changes. Edits create new version; existing assignments reference exact version. Archive rather than delete referenced drill. No embedded images/videos initially. Seed six coach-reviewed suggestions: short putt, lag ladder, up-and-down, wedge distance, driving corridor, approach target. Instructions must specify setup, attempt count, scoring and success condition; actual targets coach-adjusted.
 
-A coach creates a protocol and its current pointer in one transaction. A revision adds the next numbered protocol and moves the pointer. Rules match the title, category, drill ID and version number in the two writes. The library reader checks each persisted version's shape. Active players can read active drill roots and their current versions. Previous and archived versions remain available to coaches. Assignment-linked historical reads are added with assignments. Local seed protocols are fictional and repeat seeding preserves revisions. See ADR-038.
+A coach creates a protocol and its current pointer in one transaction. A revision adds the next numbered protocol and moves the pointer. Rules match the title, category, drill ID and version number in the two writes. The library reader checks each persisted version's shape. Active players can read active drill roots and their current versions. Previous and archived versions remain available to coaches. A player with a released assignment link can read the exact assigned protocol through that assignment. Local seed protocols are fictional and repeat seeding preserves revisions. See ADR-038 and ADR-039.
 
 The coach's Practice area shows the drill directory, current protocol and version history. A revision starts with the current instructions and saves only when at least one field changes. Archiving requires confirmation against the version reviewed. The archive removes the drill from the active library and preserves its protocols for coach review. A retry after an ambiguous version save can acknowledge its immutable record even after a newer version becomes current.
 
-`assignments/{assignmentId}`: seasonId, drillId, versionId, title, requiredSessions 1–50, targetSuccesses or targetStrokes nullable consistent with measurement, startsOn, dueOn nullable, status `active|closed|cancelled`, createdBy, audit, schema. `assignmentMembers/{assignmentId}_{uid}`: assignmentId, playerId, seasonId, versionId, assignedAt, status `active|cancelled`, schema. Coach resolves roster at assignment time and creates assignment + membership docs atomically; new players not retroactively assigned without coach action. Player reads own assignmentMember and linked assignment only; individual assignment recipient list not exposed to teammates. Rule for assignment get checks matching member doc; player lists own assignmentMembers by playerId and gets assignments by ID, no unrestricted assignment collection read. Coach reads all. Team size cap keeps batches small; check rules limits. Cancel assignment/member without deleting history.
+`assignments/{assignmentId}`: seasonId, drillId, versionId, title, requiredSessions 1–50, targetSuccesses or targetStrokes nullable consistent with measurement, startsOn, dueOn nullable, status `active|closed|cancelled`, releaseNumber, protocol, audit and schema. The stored protocol matches the immutable version at publication. Assignment dates stay within the active season. `assignmentMembers/{assignmentId}_{uid}`: assignmentId, playerId, seasonId, versionId, assignedAt, status `active|cancelled`, releaseNumber and schema. The coach freezes the selected roster for publication. New players join only when explicitly selected for a new assignment.
+
+The coach can prepare one unpublished assignment at a time and resume or discard it. Server transactions prepare up to three recipient links at a time against active player memberships. The final transaction publishes the assignment and all prepared links together from the player's perspective. It creates the assignment, advances the team release number and removes the preparation. The Rules check the current season, team audit time and selected drill version against the effective state of that transaction. Discard removes only unreleased links. See ADR-039.
+
+The player query constrains `playerId` and `releaseNumber <= published releaseNumber` and is paged by season. A player opening an assignment by ID needs the matching released link. The readable assignment carries its exact protocol, with recipient IDs confined to separately authorized links. In the active season the coach can close or cancel an active assignment or cancel a player's link to it. These changes preserve read access to the published history for the authorized player.
 
 `drillResults/{resultId}`: playerId, seasonId, drillId, versionId, assignmentId nullable, performedOn local date, measurement discriminator, attempts nullable, successes nullable, strokes nullable, notes nullable (500 max, optional), revision, createdAt, updatedAt, schema. Owner writes own valid result, coach reads; assignment link verified against member and exact version. Default log online only; offline drill support defer unless needed. Active season, valid date, attempt count exact for protocol; successes 0..attempts; strokes positive integer; fields unrelated to measurement null. Practice result IDs UUID stable on retry. Coach cannot edit private player result silently; player can edit/delete own unlocked current-season result with revision checks. Assignment closed or archived: new logs blocked, existing data read-only to player. Nonassigned drill log allowed only for coach-approved active library version and current season. For closed assignment historical displays unaffected by new versions.
 
@@ -440,8 +446,9 @@ For shape validation use `keys().hasAll` AND `keys().hasOnly`, type checks, immu
 | Official round | none | own read, detail-only update active season | create/confirm/correct/read | approved repair |
 | Corrections | none | own read if needed/approved | create/read; no update/delete | audited recovery |
 | Drills/versions | none | read approved library/linked historical version | create/version/archive | repair |
-| Assignment members | none | own read | create/read/cancel | repair |
+| Assignment members | none | own released read | create/read/cancel | repair |
 | Assignment | none | get only linked membership | manage | repair |
+| Assignment state | none | exact release number read | prepare, release, discard unpublished preparation | repair |
 | Drill results | none | own CRUD within policy | read | approved retention |
 | Ranking policies | none | safe current policy get if needed | create/read immutable | repair |
 | Publication metadata | none | none | read/create immutable | repair |
@@ -496,7 +503,8 @@ Initial composite query candidates (verify against actual SDK query and emulator
 | eventRounds | event rounds | eventId ASC, sequence ASC |
 | events | season event list | seasonId ASC, createdAt DESC |
 | tees | course active templates | courseId ASC, active ASC |
-| assignmentMembers | own active season | playerId ASC, seasonId ASC, status ASC |
+| assignments | coach season | seasonId ASC, releaseNumber DESC |
+| assignmentMembers | own released season links | playerId ASC, seasonId ASC, releaseNumber DESC |
 | drillResults | own season | playerId ASC, seasonId ASC, performedOn DESC |
 | drillResults | coach assignment | assignmentId ASC, playerId ASC, performedOn DESC |
 | drillResults | personal protocol history | playerId ASC, versionId ASC, performedOn DESC |

@@ -16,6 +16,7 @@ import { createAuthService } from "./authService";
 import { createIdentityRepository } from "./identityRepository";
 import { createCourseLibrary } from "./courseLibrary";
 import { createDrillLibrary } from "./drillLibrary";
+import { createDrillAssignments } from "./drillAssignments";
 import { createEventRepository } from "./eventRepository";
 import { createOfficialRoundRepository } from "./officialRoundRepository";
 import { createPracticeRepository } from "./practiceRepository";
@@ -61,6 +62,7 @@ export function initializeDemoServices(environment: DemoEnvironment) {
     repository: createIdentityRepository(db),
     courses: createCourseLibrary(db, demoTeamId),
     drills: createDrillLibrary(db, demoTeamId),
+    assignments: createDrillAssignments(db, demoTeamId),
     practice: createPracticeRepository(db, demoTeamId),
     events: createEventRepository(db, demoTeamId),
     official: createOfficialRoundRepository(db, demoTeamId),
