@@ -1,0 +1,446 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { deleteApp, initializeApp } from "firebase/app";
+import type { FirebaseApp } from "firebase/app";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import {
+  collection,
+  connectFirestoreEmulator,
+  deleteDoc,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  initializeFirestore,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
+import type { Firestore } from "firebase/firestore";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { publishDrillAssignment } from "../../src/application/golf/assignments";
+import { assignmentMemberId } from "../../src/domain/golf/drillAssignment";
+import { createDrillAssignments } from "../../src/infrastructure/firebase/drillAssignments";
+import { createDrillLibrary } from "../../src/infrastructure/firebase/drillLibrary";
+
+const largeTeam = "assignment-full-roster";
+const retryTeam = "assignment-recovery";
+const coach = "assignment-coach";
+const players = Array.from(
+  { length: 60 },
+  (_, index) => `assignment-player-${index + 1}`,
+);
+const player = players[0]!;
+const teammate = players[1]!;
+const terms = {
+  seasonId: "fictional-fall",
+  drillId: "putting-circle",
+  versionId: "putting-circle-original",
+  title: "Putting circle",
+  requiredSessions: 3,
+  targetSuccesses: 7,
+  targetStrokes: null,
+  startsOn: "2026-11-01",
+  dueOn: "2026-11-15",
+};
+const protocol = {
+  title: terms.title,
+  category: "putting",
+  setup: "Mark a spot three feet from the hole.",
+  instructions: "Putt ten balls. Count each make.",
+  measurementType: "successCount",
+  attemptsRequired: 10,
+  targetSuccesses: 8,
+  targetStrokes: null,
+  estimatedMinutes: 10,
+} as const;
+
+let env: RulesTestEnvironment;
+const apps: FirebaseApp[] = [];
+function database(uid: string, verified = true) {
+  if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080")
+    throw new Error("Run through test:rules.");
+  const app = initializeApp(
+    { projectId: "demo-redhawks-golf" },
+    "assignment-rules-" + apps.length,
+  );
+  apps.push(app);
+  const db = initializeFirestore(app, {});
+  connectFirestoreEmulator(db, "127.0.0.1", 8080, {
+    mockUserToken: { sub: uid, email_verified: verified },
+  });
+  return db;
+}
+
+beforeAll(async () => {
+  if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080")
+    throw new Error("Run through test:rules.");
+  env = await initializeTestEnvironment({
+    projectId: "demo-redhawks-golf",
+    firestore: {
+      host: "127.0.0.1",
+      port: 8080,
+      rules: await readFile(
+        new URL("../../firestore.rules", import.meta.url),
+        "utf8",
+      ),
+    },
+  });
+  await env.withSecurityRulesDisabled(async (context) => {
+    const batch = writeBatch(context.firestore());
+    const audit = {
+      schemaVersion: 1,
+      createdBy: coach,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    for (const teamId of [largeTeam, retryTeam]) {
+      const team = doc(context.firestore(), "teams", teamId);
+      batch.set(team, {
+        ...audit,
+        name: "Fictional Assignment Team",
+        timezone: "America/Chicago",
+        activeSeasonId: terms.seasonId,
+        activePolicyId: null,
+        rankingVisibility: "coachOnly",
+      });
+      batch.set(doc(team, "seasons", terms.seasonId), {
+        ...audit,
+        name: "Fictional fall",
+        startsOn: "2026-09-01",
+        endsOn: "2026-12-31",
+        status: "active",
+      });
+      for (const uid of [
+        coach,
+        ...players.slice(0, teamId === largeTeam ? 60 : 4),
+      ]) {
+        batch.set(doc(team, "members", uid), {
+          ...audit,
+          uid,
+          role: uid === coach ? "coach" : "player",
+          status: "active",
+          group: "unassigned",
+          approvedBy: coach,
+          joinedAt: serverTimestamp(),
+          revokedAt: null,
+          revokedBy: null,
+        });
+      }
+      batch.set(doc(team, "drills", terms.drillId), {
+        ...audit,
+        title: terms.title,
+        category: protocol.category,
+        active: true,
+        currentVersionId: terms.versionId,
+      });
+      batch.set(doc(team, "drillVersions", terms.versionId), {
+        ...protocol,
+        schemaVersion: 1,
+        drillId: terms.drillId,
+        versionNumber: 1,
+        createdAt: serverTimestamp(),
+        createdBy: coach,
+      });
+    }
+    await batch.commit();
+  });
+});
+
+afterAll(async () => {
+  await Promise.all(apps.map(deleteApp));
+  await env?.cleanup();
+});
+
+function refs(db: Firestore, teamId: string, id: string) {
+  const team = doc(db, "teams", teamId);
+  return {
+    assignment: doc(team, "assignments", id),
+    team,
+    links: collection(team, "assignmentMembers"),
+    link: (uid: string) =>
+      doc(team, "assignmentMembers", assignmentMemberId(id, uid)),
+    prep: doc(team, "practiceAssignmentState", "preparation"),
+    release: doc(team, "practiceAssignmentState", "release"),
+    version: doc(team, "drillVersions", terms.versionId),
+  };
+}
+
+async function directRelease(
+  db: Firestore,
+  teamId: string,
+  id: string,
+  releasedAs: number,
+  overrides: { amendProtocol?: boolean; archiveDrill?: boolean } = {},
+) {
+  const paths = refs(db, teamId, id);
+  const original = (await getDocFromServer(paths.version)).data();
+  const batch = writeBatch(db);
+  batch.set(paths.assignment, {
+    ...terms,
+    releaseNumber: releasedAs,
+    schemaVersion: 1,
+    status: "active",
+    protocol: overrides.amendProtocol
+      ? { ...original, instructions: "Changed in publication." }
+      : original,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    createdBy: coach,
+  });
+  batch.set(paths.release, {
+    schemaVersion: 1,
+    releaseNumber: releasedAs,
+    releasedAt: serverTimestamp(),
+  });
+  batch.delete(paths.prep);
+  if (overrides.archiveDrill)
+    batch.update(doc(paths.team, "drills", terms.drillId), {
+      active: false,
+      updatedAt: serverTimestamp(),
+    });
+  return batch.commit();
+}
+
+it("prepares 60 players privately and publishes an immutable protocol and exactly one link per player", async () => {
+  const coachDb = database(coach);
+  const playerDb = database(player);
+  const repo = createDrillAssignments(coachDb, largeTeam);
+  const own = createDrillAssignments(playerDb, largeTeam);
+  const id = randomUUID();
+  const paths = refs(playerDb, largeTeam, id);
+  const admin = refs(coachDb, largeTeam, id);
+  const input = { uid: coach, id, terms, playerIds: players };
+  await repo.beginPreparation(input);
+  await expect(repo.advancePreparation(coach, id)).resolves.toEqual({
+    status: "preparing",
+    ready: 3,
+    total: 60,
+  });
+  await assertFails(getDocFromServer(paths.prep));
+  await assertFails(getDocFromServer(paths.link(player)));
+  await assertFails(getDocFromServer(paths.assignment));
+  await assertFails(
+    getDocsFromServer(
+      query(
+        paths.links,
+        where("playerId", "==", player),
+        where("releaseNumber", "<=", 1),
+        limit(25),
+      ),
+    ),
+  );
+  expect(
+    (await own.listPlayerLinks(player, terms.seasonId, null)).records,
+  ).toEqual([]);
+  await assertFails(directRelease(coachDb, largeTeam, id, 1));
+  await assertFails(
+    updateDoc(admin.prep, { cursor: 60, updatedAt: serverTimestamp() }),
+  );
+
+  const resumed = createDrillAssignments(database(coach), largeTeam);
+  let prepared = 3;
+  while (prepared < 60) {
+    const step = await resumed.advancePreparation(coach, id);
+    expect(step).toEqual({
+      status: "preparing",
+      ready: prepared + 3,
+      total: 60,
+    });
+    prepared += 3;
+  }
+  await assertFails(
+    directRelease(coachDb, largeTeam, id, 1, { amendProtocol: true }),
+  );
+  await assertFails(
+    directRelease(coachDb, largeTeam, id, 1, { archiveDrill: true }),
+  );
+  const published = await publishDrillAssignment(
+    resumed,
+    coach,
+    id,
+    () => undefined,
+  );
+  expect(published).toMatchObject({
+    id,
+    status: "active",
+    releaseNumber: 1,
+    protocol,
+  });
+  expect(await repo.getPreparation()).toBeNull();
+  await expect(repo.beginPreparation(input)).resolves.toBeUndefined();
+  await expect(
+    repo.beginPreparation({ ...input, playerIds: [player] }),
+  ).rejects.toThrow("different roster");
+  expect((await repo.listMembers(id)).records).toHaveLength(60);
+  expect((await repo.listAssignments(terms.seasonId, null)).records).toEqual([
+    published,
+  ]);
+  expect(
+    (await own.listPlayerLinks(player, terms.seasonId, null)).records,
+  ).toMatchObject([{ assignmentId: id, playerId: player }]);
+  expect(await own.getAssignment(id)).toEqual(published);
+
+  await assertFails(
+    getDocsFromServer(
+      query(paths.links, where("playerId", "==", player), limit(25)),
+    ),
+  );
+  await assertFails(
+    getDocsFromServer(
+      query(paths.links, where("releaseNumber", "<=", 1), limit(25)),
+    ),
+  );
+  await assertFails(getDocFromServer(paths.link(teammate)));
+  await assertFails(
+    getDocsFromServer(query(collection(paths.team, "assignments"), limit(25))),
+  );
+  await assertFails(
+    getDocFromServer(refs(database(player, false), largeTeam, id).assignment),
+  );
+  await assertFails(
+    getDocFromServer(
+      refs(database("unrelated-player"), largeTeam, id).assignment,
+    ),
+  );
+  await assertFails(updateDoc(paths.link(player), { status: "cancelled" }));
+  await assertFails(
+    updateDoc(paths.assignment, {
+      status: "closed",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(deleteDoc(admin.link(player)));
+  await assertFails(
+    updateDoc(admin.assignment, {
+      targetSuccesses: 10,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  const library = createDrillLibrary(coachDb, largeTeam);
+  await library.saveVersion({
+    uid: coach,
+    drillId: terms.drillId,
+    versionId: "putting-circle-revised",
+    expectedVersionId: terms.versionId,
+    protocol: { ...protocol, instructions: "Putt from four feet." },
+  });
+  await assertFails(getDocFromServer(paths.version));
+  await library.archiveDrill(terms.drillId, "putting-circle-revised");
+  expect((await own.getAssignment(id))?.protocol).toEqual(published.protocol);
+  await repo.cancelMember(id, player);
+  await repo.cancelMember(id, player);
+  expect(
+    (await own.listPlayerLinks(player, terms.seasonId, null)).records[0]
+      ?.status,
+  ).toBe("cancelled");
+  await repo.setAssignmentStatus(id, "closed");
+  await expect(repo.setAssignmentStatus(id, "cancelled")).rejects.toThrow(
+    "changed",
+  );
+  expect(await own.getAssignment(id)).toMatchObject({
+    status: "closed",
+    protocol: published.protocol,
+  });
+}, 45_000);
+
+it("discards an invalidated preparation before reusing its release number", async () => {
+  const coachDb = database(coach);
+  const repo = createDrillAssignments(coachDb, retryTeam);
+  const own = createDrillAssignments(database(player), retryTeam);
+  const id = randomUUID();
+  await expect(
+    repo.beginPreparation({
+      uid: coach,
+      id,
+      terms: { ...terms, targetSuccesses: 11 },
+      playerIds: [player],
+    }),
+  ).rejects.toThrow("scoring method");
+  const input = { uid: coach, id, terms, playerIds: players.slice(0, 4) };
+  await repo.beginPreparation(input);
+  await repo.advancePreparation(coach, id);
+  await repo.advancePreparation(coach, id);
+  await env.withSecurityRulesDisabled(async (context) => {
+    const team = doc(context.firestore(), "teams", retryTeam);
+    const batch = writeBatch(context.firestore());
+    batch.update(doc(team, "members", teammate), {
+      status: "revoked",
+      updatedAt: serverTimestamp(),
+      revokedAt: serverTimestamp(),
+      revokedBy: coach,
+    });
+    batch.update(team, { updatedAt: serverTimestamp() });
+    await batch.commit();
+  });
+  await expect(repo.advancePreparation(coach, id)).rejects.toThrow(
+    "Team access or settings changed",
+  );
+  await assertFails(directRelease(coachDb, retryTeam, id, 1));
+  await expect(
+    repo.beginPreparation({ ...input, id: randomUUID() }),
+  ).rejects.toThrow("already being prepared");
+  await repo.discardPreparation(id);
+  await repo.discardPreparation(id);
+  expect(await repo.getPreparation()).toBeNull();
+  expect((await repo.listMembers(id)).records).toEqual([]);
+  const retryId = randomUUID();
+  await repo.beginPreparation({
+    ...input,
+    id: retryId,
+    playerIds: [players[2]!],
+  });
+  const saved = await publishDrillAssignment(
+    repo,
+    coach,
+    retryId,
+    () => undefined,
+  );
+  expect(saved.releaseNumber).toBe(1);
+  expect(
+    (await own.listPlayerLinks(player, terms.seasonId, null)).records,
+  ).toEqual([]);
+  await assertFails(own.getAssignment(retryId));
+  await assertFails(
+    getDocFromServer(refs(database(teammate), retryTeam, retryId).release),
+  );
+  await expect(repo.discardPreparation(retryId)).rejects.toThrow(
+    "already published",
+  );
+  await assertFails(
+    setDoc(refs(coachDb, retryTeam, retryId).release, {
+      schemaVersion: 1,
+      releaseNumber: 2,
+      releasedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(repo.setAssignmentStatus(retryId, "cancelled"));
+
+  const switchId = randomUUID();
+  await repo.beginPreparation({
+    ...input,
+    id: switchId,
+    playerIds: [players[2]!],
+  });
+  await repo.advancePreparation(coach, switchId);
+  await env.withSecurityRulesDisabled((context) =>
+    updateDoc(doc(context.firestore(), "teams", retryTeam), {
+      activeSeasonId: null,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await expect(repo.advancePreparation(coach, switchId)).rejects.toThrow(
+    "active season changed",
+  );
+  await assertFails(directRelease(coachDb, retryTeam, switchId, 2));
+  await repo.discardPreparation(switchId);
+});

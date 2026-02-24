@@ -15,6 +15,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import type { DrillLibrary } from "../../application/golf/drills";
+import type { DrillAssignments } from "../../application/golf/assignments";
 import type {
   CourseLibrary,
   EventRepository,
@@ -29,6 +30,7 @@ import {
 } from "../../domain/golf/values";
 import type { Member } from "../../domain/identity/schemas";
 import { CourseWorkspace } from "../courses/CourseWorkspace";
+import { isCoachAssignmentPath } from "../drills/assignmentPaths";
 import { isCoachEventPath } from "../events/eventPaths";
 import type {
   AuthService,
@@ -59,6 +61,9 @@ const CoachRankingPreview = lazy(async () => ({
 const CoachDrillLibrary = lazy(async () => ({
   default: (await import("../drills/CoachDrillLibrary")).CoachDrillLibrary,
 }));
+const CoachAssignments = lazy(async () => ({
+  default: (await import("../drills/CoachAssignments")).CoachAssignments,
+}));
 const memberPaths = new Set([
   "/player/home",
   "/player/rounds",
@@ -82,7 +87,8 @@ function isMemberPath(path: unknown): path is string {
           .success ||
           officialRoundIdSchema.safeParse(path.slice("/player/rounds/".length))
             .success)) ||
-      isCoachEventPath(path))
+      isCoachEventPath(path) ||
+      isCoachAssignmentPath(path))
   );
 }
 
@@ -91,6 +97,7 @@ export function IdentityRoutes({
   repository,
   courses,
   drills,
+  assignments,
   practice,
   events,
   official,
@@ -100,6 +107,7 @@ export function IdentityRoutes({
   repository: IdentityRepository;
   courses: CourseLibrary;
   drills: DrillLibrary;
+  assignments: DrillAssignments;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -191,6 +199,7 @@ export function IdentityRoutes({
       auth={auth}
       courses={courses}
       drills={drills}
+      assignments={assignments}
       practice={practice}
       events={events}
       official={official}
@@ -206,6 +215,7 @@ function VerifiedAccess({
   auth,
   courses,
   drills,
+  assignments,
   practice,
   events,
   official,
@@ -217,6 +227,7 @@ function VerifiedAccess({
   auth: AuthService;
   courses: CourseLibrary;
   drills: DrillLibrary;
+  assignments: DrillAssignments;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -244,6 +255,7 @@ function VerifiedAccess({
         auth={auth}
         courses={courses}
         drills={drills}
+        assignments={assignments}
         practice={practice}
         events={events}
         official={official}
@@ -298,6 +310,7 @@ function AuthorizedWorkspace({
   auth,
   courses,
   drills,
+  assignments,
   practice,
   events,
   official,
@@ -310,6 +323,7 @@ function AuthorizedWorkspace({
   auth: AuthService;
   courses: CourseLibrary;
   drills: DrillLibrary;
+  assignments: DrillAssignments;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -500,6 +514,23 @@ function AuthorizedWorkspace({
                     courses={courses}
                     events={events}
                     official={official}
+                  />
+                </Suspense>
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/practice/assignments/*"
+            element={
+              isCoach ? (
+                <Suspense fallback={<p role="status">Opening assignments…</p>}>
+                  <CoachAssignments
+                    uid={member.uid}
+                    repository={assignments}
+                    identity={repository}
+                    library={drills}
                   />
                 </Suspense>
               ) : (

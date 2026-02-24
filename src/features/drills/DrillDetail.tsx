@@ -2,12 +2,14 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
+import { Link } from "react-router-dom";
 import type {
   DrillCursor,
   DrillEntry,
   DrillLibrary,
 } from "../../application/golf/drills";
 import type { DrillVersion } from "../../domain/golf/drill";
+import { assignDrillPath } from "./assignmentPaths";
 import { drillCategoryLabels, drillWriteError } from "./drillPresentation";
 
 const versionDate = new Intl.DateTimeFormat("en-US", {
@@ -238,6 +240,12 @@ export function DrillDetail({
             <Protocol version={version} />
             {drill.active && !confirming && (
               <div className="drill-actions drill-detail-actions">
+                <Link
+                  className="button button-primary"
+                  to={assignDrillPath(drill.id)}
+                >
+                  Assign drill
+                </Link>
                 <button
                   className="button button-secondary"
                   onClick={() => revise(version)}

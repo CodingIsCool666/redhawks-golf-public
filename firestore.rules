@@ -922,6 +922,191 @@ service cloud.firestore {
       return parent != null && parent.data.active && parent.data.currentVersionId == id;
     }
 
+    function assignmentPath(teamId, id) {
+      return /databases/$(database)/documents/teams/$(teamId)/assignments/$(id);
+    }
+
+    function assignmentLinkPath(teamId, id, playerId) {
+      let linkId = id + '_' + playerId;
+      return /databases/$(database)/documents/teams/$(teamId)/assignmentMembers/$(linkId);
+    }
+
+    function assignmentPreparationPath(teamId) {
+      return /databases/$(database)/documents/teams/$(teamId)/practiceAssignmentState/preparation;
+    }
+
+    function assignmentReleasePath(teamId) {
+      return /databases/$(database)/documents/teams/$(teamId)/practiceAssignmentState/release;
+    }
+
+    function releasedAssignments(teamId) {
+      let state = get(assignmentReleasePath(teamId));
+      return state == null ? 0 : state.data.releaseNumber;
+    }
+
+    function assignmentId(value) {
+      return value is string
+        && value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    }
+
+    function assignmentDate(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && calendarDate(value);
+    }
+
+    function validAssignmentTerms(t) {
+      return t is map && exact(t, ['seasonId', 'drillId', 'versionId', 'title', 'requiredSessions',
+          'targetSuccesses', 'targetStrokes', 'startsOn', 'dueOn'])
+        && golfId(t.seasonId) && golfId(t.drillId) && golfId(t.versionId)
+        && golfText(t.title, 120) && intBetween(t.requiredSessions, 1, 50)
+        && assignmentDate(t.startsOn)
+        && (t.dueOn == null || (assignmentDate(t.dueOn) && t.startsOn <= t.dueOn));
+    }
+
+    function assignmentTargetMatches(t, v) {
+      return (v.measurementType == 'successCount' && t.targetStrokes == null
+          && (t.targetSuccesses == null || intBetween(t.targetSuccesses, 0, v.attemptsRequired)))
+        || (v.measurementType == 'strokeCount' && t.targetSuccesses == null
+          && (t.targetStrokes == null || (t.targetStrokes is int && t.targetStrokes > 0)));
+    }
+
+    function assignmentSourceMatches(teamId, t, teamUpdatedAt, version) {
+      let team = getAfter(rankingTeamPath(teamId));
+      let season = getAfter(/databases/$(database)/documents/teams/$(teamId)/seasons/$(t.seasonId));
+      let drill = getAfter(drillPath(teamId, t.drillId));
+      return team != null && team.data.activeSeasonId == t.seasonId && team.data.updatedAt == teamUpdatedAt
+        && season != null && season.data.status == 'active'
+        && t.startsOn >= season.data.startsOn && t.startsOn <= season.data.endsOn
+        && (t.dueOn == null || t.dueOn <= season.data.endsOn)
+        && drill != null && drill.data.active == true && drill.data.currentVersionId == t.versionId
+        && version != null && version.drillId == t.drillId && version.title == t.title
+        && drill.data.title == t.title && drill.data.category == version.category
+        && assignmentTargetMatches(t, version);
+    }
+
+    function validAssignmentPreparation(teamId, d) {
+      return exact(d, ['schemaVersion', 'createdAt', 'createdBy', 'updatedAt', 'assignmentId',
+          'releaseNumber', 'teamUpdatedAt', 'terms', 'playerIds', 'cursor', 'status'])
+        && createdNow(d) && assignmentId(d.assignmentId)
+        && d.releaseNumber is int && d.releaseNumber == releasedAssignments(teamId) + 1
+        && d.teamUpdatedAt is timestamp && d.cursor is int && d.cursor == 0 && d.status == 'preparing'
+        && d.playerIds is list && intBetween(d.playerIds.size(), 1, 60) && validExpectedIds(d.playerIds)
+        && validAssignmentTerms(d.terms) && !exists(assignmentPath(teamId, d.assignmentId))
+        && assignmentSourceMatches(teamId, d.terms, d.teamUpdatedAt,
+          getAfter(drillVersionPath(teamId, d.terms.versionId)).data);
+    }
+
+    function stagedAssignmentLink(teamId, p, index) {
+      let link = getAfter(assignmentLinkPath(teamId, p.assignmentId, p.playerIds[index]));
+      return link != null && link.data.releaseNumber == p.releaseNumber && link.data.assignedAt == request.time;
+    }
+
+    function stagesAssignmentLinks(teamId, before, after) {
+      return before.status == 'preparing' && after.cursor is int
+        && intBetween(after.cursor - before.cursor, 1, 3) && after.cursor <= before.playerIds.size()
+        && changedOnly(['cursor', 'updatedAt'])
+        && stagedAssignmentLink(teamId, before, before.cursor)
+        && (after.cursor < before.cursor + 2 || stagedAssignmentLink(teamId, before, before.cursor + 1))
+        && (after.cursor < before.cursor + 3 || stagedAssignmentLink(teamId, before, before.cursor + 2));
+    }
+
+    function discardedAssignmentLink(teamId, p, index) {
+      return !existsAfter(assignmentLinkPath(teamId, p.assignmentId, p.playerIds[index]));
+    }
+
+    function discardsAssignmentLinks(teamId, before, after) {
+      return before.status == 'discarding' && after.cursor is int
+        && intBetween(before.cursor - after.cursor, 1, 3) && after.cursor >= 0
+        && changedOnly(['cursor', 'updatedAt'])
+        && discardedAssignmentLink(teamId, before, after.cursor)
+        && (before.cursor < after.cursor + 2 || discardedAssignmentLink(teamId, before, after.cursor + 1))
+        && (before.cursor < after.cursor + 3 || discardedAssignmentLink(teamId, before, after.cursor + 2));
+    }
+
+    function inAssignmentBatch(ids, from, through, playerId) {
+      return through > from && (ids[from] == playerId
+        || (through > from + 1 && ids[from + 1] == playerId)
+        || (through > from + 2 && ids[from + 2] == playerId));
+    }
+
+    function activeAssignmentPlayer(teamId, playerId) {
+      let member = getAfter(memberPath(teamId, playerId));
+      return member != null && member.data.uid == playerId
+        && member.data.role == 'player' && member.data.status == 'active';
+    }
+
+    function createsAssignmentLink(teamId, id, d) {
+      let path = assignmentPreparationPath(teamId);
+      let before = get(path);
+      let after = getAfter(path);
+      return exact(d, ['schemaVersion', 'assignmentId', 'playerId', 'seasonId', 'versionId',
+          'assignedAt', 'releaseNumber', 'status'])
+        && d.schemaVersion == 1 && d.status == 'active' && d.assignedAt == request.time
+        && assignmentId(d.assignmentId) && golfId(d.playerId) && id == d.assignmentId + '_' + d.playerId
+        && before != null && after != null && before.data.status == 'preparing'
+        && after.data.assignmentId == d.assignmentId && after.data.releaseNumber == d.releaseNumber
+        && d.seasonId == after.data.terms.seasonId && d.versionId == after.data.terms.versionId
+        && inAssignmentBatch(after.data.playerIds, before.data.cursor, after.data.cursor, d.playerId)
+        && activeAssignmentPlayer(teamId, d.playerId);
+    }
+
+    function deletesUnreleasedAssignmentLink(teamId, d) {
+      let path = assignmentPreparationPath(teamId);
+      let before = get(path);
+      let after = getAfter(path);
+      return before != null && after != null && before.data.status == 'discarding'
+        && before.data.assignmentId == d.assignmentId && before.data.releaseNumber == d.releaseNumber
+        && after.data.assignmentId == d.assignmentId
+        && inAssignmentBatch(before.data.playerIds, after.data.cursor, before.data.cursor, d.playerId);
+    }
+
+    function publishesAssignment(teamId, id, d) {
+      let path = assignmentPreparationPath(teamId);
+      let prep = get(path);
+      let release = getAfter(assignmentReleasePath(teamId));
+      let protocol = getAfter(drillVersionPath(teamId, d.versionId));
+      return prep != null && release != null && protocol != null
+        && prep.data.status == 'preparing' && prep.data.assignmentId == id
+        && prep.data.cursor == prep.data.playerIds.size() && !existsAfter(path)
+        && d.diff(prep.data.terms).affectedKeys().hasOnly(['schemaVersion', 'createdAt', 'createdBy',
+          'updatedAt', 'status', 'releaseNumber', 'protocol'])
+        && createdNow(d) && d.status == 'active' && d.releaseNumber == prep.data.releaseNumber
+        && d.protocol == protocol.data && release.data.releaseNumber == d.releaseNumber
+        && release.data.releasedAt == request.time
+        && assignmentSourceMatches(teamId, prep.data.terms, prep.data.teamUpdatedAt, protocol.data);
+    }
+
+    function advancesAssignmentRelease(teamId, previous, d) {
+      let prep = get(assignmentPreparationPath(teamId));
+      let assignment = prep == null ? null : getAfter(assignmentPath(teamId, prep.data.assignmentId));
+      return exact(d, ['schemaVersion', 'releaseNumber', 'releasedAt']) && d.schemaVersion == 1
+        && d.releaseNumber is int && d.releaseNumber == previous + 1 && d.releasedAt == request.time
+        && prep != null && assignment != null && assignment.data.releaseNumber == d.releaseNumber
+        && assignment.data.createdAt == request.time && prep.data.releaseNumber == d.releaseNumber;
+    }
+
+    function removesPublishedPreparation(teamId, p) {
+      let assignment = getAfter(assignmentPath(teamId, p.assignmentId));
+      let release = getAfter(assignmentReleasePath(teamId));
+      return p.status == 'preparing' && p.cursor == p.playerIds.size()
+        && assignment != null && assignment.data.createdAt == request.time
+        && assignment.data.releaseNumber == p.releaseNumber && release != null
+        && release.data.releaseNumber == p.releaseNumber && release.data.releasedAt == request.time;
+    }
+
+    function readsLinkedAssignment(teamId, id, d) {
+      let link = get(assignmentLinkPath(teamId, id, request.auth.uid));
+      return link != null && link.data.playerId == request.auth.uid && link.data.assignmentId == id
+        && link.data.versionId == d.versionId && link.data.seasonId == d.seasonId
+        && link.data.releaseNumber == d.releaseNumber && d.releaseNumber <= releasedAssignments(teamId);
+    }
+
+    function cancelsPublishedAssignmentLink(teamId, d) {
+      let assignment = get(assignmentPath(teamId, d.assignmentId));
+      return assignment != null && assignment.data.status == 'active'
+        && assignment.data.releaseNumber == d.releaseNumber && d.releaseNumber <= releasedAssignments(teamId)
+        && activeSeason(teamId, d.seasonId, null);
+    }
+
     match /users/{uid} {
       allow get: if self(uid);
       allow create: if self(uid) && validUser(request.resource.data) && createdNow(request.resource.data);
@@ -956,6 +1141,50 @@ service cloud.firestore {
         allow list: if coach(teamId) && bounded();
         allow create: if coach(teamId) && golfId(id) && validDrillVersion(request.resource.data)
           && versionUpdatesDrill(teamId, id, request.resource.data);
+      }
+
+      match /practiceAssignmentState/release {
+        allow get: if active(teamId);
+        allow create: if coach(teamId) && advancesAssignmentRelease(teamId, 0, request.resource.data);
+        allow update: if coach(teamId)
+          && advancesAssignmentRelease(teamId, resource.data.releaseNumber, request.resource.data);
+      }
+
+      match /practiceAssignmentState/preparation {
+        allow get: if coach(teamId);
+        allow create: if coach(teamId) && validAssignmentPreparation(teamId, request.resource.data);
+        allow update: if coach(teamId) && writtenNow(request.resource.data)
+          && ((resource.data.status == 'preparing' && request.resource.data.status == 'discarding'
+              && changedOnly(['status', 'updatedAt']))
+            || stagesAssignmentLinks(teamId, resource.data, request.resource.data)
+            || discardsAssignmentLinks(teamId, resource.data, request.resource.data));
+        allow delete: if coach(teamId) && ((resource.data.status == 'discarding' && resource.data.cursor == 0)
+          || removesPublishedPreparation(teamId, resource.data));
+      }
+
+      match /assignments/{id} {
+        allow get: if coach(teamId) || (active(teamId) && readsLinkedAssignment(teamId, id, resource.data));
+        allow list: if coach(teamId) && bounded();
+        allow create: if coach(teamId) && assignmentId(id) && publishesAssignment(teamId, id, request.resource.data);
+        allow update: if coach(teamId) && resource.data.status == 'active'
+          && request.resource.data.status in ['closed', 'cancelled']
+          && changedOnly(['status', 'updatedAt']) && writtenNow(request.resource.data)
+          && activeSeason(teamId, resource.data.seasonId, null);
+      }
+
+      match /assignmentMembers/{id} {
+        function ownReleasedLink() {
+          return active(teamId) && resource.data.playerId == request.auth.uid
+            && resource.data.releaseNumber <= releasedAssignments(teamId);
+        }
+
+        allow get: if coach(teamId) || ownReleasedLink();
+        allow list: if bounded() && (coach(teamId) || ownReleasedLink());
+        allow create: if coach(teamId) && createsAssignmentLink(teamId, id, request.resource.data);
+        allow update: if coach(teamId) && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled' && changedOnly(['status'])
+          && cancelsPublishedAssignmentLink(teamId, resource.data);
+        allow delete: if coach(teamId) && deletesUnreleasedAssignmentLink(teamId, resource.data);
       }
 
       match /rankingPolicies/{id} {

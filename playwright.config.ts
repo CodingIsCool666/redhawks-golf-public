@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:4173";
 const rankingFlow = "**/ranking-flow.spec.ts";
+const assignmentFlow = "**/drill-assignment.spec.ts";
+const sharedTeamFlows = [rankingFlow, assignmentFlow];
 const desktop = {
   ...devices["Desktop Chrome"],
   viewport: { width: 1440, height: 900 },
@@ -23,16 +25,28 @@ export default defineConfig({
     {
       name: "chromium",
       use: desktop,
-      testIgnore: rankingFlow,
+      testIgnore: sharedTeamFlows,
     },
-    { name: "webkit", use: phone, testIgnore: rankingFlow },
-    // Publication tests for E04 use the same fictional team. Run their
-    // mutations after the other browser projects and one browser at a time.
+    { name: "webkit", use: phone, testIgnore: sharedTeamFlows },
+    // Each assignment preparation occupies the team's unpublished slot.
+    {
+      name: "assignment-chromium",
+      use: desktop,
+      testMatch: assignmentFlow,
+      dependencies: ["chromium", "webkit"],
+    },
+    {
+      name: "assignment-webkit",
+      use: phone,
+      testMatch: assignmentFlow,
+      dependencies: ["assignment-chromium"],
+    },
+    // E04 resets shared team fixtures after the ordinary coach workflows.
     {
       name: "ranking-chromium",
       use: desktop,
       testMatch: rankingFlow,
-      dependencies: ["chromium", "webkit"],
+      dependencies: ["assignment-webkit"],
     },
     {
       name: "ranking-webkit",

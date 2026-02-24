@@ -378,7 +378,7 @@
   }
 
   .drill-library[data-open="true"] .drill-directory,
-  .drill-library[data-open="true"] .drill-page-heading .button,
+  .drill-library[data-open="true"] .drill-page-heading .drill-actions,
   .drill-library[data-open="false"] .drill-open {
     display: none;
   }
