@@ -10,6 +10,7 @@ const empty = { records: [], invalidCount: 0, nextCursor: null };
 function showLibrary(overrides: Partial<DrillLibrary>) {
   const library: DrillLibrary = {
     getDrill: vi.fn(),
+    getAvailableDrill: vi.fn(),
     getVersion: vi.fn(),
     listDrills: vi.fn(),
     listVersions: vi.fn(),

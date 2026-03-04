@@ -17,6 +17,7 @@ type ReleaseStep =
 
 export interface DrillAssignments {
   getAssignment(id: string): Promise<DrillAssignment | null>;
+  getPlayerLink(id: string, uid: string): Promise<AssignmentMember | null>;
   listAssignments(
     seasonId: string,
     after: number | null,

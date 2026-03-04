@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import type { DrillAssignments } from "../application/golf/assignments";
+import type { DrillResults } from "../application/golf/drillResults";
 import type { DrillLibrary } from "../application/golf/drills";
 import type { RankingPublicationStore } from "../application/golf/rankingPublisher";
 import type {
@@ -19,6 +20,7 @@ export function App({
   courses,
   drills,
   assignments,
+  drillResults,
   practice,
   events,
   official,
@@ -29,6 +31,7 @@ export function App({
   courses: CourseLibrary;
   drills: DrillLibrary;
   assignments: DrillAssignments;
+  drillResults: DrillResults;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -46,6 +49,7 @@ export function App({
             courses={courses}
             drills={drills}
             assignments={assignments}
+            drillResults={drillResults}
             practice={practice}
             events={events}
             official={official}

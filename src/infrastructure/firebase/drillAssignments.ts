@@ -63,7 +63,7 @@ function changed(
   return new GolfRepositoryError("conflict", message);
 }
 
-function decodeAssignment(id: string, raw: unknown) {
+export function decodeAssignment(id: string, raw: unknown) {
   const data = timestampFields(raw, auditFields);
   return {
     ...drillAssignmentSchema.parse({
@@ -74,7 +74,7 @@ function decodeAssignment(id: string, raw: unknown) {
   };
 }
 
-function decodeMember(id: string, raw: unknown) {
+export function decodeMember(id: string, raw: unknown) {
   const data = assignmentMemberSchema.parse(
     timestampFields(raw, ["assignedAt"]),
   );
@@ -240,6 +240,12 @@ export function createDrillAssignments(
 
   return {
     getAssignment,
+    async getPlayerLink(id, uid) {
+      const ref = linkRef(id, uid);
+      const snapshot = await getDocFromServer(ref);
+      if (snapshot.metadata.hasPendingWrites) throw changed();
+      return snapshot.exists() ? decodeMember(ref.id, snapshot.data()) : null;
+    },
     listAssignments: (seasonId, after) =>
       assignmentPage(
         query(

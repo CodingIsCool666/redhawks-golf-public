@@ -67,6 +67,16 @@
       ]
     },
     {
+      "collectionGroup": "drillResults",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "playerId", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "recordState", "order": "ASCENDING" },
+        { "fieldPath": "performedOn", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
       "fields": [
@@ -182,6 +192,7 @@
       "collectionGroup": "practiceAssignmentState",
       "fieldPath": "playerIds",
       "indexes": []
-    }
+    },
+    { "collectionGroup": "drillResults", "fieldPath": "notes", "indexes": [] }
   ]
 }

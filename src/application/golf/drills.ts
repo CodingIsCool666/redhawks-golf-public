@@ -14,6 +14,7 @@ export type DrillCursor<Value extends string | number> = {
 
 export interface DrillLibrary {
   getDrill(id: string): Promise<Drill | null>;
+  getAvailableDrill(id: string): Promise<Drill | null>;
   getVersion(id: string): Promise<DrillVersion | null>;
   listDrills(
     visibility: "active" | "all",

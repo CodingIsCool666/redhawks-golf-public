@@ -30,9 +30,11 @@ import { publishDrillAssignment } from "../../src/application/golf/assignments";
 import { assignmentMemberId } from "../../src/domain/golf/drillAssignment";
 import { createDrillAssignments } from "../../src/infrastructure/firebase/drillAssignments";
 import { createDrillLibrary } from "../../src/infrastructure/firebase/drillLibrary";
+import { createDrillResults } from "../../src/infrastructure/firebase/drillResults";
 
 const largeTeam = "assignment-full-roster";
 const retryTeam = "assignment-recovery";
+const resultTeam = "drill-result-workflow";
 const coach = "assignment-coach";
 const players = Array.from(
   { length: 60 },
@@ -102,7 +104,7 @@ beforeAll(async () => {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    for (const teamId of [largeTeam, retryTeam]) {
+    for (const teamId of [largeTeam, retryTeam, resultTeam]) {
       const team = doc(context.firestore(), "teams", teamId);
       batch.set(team, {
         ...audit,
@@ -444,3 +446,270 @@ it("discards an invalidated preparation before reusing its release number", asyn
   await assertFails(directRelease(coachDb, retryTeam, switchId, 2));
   await repo.discardPreparation(switchId);
 });
+
+it("keeps drill sessions owner-only and measures them against the exact permitted version", async () => {
+  const coachDb = database(coach);
+  const playerDb = database(player);
+  const peerDb = database(teammate);
+  const assignmentRepo = createDrillAssignments(coachDb, resultTeam);
+  const library = createDrillLibrary(coachDb, resultTeam);
+  const now = () => new Date("2026-12-01T18:00:00Z");
+  const results = createDrillResults(playerDb, resultTeam, now);
+  const assignmentId = randomUUID();
+  const activeSource = {
+    drillId: terms.drillId,
+    seasonId: terms.seasonId,
+    versionId: terms.versionId,
+    assignmentId: null,
+  };
+  const assigned = { ...activeSource, assignmentId };
+  const input = {
+    performedOn: "2026-11-10",
+    score: 0,
+    notes: "Changed my setup.",
+  };
+  const voluntaryId = randomUUID();
+  const sessionRef = (db: Firestore, id: string) =>
+    doc(db, "teams", resultTeam, "drillResults", id);
+  const raw = {
+    ...activeSource,
+    schemaVersion: 1,
+    recordState: "active",
+    playerId: player,
+    createdBy: player,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    drillTitle: terms.title,
+    revision: 1,
+    performedOn: input.performedOn,
+    notes: null,
+    measurementType: "successCount",
+    attempts: 10,
+    successes: 0,
+    strokes: null,
+  };
+  await assertFails(
+    setDoc(sessionRef(coachDb, randomUUID()), {
+      ...raw,
+      playerId: coach,
+      createdBy: coach,
+    }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), { ...raw, attempts: 9 }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), { ...raw, successes: 11 }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), { ...raw, assignmentId }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), {
+      ...raw,
+      performedOn: "2026-11-31",
+    }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), {
+      ...raw,
+      drillTitle: "Unrelated drill",
+    }),
+  );
+
+  const original = await results.saveResult(
+    player,
+    voluntaryId,
+    activeSource,
+    input,
+    null,
+  );
+  expect(original).toMatchObject({
+    attempts: 10,
+    successes: 0,
+    strokes: null,
+    revision: 1,
+  });
+  expect(
+    await results.saveResult(player, voluntaryId, activeSource, input, null),
+  ).toEqual(original);
+  await assertFails(getDocFromServer(sessionRef(peerDb, voluntaryId)));
+  await assertFails(
+    getDocsFromServer(
+      query(collection(peerDb, "teams", resultTeam, "drillResults"), limit(25)),
+    ),
+  );
+  await assertSucceeds(getDocFromServer(sessionRef(coachDb, voluntaryId)));
+  await assertFails(
+    updateDoc(sessionRef(coachDb, voluntaryId), {
+      successes: 7,
+      revision: 2,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(deleteDoc(sessionRef(playerDb, voluntaryId)));
+
+  await assignmentRepo.beginPreparation({
+    uid: coach,
+    id: assignmentId,
+    terms,
+    playerIds: [player],
+  });
+  await publishDrillAssignment(
+    assignmentRepo,
+    coach,
+    assignmentId,
+    () => undefined,
+  );
+  const newVersion = "putting-circle-new-version";
+  await library.saveVersion({
+    uid: coach,
+    drillId: terms.drillId,
+    versionId: newVersion,
+    expectedVersionId: terms.versionId,
+    protocol: {
+      ...protocol,
+      attemptsRequired: 12,
+      title: "Revised putting circle",
+    },
+  });
+  await assertFails(
+    getDocFromServer(refs(playerDb, resultTeam, assignmentId).version),
+  );
+  await assertFails(setDoc(sessionRef(playerDb, randomUUID()), raw));
+  await assertFails(
+    setDoc(sessionRef(peerDb, randomUUID()), {
+      ...raw,
+      assignmentId,
+      playerId: teammate,
+      createdBy: teammate,
+    }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), {
+      ...raw,
+      assignmentId,
+      versionId: newVersion,
+      attempts: 12,
+      drillTitle: "Revised putting circle",
+    }),
+  );
+  await assertFails(
+    setDoc(sessionRef(playerDb, randomUUID()), {
+      ...raw,
+      assignmentId,
+      performedOn: "2026-10-31",
+    }),
+  );
+
+  const assignedInput = { ...input, performedOn: "2026-11-20", score: 6 };
+  const assignedResult = await results.saveResult(
+    player,
+    randomUUID(),
+    assigned,
+    assignedInput,
+    null,
+  );
+  expect(assignedResult).toMatchObject({
+    drillTitle: terms.title,
+    attempts: 10,
+    successes: 6,
+    assignmentId,
+  });
+  expect(
+    (await results.listPlayerResults(player, terms.seasonId, null)).records.map(
+      (record) => record.id,
+    ),
+  ).toEqual([assignedResult.id, voluntaryId]);
+  const updated = await results.saveResult(
+    player,
+    voluntaryId,
+    activeSource,
+    { ...input, score: 5 },
+    1,
+  );
+  expect(updated).toMatchObject({
+    successes: 5,
+    revision: 2,
+    drillTitle: terms.title,
+  });
+  await expect(
+    results.saveResult(
+      player,
+      voluntaryId,
+      activeSource,
+      { ...input, score: 8 },
+      1,
+    ),
+  ).rejects.toThrow("changed");
+  await results.removeResult(player, voluntaryId, 2);
+  await results.removeResult(player, voluntaryId, 2);
+  const removed = await results.getResult(voluntaryId);
+  expect(removed).toMatchObject({ recordState: "deleted", revision: 3 });
+  expect(removed).not.toHaveProperty("notes");
+  expect(removed).not.toHaveProperty("successes");
+  await expect(
+    results.saveResult(player, voluntaryId, activeSource, input, null),
+  ).rejects.toThrow();
+  expect(
+    (await results.listPlayerResults(player, terms.seasonId, null)).records,
+  ).toEqual([assignedResult]);
+
+  const strokesDrill = "fictional-strokes";
+  const strokes = {
+    drillId: strokesDrill,
+    seasonId: terms.seasonId,
+    versionId: "fictional-strokes-original",
+    assignmentId: null,
+  };
+  await library.saveVersion({
+    uid: coach,
+    drillId: strokesDrill,
+    versionId: strokes.versionId,
+    expectedVersionId: null,
+    protocol: {
+      ...protocol,
+      title: "Fictional stroke challenge",
+      measurementType: "strokeCount",
+      attemptsRequired: null,
+      targetSuccesses: null,
+      targetStrokes: 10,
+    },
+  });
+  await expect(
+    results.saveResult(player, randomUUID(), strokes, input, null),
+  ).rejects.toThrow("positive whole number");
+  const strokeResult = await results.saveResult(
+    player,
+    randomUUID(),
+    strokes,
+    { ...input, score: 12 },
+    null,
+  );
+  expect(strokeResult).toMatchObject({
+    attempts: null,
+    successes: null,
+    strokes: 12,
+  });
+
+  await assignmentRepo.cancelMember(assignmentId, player);
+  await expect(
+    results.removeResult(player, assignedResult.id, 1),
+  ).rejects.toThrow("assignment");
+  await assertFails(
+    updateDoc(sessionRef(playerDb, assignedResult.id), {
+      successes: 9,
+      revision: 2,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await library.archiveDrill(strokesDrill, strokes.versionId);
+  await assertFails(
+    updateDoc(sessionRef(playerDb, strokeResult.id), {
+      strokes: 11,
+      revision: 2,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  expect(await results.getResult(strokeResult.id)).toEqual(strokeResult);
+}, 45_000);

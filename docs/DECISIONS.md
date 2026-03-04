@@ -117,6 +117,12 @@ The coach can resume an interrupted preparation. Discarding it removes its unrel
 
 The new paths have no earlier records to migrate. Rollback can disable assignment reads and writes while retaining published assignments for recovery. The local Rules tests cover the complete 60-recipient path, interruption, discard, roster and season changes, direct link denials and exact protocol retention. Check the query indexes in an authorized synthetic environment before pilot.
 
+**ADR-040, 2026-12-01.** A player practices against a fixed version. For an assignment, the released assignment supplies that protocol and the player needs an active link. For voluntary practice, a new session uses the active drill's current version. Save the version's title with the session so an owner can identify older voluntary results without access to the coach's version history. Rules verify the title, measurement and fixed attempt count at creation.
+
+Drill sessions save online under stable IDs. The player enters the result as a success count or total strokes. Success-count sessions take their attempts from the protocol. Edits and removal use the version and revision the player reviewed, even if another tab saves during entry. Closing or cancelling the assignment, cancelling the player link, archiving the drill, or moving to another season makes the existing session read-only. Removal replaces an eligible result with an owner-scoped tombstone that reserves its ID and drops the measurement and notes. Coach reads are bounded, and the coach has no result write access.
+
+The result collection is additive. There are no earlier drill sessions to migrate. Rollback can disable the feature and its Rules while retaining the records for an authorized recovery.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

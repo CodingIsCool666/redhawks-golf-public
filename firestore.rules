@@ -944,7 +944,7 @@ service cloud.firestore {
       return state == null ? 0 : state.data.releaseNumber;
     }
 
-    function assignmentId(value) {
+    function golfUuid(value) {
       return value is string
         && value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
     }
@@ -986,7 +986,7 @@ service cloud.firestore {
     function validAssignmentPreparation(teamId, d) {
       return exact(d, ['schemaVersion', 'createdAt', 'createdBy', 'updatedAt', 'assignmentId',
           'releaseNumber', 'teamUpdatedAt', 'terms', 'playerIds', 'cursor', 'status'])
-        && createdNow(d) && assignmentId(d.assignmentId)
+        && createdNow(d) && golfUuid(d.assignmentId)
         && d.releaseNumber is int && d.releaseNumber == releasedAssignments(teamId) + 1
         && d.teamUpdatedAt is timestamp && d.cursor is int && d.cursor == 0 && d.status == 'preparing'
         && d.playerIds is list && intBetween(d.playerIds.size(), 1, 60) && validExpectedIds(d.playerIds)
@@ -1041,7 +1041,7 @@ service cloud.firestore {
       return exact(d, ['schemaVersion', 'assignmentId', 'playerId', 'seasonId', 'versionId',
           'assignedAt', 'releaseNumber', 'status'])
         && d.schemaVersion == 1 && d.status == 'active' && d.assignedAt == request.time
-        && assignmentId(d.assignmentId) && golfId(d.playerId) && id == d.assignmentId + '_' + d.playerId
+        && golfUuid(d.assignmentId) && golfId(d.playerId) && id == d.assignmentId + '_' + d.playerId
         && before != null && after != null && before.data.status == 'preparing'
         && after.data.assignmentId == d.assignmentId && after.data.releaseNumber == d.releaseNumber
         && d.seasonId == after.data.terms.seasonId && d.versionId == after.data.terms.versionId
@@ -1107,6 +1107,55 @@ service cloud.firestore {
         && activeSeason(teamId, d.seasonId, null);
     }
 
+    function validDrillResultFields(d) {
+      return exact(d, ['schemaVersion', 'createdAt', 'createdBy', 'updatedAt', 'recordState',
+          'playerId', 'seasonId', 'drillId', 'versionId', 'assignmentId', 'drillTitle', 'performedOn',
+          'measurementType', 'attempts', 'successes', 'strokes', 'notes', 'revision'])
+        && d.recordState == 'active' && d.playerId == request.auth.uid && d.createdBy == d.playerId
+        && golfId(d.seasonId) && golfId(d.drillId) && golfId(d.versionId)
+        && (d.assignmentId == null || golfUuid(d.assignmentId))
+        && assignmentDate(d.performedOn) && d.revision is int && d.revision > 0
+        && (d.notes == null || (validDrillText(d.notes) && d.notes.size() <= 500));
+    }
+
+    function drillResultMeasurement(d, v) {
+      return d.drillId == v.drillId && d.drillTitle == v.title && d.measurementType == v.measurementType
+        && ((d.measurementType == 'successCount' && d.attempts is int && d.attempts == v.attemptsRequired
+            && intBetween(d.successes, 0, d.attempts) && d.strokes == null)
+          || (d.measurementType == 'strokeCount' && d.attempts == null && d.successes == null
+            && d.strokes is int && d.strokes > 0));
+    }
+
+    function linkedDrillResult(teamId, d) {
+      let published = getAfter(assignmentPath(teamId, d.assignmentId));
+      let link = getAfter(assignmentLinkPath(teamId, d.assignmentId, d.playerId));
+      return published != null && link != null
+        && published.data.status == 'active' && d.performedOn >= published.data.startsOn
+        && published.data.drillId == d.drillId && published.data.seasonId == d.seasonId
+        && published.data.versionId == d.versionId && published.data.releaseNumber <= releasedAssignments(teamId)
+        && link.data.assignmentId == d.assignmentId && link.data.playerId == d.playerId
+        && link.data.status == 'active' && link.data.releaseNumber == published.data.releaseNumber
+        && link.data.versionId == d.versionId && link.data.seasonId == d.seasonId;
+    }
+
+    function acceptsDrillResult(teamId, d, isNew) {
+      let drill = getAfter(drillPath(teamId, d.drillId));
+      let version = getAfter(drillVersionPath(teamId, d.versionId));
+      return drill != null && drill.data.active == true && version != null
+        && activeSeason(teamId, d.seasonId, d.performedOn) && drillResultMeasurement(d, version.data)
+        && (d.assignmentId == null ? (!isNew || drill.data.currentVersionId == d.versionId)
+          : linkedDrillResult(teamId, d));
+    }
+
+    function removesDrillResult(teamId, before, after) {
+      return exact(after, ['schemaVersion', 'createdAt', 'createdBy', 'updatedAt', 'recordState',
+          'playerId', 'seasonId', 'revision'])
+        && after.recordState == 'deleted' && after.playerId == before.playerId && after.seasonId == before.seasonId
+        && after.createdBy == before.createdBy && after.createdAt == before.createdAt
+        && after.revision is int && after.revision == before.revision + 1
+        && acceptsDrillResult(teamId, before, false);
+    }
+
     match /users/{uid} {
       allow get: if self(uid);
       allow create: if self(uid) && validUser(request.resource.data) && createdNow(request.resource.data);
@@ -1165,7 +1214,7 @@ service cloud.firestore {
       match /assignments/{id} {
         allow get: if coach(teamId) || (active(teamId) && readsLinkedAssignment(teamId, id, resource.data));
         allow list: if coach(teamId) && bounded();
-        allow create: if coach(teamId) && assignmentId(id) && publishesAssignment(teamId, id, request.resource.data);
+        allow create: if coach(teamId) && golfUuid(id) && publishesAssignment(teamId, id, request.resource.data);
         allow update: if coach(teamId) && resource.data.status == 'active'
           && request.resource.data.status in ['closed', 'cancelled']
           && changedOnly(['status', 'updatedAt']) && writtenNow(request.resource.data)
@@ -1185,6 +1234,25 @@ service cloud.firestore {
           && request.resource.data.status == 'cancelled' && changedOnly(['status'])
           && cancelsPublishedAssignmentLink(teamId, resource.data);
         allow delete: if coach(teamId) && deletesUnreleasedAssignmentLink(teamId, resource.data);
+      }
+
+      match /drillResults/{id} {
+        function ownTeamResult() {
+          return active(teamId) && resource.data.playerId == request.auth.uid;
+        }
+
+        allow get: if coach(teamId) || ownTeamResult();
+        allow list: if bounded() && (coach(teamId) || ownTeamResult());
+        allow create: if verified() && activeAs(teamId, ['player']) && golfUuid(id)
+          && validDrillResultFields(request.resource.data) && createdNow(request.resource.data)
+          && request.resource.data.revision == 1 && acceptsDrillResult(teamId, request.resource.data, true);
+        allow update: if verified() && activeAs(teamId, ['player']) && resource.data.playerId == request.auth.uid
+          && resource.data.recordState == 'active' && writtenNow(request.resource.data)
+          && ((validDrillResultFields(request.resource.data)
+              && changedOnly(['performedOn', 'successes', 'strokes', 'notes', 'revision', 'updatedAt'])
+              && request.resource.data.revision == resource.data.revision + 1
+              && acceptsDrillResult(teamId, request.resource.data, false))
+            || removesDrillResult(teamId, resource.data, request.resource.data));
       }
 
       match /rankingPolicies/{id} {

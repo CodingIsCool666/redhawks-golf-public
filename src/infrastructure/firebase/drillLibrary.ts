@@ -1,3 +1,4 @@
+import { FirebaseError } from "firebase/app";
 import {
   collection,
   doc,
@@ -89,8 +90,28 @@ export function createDrillLibrary(
     return snapshot.exists() ? decodeVersion(snapshot.data()) : null;
   }
 
+  async function getDrill(id: string) {
+    const snapshot = await getDocFromServer(drillRef(id));
+    if (snapshot.metadata.hasPendingWrites) throw new DrillConflict();
+    return snapshot.exists() ? decodeDrill(snapshot.data()) : null;
+  }
+
   return {
     getVersion,
+    getDrill,
+    async getAvailableDrill(id) {
+      try {
+        const drill = await getDrill(id);
+        return drill?.active ? drill : null;
+      } catch (failure) {
+        if (
+          failure instanceof FirebaseError &&
+          failure.code === "permission-denied"
+        )
+          return null;
+        throw failure;
+      }
+    },
     listDrills: (visibility, cursor) =>
       readPage(
         query(
@@ -123,11 +144,6 @@ export function createDrillLibrary(
           return typeof number === "number" ? number : null;
         },
       ),
-    async getDrill(id) {
-      const snapshot = await getDocFromServer(drillRef(id));
-      if (snapshot.metadata.hasPendingWrites) throw new DrillConflict();
-      return snapshot.exists() ? decodeDrill(snapshot.data()) : null;
-    },
     async saveVersion({
       uid,
       drillId,

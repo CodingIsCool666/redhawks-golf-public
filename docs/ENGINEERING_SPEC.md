@@ -413,7 +413,11 @@ The coach can prepare one unpublished assignment at a time and resume or discard
 
 The player query constrains `playerId` and `releaseNumber <= published releaseNumber` and is paged by season. A player opening an assignment by ID needs the matching released link. The readable assignment carries its exact protocol, with recipient IDs confined to separately authorized links. In the active season the coach can close or cancel an active assignment or cancel a player's link to it. These changes preserve read access to the published history for the authorized player.
 
-`drillResults/{resultId}`: playerId, seasonId, drillId, versionId, assignmentId nullable, performedOn local date, measurement discriminator, attempts nullable, successes nullable, strokes nullable, notes nullable (500 max, optional), revision, createdAt, updatedAt, schema. Owner writes own valid result, coach reads; assignment link verified against member and exact version. Default log online only; offline drill support defer unless needed. Active season, valid date, attempt count exact for protocol; successes 0..attempts; strokes positive integer; fields unrelated to measurement null. Practice result IDs UUID stable on retry. Coach cannot edit private player result silently; player can edit/delete own unlocked current-season result with revision checks. Assignment closed or archived: new logs blocked, existing data read-only to player. Nonassigned drill log allowed only for coach-approved active library version and current season. For closed assignment historical displays unaffected by new versions.
+`drillResults/{resultId}` uses a stable UUID. An active result stores playerId, seasonId, drillId, versionId, the version's drillTitle, nullable assignmentId, performedOn local date, measurement type, nullable attempts/successes/strokes, nullable notes (500 characters), revision, recordState, audit and schema. Only an active player can write their own result. Coaches can read results. Rules check the immutable version, exact fixed attempt count, success count between zero and attempts, or positive total strokes. Fields for the other measurement stay null.
+
+Players open their released assignments and the active library from Practice. Session entry is online and defaults to the current team date. The editor takes the number of attempts from the protocol. Saving waits for a confirmed result. Voluntary sessions start against the active drill's current version. Existing results retain their original version after revisions. An assigned session also requires an active assignment and link, matches the assignment's version, and can be logged from its start date through the active season. A session after its due date remains eligible for the separate late-session count.
+
+Players can edit or remove their own unlocked sessions with revision checks. Closing or cancelling an assignment, cancelling the player link, archiving the drill or ending the season makes its existing sessions read-only. Removal records a minimal tombstone with no score or notes. The assigned protocol and owner history remain readable as permitted. See ADR-040.
 
 ### 8.2 Completion and progress
 
@@ -505,7 +509,7 @@ Initial composite query candidates (verify against actual SDK query and emulator
 | tees | course active templates | courseId ASC, active ASC |
 | assignments | coach season | seasonId ASC, releaseNumber DESC |
 | assignmentMembers | own released season links | playerId ASC, seasonId ASC, releaseNumber DESC |
-| drillResults | own season | playerId ASC, seasonId ASC, performedOn DESC |
+| drillResults | own active records by season | playerId ASC, seasonId ASC, recordState ASC, performedOn DESC |
 | drillResults | coach assignment | assignmentId ASC, playerId ASC, performedOn DESC |
 | drillResults | personal protocol history | playerId ASC, versionId ASC, performedOn DESC |
 
