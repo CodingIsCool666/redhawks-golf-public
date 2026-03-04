@@ -385,8 +385,21 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   ).toBeVisible();
   await page.goto(coachEntriesPath);
   await page.getByRole("link", { name: renamed, exact: true }).click();
-  await page.getByRole("button", { name: "Cancel event", exact: true }).click();
-  await page.getByRole("button", { name: "Confirm cancellation" }).click();
+  const finalSchedule = page.getByRole("region", { name: "Round schedule" });
+  await expect(
+    finalSchedule.getByRole("heading", { name: "Round 2" }),
+  ).toBeVisible();
+  const cancelEvent = page.getByRole("button", {
+    name: "Cancel event",
+    exact: true,
+  });
+  await cancelEvent.focus();
+  await cancelEvent.press("Enter");
+  const confirmCancellation = page.getByRole("button", {
+    name: "Confirm cancellation",
+  });
+  await expect(confirmCancellation).toBeVisible();
+  await confirmCancellation.click();
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();

@@ -23,8 +23,8 @@ export function assignmentDate(date: string) {
   return dateFormat.format(new Date(date + "T00:00:00Z"));
 }
 
-export function assignmentTarget(
-  terms: AssignmentTerms,
+export function formatDrillTarget(
+  terms: Pick<AssignmentTerms, "targetSuccesses" | "targetStrokes">,
   protocol: DrillVersion,
 ) {
   if (terms.targetSuccesses !== null)

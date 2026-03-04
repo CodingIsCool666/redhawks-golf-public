@@ -48,11 +48,15 @@ export function DrillAssignmentEditor({
 }) {
   const { identity, repository, uid } = services;
   const scope = ["drill-assignments", demoTeamId, uid];
+  const client = useQueryClient();
   const details = useQuery({
     queryKey: [...scope, "editor", id],
     queryFn: async () => {
       const [context, roster, drill, pending] = await Promise.all([
-        identity.getTeamContext(),
+        client.fetchQuery({
+          queryKey: [...scope, "team"],
+          queryFn: () => identity.getTeamContext(),
+        }),
         readAssignmentRoster(identity),
         library.getDrill(id),
         repository.getPreparation(),
@@ -236,9 +240,17 @@ function AssignmentForm({
           setProgress(`${ready} of ${total} players prepared…`);
         },
       );
-      await client.invalidateQueries({
-        queryKey: ["drill-assignments", demoTeamId, uid],
-      });
+      const scope = ["drill-assignments", demoTeamId, uid];
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: [...scope, "preparation"],
+          refetchType: "none",
+        }),
+        client.invalidateQueries({
+          queryKey: [...scope, "list"],
+          refetchType: "none",
+        }),
+      ]);
       navigate(assignmentPath(saved.id), {
         replace: true,
         state: { published: true },

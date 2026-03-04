@@ -2,6 +2,11 @@ import { z } from "zod";
 
 export const localDateSchema = z.iso.date();
 export const documentIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+export const golfUuidSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  );
 export const eventIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,80}$/);
 export const officialRoundIdSchema = z
   .string()

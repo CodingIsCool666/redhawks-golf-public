@@ -4,6 +4,7 @@ import type { DrillVersion } from "./drill";
 import {
   documentAuditFields,
   documentIdSchema,
+  golfUuidSchema,
   instantSchema,
   localDateSchema,
   trimmedText,
@@ -11,7 +12,7 @@ import {
 
 export const maxAssignmentRecipients = 60;
 export const assignmentBatchSize = 3;
-export const assignmentIdSchema = z.uuidv4();
+export const assignmentIdSchema = golfUuidSchema;
 const releaseNumberSchema = z.int().positive();
 
 export const assignmentRecipientsSchema = z

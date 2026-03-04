@@ -31,12 +31,13 @@ import {
 import {
   assignmentDate,
   assignmentStatusLabels,
-  assignmentTarget,
+  formatDrillTarget,
   assignmentWriteError,
   readAssignmentRoster,
 } from "./assignmentPresentation";
 import type { CoachAssignmentServices } from "./DrillAssignmentEditor";
 import { DrillAssignmentEditor } from "./DrillAssignmentEditor";
+import { DrillInstructions } from "./DrillInstructions";
 import "./assignmentWorkspace.css";
 import "./drillLibrary.css";
 
@@ -86,7 +87,6 @@ function AssignmentList({
   const access = useQuery({
     queryKey: [...scope, "team"],
     queryFn: () => identity.getTeamContext(),
-    refetchOnMount: "always",
   });
   const preparation = useQuery({
     queryKey: [...scope, "preparation"],
@@ -264,9 +264,15 @@ function PreparationPanel({
     } catch (failure) {
       setError(assignmentWriteError(failure));
     } finally {
+      const scope = ["drill-assignments", demoTeamId, uid];
       await client.invalidateQueries({
-        queryKey: ["drill-assignments", demoTeamId, uid],
+        queryKey: [...scope, "preparation"],
       });
+      if (published)
+        await client.invalidateQueries({
+          queryKey: [...scope, "list"],
+          refetchType: "none",
+        });
       setProgress("");
       setBusy(false);
     }
@@ -380,15 +386,13 @@ function AssignmentDetail({
   const heading = useRef<HTMLHeadingElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const access = useQuery({
+    queryKey: [...scope, "team"],
+    queryFn: () => identity.getTeamContext(),
+  });
   const detail = useQuery({
     queryKey: [...scope, "detail", id],
-    queryFn: async () => {
-      const [assignment, access] = await Promise.all([
-        repository.getAssignment(id),
-        identity.getTeamContext(),
-      ]);
-      return { assignment, activeSeasonId: access.team.activeSeasonId };
-    },
+    queryFn: () => repository.getAssignment(id),
     refetchOnMount: "always",
   });
   const roster = useQuery({
@@ -411,14 +415,15 @@ function AssignmentDetail({
       );
       return { rows, invalidCount: links.invalidCount };
     },
-    enabled: Boolean(detail.data?.assignment),
+    enabled: Boolean(detail.data),
   });
-  const assignment = detail.data?.assignment;
+  const assignment = detail.data;
   const loadedId = assignment?.id;
   const canManage =
     detail.isSuccess &&
     assignment?.status === "active" &&
-    assignment.seasonId === detail.data.activeSeasonId;
+    access.isSuccess &&
+    assignment.seasonId === access.data.team.activeSeasonId;
   useEffect(() => {
     if (loadedId) heading.current?.focus();
   }, [loadedId]);
@@ -438,6 +443,7 @@ function AssignmentDetail({
       if ("playerId" in selection) {
         await repository.cancelMember(id, selection.playerId);
         setMessage(`Assignment cancelled for ${selection.playerName}.`);
+        await client.invalidateQueries({ queryKey: [...scope, "roster", id] });
       } else {
         await repository.setAssignmentStatus(id, selection.status);
         setMessage(
@@ -445,8 +451,12 @@ function AssignmentDetail({
             ? "Assignment closed."
             : "Assignment cancelled.",
         );
+        await client.invalidateQueries({
+          queryKey: [...scope, "list"],
+          refetchType: "none",
+        });
+        await client.invalidateQueries({ queryKey: [...scope, "detail", id] });
       }
-      await client.invalidateQueries({ queryKey: scope });
       setSelection(null);
       heading.current?.focus();
     } catch (failure) {
@@ -496,6 +506,17 @@ function AssignmentDetail({
               {message}
             </p>
           )}
+          {access.isError && (
+            <div className="drill-query-note">
+              <p role="alert">The active season couldn’t be checked.</p>
+              <button
+                className="text-link"
+                onClick={() => void access.refetch()}
+              >
+                Try again
+              </button>
+            </div>
+          )}
           <dl className="assignment-facts">
             <div>
               <dt>Required sessions</dt>
@@ -503,7 +524,7 @@ function AssignmentDetail({
             </div>
             <div>
               <dt>Target per session</dt>
-              <dd>{assignmentTarget(assignment, assignment.protocol)}</dd>
+              <dd>{formatDrillTarget(assignment, assignment.protocol)}</dd>
             </div>
             <div>
               <dt>Starts</dt>
@@ -661,16 +682,7 @@ function AssignmentDetail({
               Assigned protocol
               <ChevronDown size={17} aria-hidden="true" />
             </summary>
-            <div className="drill-instructions">
-              <div>
-                <h3>Setup</h3>
-                <p>{assignment.protocol.setup}</p>
-              </div>
-              <div>
-                <h3>Instructions and scoring</h3>
-                <p>{assignment.protocol.instructions}</p>
-              </div>
-            </div>
+            <DrillInstructions protocol={assignment.protocol} />
           </details>
         </>
       )}

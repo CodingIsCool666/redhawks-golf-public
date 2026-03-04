@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Plus } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type {
   CourseLibrary,
@@ -9,6 +9,9 @@ import type {
   PracticeRepository,
 } from "../../application/golf/repositories";
 import type { PlayerRankingReader } from "../../application/golf/playerRanking";
+import type { DrillAssignments } from "../../application/golf/assignments";
+import type { DrillLibrary } from "../../application/golf/drills";
+import type { DrillResults } from "../../application/golf/drillResults";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { localGolfDate } from "../../domain/golf/values";
@@ -23,12 +26,20 @@ import { practiceDrafts } from "./practiceDrafts";
 import type { PracticeDrafts } from "./practiceDrafts";
 import { practiceDraftKey } from "./practiceQueryKeys";
 import { useRoundSync } from "./useRoundSync";
+import { playerPracticePath } from "../drills/playerDrillPaths";
 import "./practice.css";
+
+const PlayerDrills = lazy(async () => ({
+  default: (await import("../drills/PlayerDrills")).PlayerDrills,
+}));
 
 export function PracticeRoutes({
   uid,
   identity,
   courses,
+  drills,
+  assignments,
+  drillResults,
   practice,
   official,
   events,
@@ -38,6 +49,9 @@ export function PracticeRoutes({
   uid: string;
   identity: IdentityRepository;
   courses: CourseLibrary;
+  drills: DrillLibrary;
+  assignments: DrillAssignments;
+  drillResults: DrillResults;
   practice: PracticeRepository;
   official: OfficialRoundRepository;
   events: EventRepository;
@@ -52,14 +66,19 @@ export function PracticeRoutes({
     enabled: !localOnly,
   });
   const { pathname } = useLocation();
+  const teamView = pathname.startsWith(playerPracticePath + "/")
+    ? playerPracticePath
+    : pathname;
   const refreshTeam = access.refetch;
   useEffect(() => {
     if (
       !localOnly &&
-      (pathname === "/player/home" || pathname === "/player/team")
+      (teamView === "/player/home" ||
+        teamView === "/player/team" ||
+        teamView === playerPracticePath)
     )
       void refreshTeam();
-  }, [pathname, localOnly, refreshTeam]);
+  }, [teamView, localOnly, refreshTeam]);
   const active =
     !localOnly && access.data?.team.activeSeasonId && access.data.season
       ? {
@@ -76,6 +95,46 @@ export function PracticeRoutes({
         </p>
       )}
       <Routes>
+        <Route
+          path="practice/*"
+          element={
+            active && !access.isError ? (
+              <Suspense fallback={<p role="status">Opening practice…</p>}>
+                <PlayerDrills
+                  key={active.seasonId}
+                  uid={uid}
+                  seasonId={active.seasonId}
+                  season={active.season}
+                  timeZone={active.team.timezone}
+                  library={drills}
+                  assignments={assignments}
+                  results={drillResults}
+                />
+              </Suspense>
+            ) : (
+              <section className="standalone-status">
+                <h1>Practice</h1>
+                <p role="status">
+                  {localOnly
+                    ? "Reconnect to open drills and log practice."
+                    : access.isPending
+                      ? "Checking the active season…"
+                      : access.isError
+                        ? "Your active season couldn’t be checked."
+                        : "Practice opens when a season starts."}
+                </p>
+                {!localOnly && access.isError && (
+                  <button
+                    className="button button-secondary"
+                    onClick={() => void refreshTeam()}
+                  >
+                    Try again
+                  </button>
+                )}
+              </section>
+            )
+          }
+        />
         <Route
           path="home"
           element={

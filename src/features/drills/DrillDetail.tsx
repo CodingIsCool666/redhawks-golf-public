@@ -10,6 +10,7 @@ import type {
 } from "../../application/golf/drills";
 import type { DrillVersion } from "../../domain/golf/drill";
 import { assignDrillPath } from "./assignmentPaths";
+import { DrillInstructions } from "./DrillInstructions";
 import { drillCategoryLabels, drillWriteError } from "./drillPresentation";
 
 const versionDate = new Intl.DateTimeFormat("en-US", {
@@ -46,16 +47,7 @@ function Protocol({ version }: { version: DrillVersion }) {
           </div>
         )}
       </dl>
-      <div className="drill-instructions">
-        <div>
-          <h3>Setup</h3>
-          <p>{version.setup}</p>
-        </div>
-        <div>
-          <h3>Instructions and scoring</h3>
-          <p>{version.instructions}</p>
-        </div>
-      </div>
+      <DrillInstructions protocol={version} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import {
   ChartNoAxesColumnIncreasing,
   ClipboardList,
   House,
+  Target,
   UsersRound,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -16,6 +17,7 @@ import {
 } from "react-router-dom";
 import type { DrillLibrary } from "../../application/golf/drills";
 import type { DrillAssignments } from "../../application/golf/assignments";
+import type { DrillResults } from "../../application/golf/drillResults";
 import type {
   CourseLibrary,
   EventRepository,
@@ -31,6 +33,10 @@ import {
 import type { Member } from "../../domain/identity/schemas";
 import { CourseWorkspace } from "../courses/CourseWorkspace";
 import { isCoachAssignmentPath } from "../drills/assignmentPaths";
+import {
+  isPlayerDrillPath,
+  playerPracticePath,
+} from "../drills/playerDrillPaths";
 import { isCoachEventPath } from "../events/eventPaths";
 import type {
   AuthService,
@@ -88,7 +94,8 @@ function isMemberPath(path: unknown): path is string {
           officialRoundIdSchema.safeParse(path.slice("/player/rounds/".length))
             .success)) ||
       isCoachEventPath(path) ||
-      isCoachAssignmentPath(path))
+      isCoachAssignmentPath(path) ||
+      isPlayerDrillPath(path))
   );
 }
 
@@ -98,6 +105,7 @@ export function IdentityRoutes({
   courses,
   drills,
   assignments,
+  drillResults,
   practice,
   events,
   official,
@@ -108,6 +116,7 @@ export function IdentityRoutes({
   courses: CourseLibrary;
   drills: DrillLibrary;
   assignments: DrillAssignments;
+  drillResults: DrillResults;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -200,6 +209,7 @@ export function IdentityRoutes({
       courses={courses}
       drills={drills}
       assignments={assignments}
+      drillResults={drillResults}
       practice={practice}
       events={events}
       official={official}
@@ -216,6 +226,7 @@ function VerifiedAccess({
   courses,
   drills,
   assignments,
+  drillResults,
   practice,
   events,
   official,
@@ -228,6 +239,7 @@ function VerifiedAccess({
   courses: CourseLibrary;
   drills: DrillLibrary;
   assignments: DrillAssignments;
+  drillResults: DrillResults;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -256,6 +268,7 @@ function VerifiedAccess({
         courses={courses}
         drills={drills}
         assignments={assignments}
+        drillResults={drillResults}
         practice={practice}
         events={events}
         official={official}
@@ -311,6 +324,7 @@ function AuthorizedWorkspace({
   courses,
   drills,
   assignments,
+  drillResults,
   practice,
   events,
   official,
@@ -324,6 +338,7 @@ function AuthorizedWorkspace({
   courses: CourseLibrary;
   drills: DrillLibrary;
   assignments: DrillAssignments;
+  drillResults: DrillResults;
   practice: PracticeRepository;
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -420,6 +435,9 @@ function AuthorizedWorkspace({
               <ChartNoAxesColumnIncreasing size={18} aria-hidden="true" />
               Stats
             </NavLink>
+            <NavLink to={playerPracticePath} className="nav-link">
+              <Target size={18} aria-hidden="true" /> Practice
+            </NavLink>
             <NavLink to="/player/team" className="nav-link">
               <UsersRound size={18} aria-hidden="true" />
               Team
@@ -453,6 +471,9 @@ function AuthorizedWorkspace({
                     uid={member.uid}
                     identity={repository}
                     courses={courses}
+                    drills={drills}
+                    assignments={assignments}
+                    drillResults={drillResults}
                     practice={practice}
                     official={official}
                     events={events}
