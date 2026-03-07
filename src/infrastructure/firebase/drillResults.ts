@@ -12,12 +12,18 @@ import {
   startAfter,
   where,
 } from "firebase/firestore";
-import type { Firestore, Transaction } from "firebase/firestore";
+import type { Firestore, QuerySnapshot, Transaction } from "firebase/firestore";
 import { ZodError } from "zod";
-import type { DrillResults } from "../../application/golf/drillResults";
+import type {
+  DrillProgressRead,
+  DrillResults,
+} from "../../application/golf/drillResults";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import { drillSchema, drillVersionSchema } from "../../domain/golf/drill";
-import { assignmentMemberId } from "../../domain/golf/drillAssignment";
+import {
+  assignmentIdSchema,
+  assignmentMemberId,
+} from "../../domain/golf/drillAssignment";
 import {
   drillResultIdSchema,
   drillResultInputSchema,
@@ -42,6 +48,8 @@ import { readIdentity } from "./identityConverters";
 import { timestampFields } from "./timestamps";
 
 const pageSize = 25;
+const progressPageSize = 60;
+const maxProgressPages = 60;
 const audit = ["createdAt", "updatedAt"] as const;
 
 function sessionConflict() {
@@ -90,6 +98,22 @@ export function createDrillResults(
   const team = doc(db, "teams", documentIdSchema.parse(teamId));
   const results = collection(team, "drillResults");
   const resultRef = (id: string) => doc(results, drillResultIdSchema.parse(id));
+  const activeSeasonResults = (seasonId: string) =>
+    query(
+      results,
+      where("seasonId", "==", documentIdSchema.parse(seasonId)),
+      where("recordState", "==", "active"),
+    );
+  const sameVersionResults = (
+    seasonId: string,
+    playerId: string,
+    versionId: string,
+  ) =>
+    query(
+      activeSeasonResults(seasonId),
+      where("playerId", "==", documentIdSchema.parse(playerId)),
+      where("versionId", "==", documentIdSchema.parse(versionId)),
+    );
 
   async function getResult(id: string) {
     const snapshot = await getDocFromServer(resultRef(id));
@@ -203,12 +227,71 @@ export function createDrillResults(
 
   return {
     getResult,
+    async readProgress(seasonId, scope) {
+      const selection =
+        "assignmentId" in scope
+          ? query(
+              activeSeasonResults(seasonId),
+              where(
+                "assignmentId",
+                "==",
+                assignmentIdSchema.parse(scope.assignmentId),
+              ),
+            )
+          : sameVersionResults(seasonId, scope.playerId, scope.versionId);
+      const ordered = query(
+        selection,
+        orderBy(documentId()),
+        limit(progressPageSize),
+      );
+      const records: DrillProgressRead["records"] = [];
+      let invalidCount = 0;
+      let cursor: string | null = null;
+      for (let index = 0; index < maxProgressPages; index += 1) {
+        const page: QuerySnapshot = await getDocsFromServer(
+          cursor === null ? ordered : query(ordered, startAfter(cursor)),
+        );
+        if (page.metadata.hasPendingWrites) throw sessionConflict();
+        for (const snapshot of page.docs) {
+          try {
+            const record = decodeResult(snapshot.id, snapshot.data());
+            if (
+              record.recordState === "active" &&
+              record.seasonId === seasonId &&
+              ("assignmentId" in scope
+                ? record.assignmentId === scope.assignmentId
+                : record.playerId === scope.playerId &&
+                  record.versionId === scope.versionId)
+            )
+              records.push(record);
+            else invalidCount += 1;
+          } catch (error) {
+            if (!(error instanceof ZodError)) throw error;
+            invalidCount += 1;
+          }
+        }
+        const last = page.docs.at(-1);
+        if (page.size < progressPageSize || !last)
+          return { records, invalidCount, truncated: false };
+        cursor = last.id;
+      }
+      return { records, invalidCount, truncated: true };
+    },
+    async hasSameDaySession(uid, source, date, exceptId) {
+      const page = await getDocsFromServer(
+        query(
+          sameVersionResults(source.seasonId, uid, source.versionId),
+          where("performedOn", "==", localDateSchema.parse(date)),
+          limit(2),
+        ),
+      );
+      if (page.metadata.hasPendingWrites) throw sessionConflict();
+      return page.docs.some((snapshot) => snapshot.id !== exceptId);
+    },
     async listPlayerResults(uid, seasonId, after) {
       const source = query(
-        results,
+        activeSeasonResults(seasonId),
         where("playerId", "==", documentIdSchema.parse(uid)),
-        where("seasonId", "==", documentIdSchema.parse(seasonId)),
-        where("recordState", "==", "active"),
         orderBy("performedOn", "desc"),
         orderBy(documentId(), "desc"),
         limit(pageSize),

@@ -15,6 +15,7 @@ import {
   useParams,
 } from "react-router-dom";
 import { publishDrillAssignment } from "../../application/golf/assignments";
+import type { DrillResults } from "../../application/golf/drillResults";
 import type { DrillLibrary } from "../../application/golf/drills";
 import { demoTeamId } from "../../application/identity/repository";
 import { assignmentIdSchema } from "../../domain/golf/drillAssignment";
@@ -22,7 +23,7 @@ import type {
   AssignmentPreparation,
   DrillAssignment,
 } from "../../domain/golf/drillAssignment";
-import { documentIdSchema } from "../../domain/golf/values";
+import { documentIdSchema, localGolfDate } from "../../domain/golf/values";
 import {
   assignmentPath,
   assignmentsPath,
@@ -33,8 +34,8 @@ import {
   assignmentStatusLabels,
   formatDrillTarget,
   assignmentWriteError,
-  readAssignmentRoster,
 } from "./assignmentPresentation";
+import { CoachAssignmentProgress } from "./CoachAssignmentProgress";
 import type { CoachAssignmentServices } from "./DrillAssignmentEditor";
 import { DrillAssignmentEditor } from "./DrillAssignmentEditor";
 import { DrillInstructions } from "./DrillInstructions";
@@ -43,8 +44,9 @@ import "./drillLibrary.css";
 
 export function CoachAssignments({
   library,
+  results,
   ...services
-}: CoachAssignmentServices & { library: DrillLibrary }) {
+}: CoachAssignmentServices & { library: DrillLibrary; results: DrillResults }) {
   return (
     <Routes>
       <Route index element={<AssignmentList {...services} />} />
@@ -52,7 +54,10 @@ export function CoachAssignments({
         path="new/:drillId"
         element={<NewAssignmentRoute {...services} library={library} />}
       />
-      <Route path=":id" element={<AssignmentDetailRoute {...services} />} />
+      <Route
+        path=":id"
+        element={<AssignmentDetailRoute {...services} results={results} />}
+      />
       <Route path="*" element={<Navigate to={assignmentsPath} replace />} />
     </Routes>
   );
@@ -69,7 +74,9 @@ function NewAssignmentRoute(
   );
 }
 
-function AssignmentDetailRoute(props: CoachAssignmentServices) {
+function AssignmentDetailRoute(
+  props: CoachAssignmentServices & { results: DrillResults },
+) {
   const parsed = assignmentIdSchema.safeParse(useParams().id);
   return parsed.success ? (
     <AssignmentDetail {...props} id={parsed.data} />
@@ -367,8 +374,9 @@ function AssignmentDetail({
   uid,
   repository,
   identity,
+  results,
   id,
-}: CoachAssignmentServices & { id: string }) {
+}: CoachAssignmentServices & { id: string; results: DrillResults }) {
   const scope = ["drill-assignments", demoTeamId, uid];
   const client = useQueryClient();
   const { state }: { state: unknown } = useLocation();
@@ -394,28 +402,6 @@ function AssignmentDetail({
     queryKey: [...scope, "detail", id],
     queryFn: () => repository.getAssignment(id),
     refetchOnMount: "always",
-  });
-  const roster = useQuery({
-    queryKey: [...scope, "roster", id],
-    queryFn: async () => {
-      const [links, entries] = await Promise.all([
-        repository.listMembers(id),
-        readAssignmentRoster(identity),
-      ]);
-      const byId = new Map(entries.map((entry) => [entry.uid, entry]));
-      const rows = links.records.map((link) => ({
-        link,
-        player: byId.get(link.playerId),
-      }));
-      rows.sort((left, right) =>
-        (left.player?.displayName ?? "").localeCompare(
-          right.player?.displayName ?? "",
-          "en",
-        ),
-      );
-      return { rows, invalidCount: links.invalidCount };
-    },
-    enabled: Boolean(detail.data),
   });
   const assignment = detail.data;
   const loadedId = assignment?.id;
@@ -614,69 +600,22 @@ function AssignmentDetail({
               </div>
             )
           )}
-          <section
-            className="assignment-roster"
-            aria-labelledby="assigned-player-heading"
-          >
-            <h2 id="assigned-player-heading">Assigned players</h2>
-            {roster.isPending && <p role="status">Loading assigned players…</p>}
-            {roster.isError && (
-              <div className="drill-query-note">
-                <p role="alert">Assigned players couldn’t be loaded.</p>
-                <button
-                  className="text-link"
-                  onClick={() => void roster.refetch()}
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-            {Boolean(roster.data?.invalidCount) && (
-              <p role="alert">Some player links need review.</p>
-            )}
-            {roster.isSuccess && roster.data.rows.length === 0 && (
-              <p className="muted">No player links could be verified.</p>
-            )}
-            <ul>
-              {roster.data?.rows.map(({ link, player }) => {
-                const name = player?.displayName ?? "Player record unavailable";
-                return (
-                  <li key={link.playerId}>
-                    <span>
-                      <strong>{name}</strong>
-                      {(!player?.active || link.status === "cancelled") && (
-                        <small>
-                          {link.status === "cancelled"
-                            ? "Cancelled"
-                            : player
-                              ? "Access revoked"
-                              : "Roster record missing"}
-                        </small>
-                      )}
-                    </span>
-                    {canManage &&
-                      !selection &&
-                      link.status === "active" &&
-                      player?.active && (
-                        <button
-                          className="text-link"
-                          id={`cancel-assignment-${link.playerId}`}
-                          aria-label={`Cancel for ${name}`}
-                          onClick={(event) =>
-                            review(
-                              { playerId: link.playerId, playerName: name },
-                              event.currentTarget,
-                            )
-                          }
-                        >
-                          Cancel
-                        </button>
-                      )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <CoachAssignmentProgress
+            assignment={assignment}
+            uid={uid}
+            identity={identity}
+            repository={repository}
+            results={results}
+            through={
+              access.isSuccess
+                ? localGolfDate(new Date(), access.data.team.timezone)
+                : null
+            }
+            canManage={Boolean(canManage && !selection)}
+            reviewCancellation={(playerId, playerName, from) =>
+              review({ playerId, playerName }, from)
+            }
+          />
           <details className="assignment-protocol">
             <summary>
               Assigned protocol

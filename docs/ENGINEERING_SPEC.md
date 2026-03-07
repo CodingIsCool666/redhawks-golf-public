@@ -423,6 +423,8 @@ Players can edit or remove their own unlocked sessions with revision checks. Clo
 
 Count distinct valid result IDs linked to assignment with date within start/due interval (late results shown separately; policy coach approves; default late completion labeled, counts separately). Required sessions independent of hitting target; target attainment distinct from completion. Never reward merely submitting unlimited duplicates; UI warn same-day duplicate, coach sees dates, no global one-per-day restriction if multiple sessions allowed. Completion percent = min(valid sessions/required,1)×100; team completion = assigned active players with required sessions / active assigned players. Cancelled members excluded from denominator and shown separately if coach needs history. No results → not started, not 0% skill. Show latest/best and history of same protocol; for successes higher better, strokes lower better. No leaderboards for practice by default. No inference that improved drill scores caused tournament improvements.
 
+The assignment shows the player's on-time session count, late sessions and target hits separately. Target hits use all valid sessions linked to that assignment, with the sample size shown. Personal latest and best compare assigned and voluntary sessions from the same exact version during the current season. Sessions sort by most recent date, creation time and document ID. Equal best scores use the same order. A saved session can open that version's history after the library moves forward. The coach's table shows on-time counts, late sessions and target hits by assigned player, with dates and scores available on demand. Cancelled and revoked players keep their history outside the active denominator. Completion stays unavailable when the roster, protocol or session read needs review. See ADR-041.
+
 ## 9. Security Rules and authorization implementation
 
 ### 9.1 Threat model
@@ -510,8 +512,9 @@ Initial composite query candidates (verify against actual SDK query and emulator
 | assignments | coach season | seasonId ASC, releaseNumber DESC |
 | assignmentMembers | own released season links | playerId ASC, seasonId ASC, releaseNumber DESC |
 | drillResults | own active records by season | playerId ASC, seasonId ASC, recordState ASC, performedOn DESC |
-| drillResults | coach assignment | assignmentId ASC, playerId ASC, performedOn DESC |
-| drillResults | personal protocol history | playerId ASC, versionId ASC, performedOn DESC |
+| drillResults | coach assignment progress | assignmentId ASC, seasonId ASC, recordState ASC, document ID ASC |
+| drillResults | personal protocol history | playerId ASC, seasonId ASC, recordState ASC, versionId ASC, document ID ASC |
+| drillResults | personal same-day warning | playerId ASC, seasonId ASC, recordState ASC, versionId ASC, performedOn ASC |
 
 Use explicit deterministic cursors, never offset-based pagination. Exempt nested detail/holes, courseSnapshot, nonquery notes, ranking entries and sourceFingerprint from automatic indexes when appropriate. Index config version-controlled. Rules may require query constraints independent of index. For coach totals, calculate from validated complete data, not just currently displayed page; if dataset not fully loaded show partial coverage and disable official publish. Use `getDocsFromServer` or verified online reads for official publication and correction, not cached preview alone. No unbounded `getDocs` across seasons. Normal round lists select active records, using recordState in query indexes where needed. Verify deployed composite indexes in an authorized synthetic environment because the emulator does not enforce them.
 

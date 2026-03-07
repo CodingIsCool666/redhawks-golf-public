@@ -7,6 +7,13 @@ import type {
 import type { GolfPage } from "./repositories";
 
 export type DrillResultCursor = { date: string; id: string };
+export type DrillProgressScope =
+  { playerId: string; versionId: string } | { assignmentId: string };
+export type DrillProgressRead = {
+  records: DrillResult[];
+  invalidCount: number;
+  truncated: boolean;
+};
 
 export interface DrillResults {
   getResult(id: string): Promise<DrillResultRecord | null>;
@@ -15,6 +22,16 @@ export interface DrillResults {
     seasonId: string,
     after: DrillResultCursor | null,
   ): Promise<GolfPage<DrillResult, DrillResultCursor>>;
+  readProgress(
+    seasonId: string,
+    scope: DrillProgressScope,
+  ): Promise<DrillProgressRead>;
+  hasSameDaySession(
+    uid: string,
+    source: DrillResultSource,
+    date: string,
+    exceptId: string,
+  ): Promise<boolean>;
   saveResult(
     uid: string,
     id: string,

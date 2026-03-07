@@ -34,8 +34,7 @@
   border-inline-start: 3px solid #866239;
 }
 
-.assignment-meta,
-.assignment-roster small {
+.assignment-meta {
   color: var(--muted);
   font-size: 0.84rem;
 }
@@ -102,8 +101,7 @@
 }
 
 .assignment-picker,
-.assignment-list,
-.assignment-roster ul {
+.assignment-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -114,8 +112,7 @@
   overflow: auto;
 }
 
-.assignment-picker li,
-.assignment-roster li {
+.assignment-picker li {
   border-top: 1px solid var(--line);
 }
 
@@ -197,15 +194,12 @@
 }
 
 .assignment-list strong,
-.assignment-list small,
-.assignment-roster strong,
-.assignment-roster small {
+.assignment-list small {
   display: block;
   overflow-wrap: anywhere;
 }
 
-.assignment-list strong,
-.assignment-roster strong {
+.assignment-list strong {
   font-weight: 690;
 }
 
@@ -281,23 +275,6 @@
 .assignment-roster,
 .assignment-protocol {
   margin-top: 18px;
-}
-
-.assignment-roster h2 {
-  margin-bottom: 13px;
-}
-
-.assignment-roster li {
-  display: flex;
-  min-height: 52px;
-  padding: 5px 2px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.assignment-roster .text-link {
-  color: var(--muted);
 }
 
 .assignment-protocol {

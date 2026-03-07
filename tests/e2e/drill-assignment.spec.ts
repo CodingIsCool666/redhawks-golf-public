@@ -7,11 +7,20 @@ import { publishDrillAssignment } from "../../src/application/golf/assignments";
 import { initializeDemoClient } from "../../src/infrastructure/firebase/demoClient";
 import { createDrillAssignments } from "../../src/infrastructure/firebase/drillAssignments";
 
-async function signInCoach(page: Page, route: string, password: string) {
+async function signIn(
+  page: Page,
+  route: string,
+  email: string,
+  password: string,
+) {
   await page.goto(route);
-  await page.getByLabel("Email", { exact: true }).fill("coach@example.test");
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+function signInCoach(page: Page, route: string, password: string) {
+  return signIn(page, route, "coach@example.test", password);
 }
 
 test("coach publishes a drill to selected players and manages the assignment", async ({
@@ -83,7 +92,10 @@ test("coach publishes a drill to selected players and manages the assignment", a
     page.getByText(phone ? "21 strokes or fewer" : "16 of 20", { exact: true }),
   ).toBeVisible();
   const roster = page.getByRole("region", { name: "Assigned players" });
-  await expect(roster.getByRole("listitem")).toHaveCount(2);
+  await expect(roster.getByRole("rowheader")).toHaveCount(2);
+  await expect(
+    roster.getByText("0 of 2 active players complete"),
+  ).toBeVisible();
   await expect(
     roster.getByText("Sample Player", { exact: true }),
   ).toBeVisible();
@@ -116,6 +128,9 @@ test("coach publishes a drill to selected players and manages the assignment", a
   await cancelPlayer.click();
   await page.getByRole("button", { name: "Confirm cancellation" }).click();
   await expect(roster.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(
+    roster.getByText("0 of 1 active players complete"),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Close assignment", exact: true })
     .click();
@@ -213,7 +228,9 @@ test("an unfinished assignment can be recovered from a fresh coach session", asy
     await expect(
       page.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("No target", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("definition").filter({ hasText: /^No target$/ }),
+    ).toBeVisible();
   }
 });
 
@@ -369,10 +386,247 @@ test("a player logs a measured session, corrects it and removes it from history"
   await page.getByRole("link", { name: /Lag putting ladder/ }).click();
   await page.getByRole("button", { name: "Log session", exact: true }).click();
   await page.getByLabel("Successes out of 15").fill("11");
-  await page.getByLabel("Date played").fill("2026-11-22");
+  await page
+    .getByLabel("Date played")
+    .fill(phone ? "2026-11-23" : "2026-11-22");
   await page.getByRole("button", { name: "Save session", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Session saved." }),
   ).toBeVisible();
   await expect(page.getByText("11 of 15", { exact: true })).toBeVisible();
+});
+
+test("E07 tracks on-time completion, same-version scores and private assignment access", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(100_000);
+  const password = process.env.REDHAWKS_E2E_PASSWORD;
+  if (!password)
+    throw new Error("The emulator fixture password was not initialized.");
+  const phone = testInfo.project.name === "assignment-webkit";
+  const title = phone ? "Four-foot putting test" : "Five-foot putting test";
+  const due = "2026-11-20";
+  const playerContext = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: phone
+      ? { width: 320, height: 670 }
+      : { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  });
+  const peerContext = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+  });
+  try {
+    const player = await playerContext.newPage();
+    page.setDefaultTimeout(12_000);
+    player.setDefaultTimeout(12_000);
+    await page.bringToFront();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signInCoach(page, "/coach/practice", password);
+    await page.getByRole("button", { name: "New drill", exact: true }).click();
+    await page.getByLabel("Drill name").fill(title);
+    await page
+      .getByLabel("Setup", { exact: true })
+      .fill("Mark one spot on the practice green.");
+    await page
+      .getByLabel("Instructions and scoring")
+      .fill("Hit eight putts from the spot. Count each make.");
+    await page.getByLabel("Number of attempts").fill("8");
+    await page.getByRole("button", { name: "Save drill", exact: true }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Version 1 saved." }),
+    ).toBeVisible();
+
+    await player.bringToFront();
+    await signIn(
+      player,
+      "/player/practice/library",
+      "player@example.test",
+      password,
+    );
+    await player.getByRole("link", { name: new RegExp(title) }).click();
+    async function enterSession(attempts: number, score: string, date: string) {
+      await player
+        .getByRole("button", { name: "Log session", exact: true })
+        .click();
+      await player.getByLabel(`Successes out of ${attempts}`).fill(score);
+      await player.getByLabel("Date played").fill(date);
+      await player
+        .getByRole("button", { name: "Save session", exact: true })
+        .click();
+    }
+    const saved = player
+      .getByRole("status")
+      .filter({ hasText: "Session saved." });
+    await enterSession(8, "8", due);
+    await expect(saved).toBeVisible();
+    const earlierSession = new URL(player.url()).pathname;
+
+    await page.bringToFront();
+    await page
+      .getByRole("button", { name: "New version", exact: true })
+      .click();
+    await page
+      .getByLabel("Instructions and scoring")
+      .fill("Hit ten putts from the spot. Count each make.");
+    await page.getByLabel("Number of attempts").fill("10");
+    await page.getByRole("button", { name: "Save new version" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Version 2 saved." }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Assign drill", exact: true }).click();
+    await page.getByLabel("Required sessions").fill("2");
+    await page.getByLabel("Start date").fill("2026-11-01");
+    await page.getByLabel("Due date (optional)").fill(due);
+    await page.getByLabel("Target successes").fill("8");
+    await page.getByRole("checkbox", { name: /Sample Player/ }).check();
+    await page.getByRole("button", { name: "Publish assignment" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Assignment published." }),
+    ).toBeVisible();
+    const roster = page.getByRole("region", { name: "Assigned players" });
+    await expect(
+      roster.getByText("0 of 1 active players complete"),
+    ).toBeVisible();
+
+    const assignmentId = new URL(page.url()).pathname.split("/").at(-1);
+    if (!assignmentId)
+      throw new Error("The published assignment did not open.");
+    const playerRoute = `/player/practice/assignments/${assignmentId}`;
+    await player.bringToFront();
+    const practiceTab = player
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Practice", exact: true });
+    await practiceTab.click();
+    const assigned = player
+      .getByRole("region", { name: "My assignments" })
+      .getByRole("link", { name: new RegExp(title) });
+    await expect(assigned).toHaveAttribute("href", playerRoute);
+    await assigned.click();
+    const personal = player.getByRole("region", { name: "Your progress" });
+    await expect(
+      personal.getByText("Not started", { exact: true }),
+    ).toBeVisible();
+    await enterSession(10, "9", due);
+    await expect(saved).toBeVisible();
+    await player.goBack();
+    await expect(personal.getByText("1 of 2 on-time sessions")).toBeVisible();
+    await enterSession(10, "6", due);
+    await expect(
+      player.getByRole("alert").filter({
+        hasText: "You already logged this drill version on that date.",
+      }),
+    ).toBeVisible();
+    await player.getByRole("button", { name: "Save another session" }).click();
+    await expect(saved).toBeVisible();
+    await player.goBack();
+    await enterSession(10, "4", "2026-11-21");
+    await expect(saved).toBeVisible();
+    await player.goBack();
+
+    await expect(personal.getByText("2 of 2 on-time sessions")).toBeVisible();
+    await expect(personal.getByText("1 late session")).toBeVisible();
+    await expect(
+      personal.getByText("Target met in 1 of 3 sessions"),
+    ).toBeVisible();
+    await expect(personal.getByRole("link")).toHaveCount(3);
+    await expect(
+      personal.getByRole("link", { name: /Nov 21.*4 of 10.*Late/ }),
+    ).toBeVisible();
+    await expect(
+      personal
+        .getByText("Personal best", { exact: true })
+        .locator("..")
+        .getByText("9 of 10"),
+    ).toBeVisible();
+    await expect(
+      personal
+        .getByText("Latest", { exact: true })
+        .locator("..")
+        .getByText("4 of 10"),
+    ).toBeVisible();
+    expect(
+      await player.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await player.screenshot({
+      path: testInfo.outputPath("player-drill-progress.png"),
+      fullPage: true,
+    });
+    if (phone) {
+      await personal.evaluate((panel) =>
+        panel.scrollIntoView({ block: "start" }),
+      );
+      await personal.screenshot({
+        path: testInfo.outputPath("player-progress-panel.png"),
+      });
+    }
+
+    await page.bringToFront();
+    if (phone) await page.setViewportSize({ width: 320, height: 670 });
+    await roster.getByRole("button", { name: "Refresh progress" }).click();
+    await expect(
+      roster.getByText("1 of 1 active players complete"),
+    ).toBeVisible();
+    const row = roster.getByRole("row", { name: /Sample Player/ });
+    await expect(row.getByRole("cell")).toHaveText(["2/2Complete", "1", "1/3"]);
+    const sessionDates = row.getByRole("button", {
+      name: "Session dates for Sample Player",
+    });
+    await sessionDates.focus();
+    await sessionDates.press("Enter");
+    await expect(sessionDates).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      roster
+        .getByRole("list", { name: "Session dates and scores" })
+        .getByRole("listitem"),
+    ).toHaveCount(3);
+    await expect(
+      roster.getByText("Late", { exact: true }).last(),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath("coach-drill-progress.png"),
+      fullPage: true,
+    });
+
+    await player.bringToFront();
+    await practiceTab.click();
+    await player
+      .getByRole("navigation", { name: "Practice views" })
+      .getByRole("link", { name: "Sessions", exact: true })
+      .click();
+    const priorVersion = player
+      .getByRole("region", { name: "My sessions" })
+      .getByRole("link", { name: new RegExp(`${title}.*8 of 8`) });
+    await expect(priorVersion).toHaveAttribute("href", earlierSession);
+    await priorVersion.click();
+    await player.getByText("Compare sessions", { exact: true }).click();
+    await expect(personal.getByRole("link", { name: /8 of 8/ })).toBeVisible();
+    await expect(personal.getByRole("link")).toHaveCount(1);
+
+    const peer = await peerContext.newPage();
+    await signIn(peer, playerRoute, "entrant@example.test", password);
+    await expect(
+      peer
+        .getByRole("alert")
+        .filter({ hasText: "The drill couldn’t be opened." }),
+    ).toBeVisible();
+    await expect(
+      peer.getByRole("region", { name: "Your progress" }),
+    ).toHaveCount(0);
+    await peer.goto(new URL(page.url()).pathname);
+    await expect(
+      peer.getByRole("heading", { name: "Coach access required" }),
+    ).toBeVisible();
+  } finally {
+    await playerContext.close();
+    await peerContext.close();
+  }
 });

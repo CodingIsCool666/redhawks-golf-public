@@ -3,7 +3,6 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
 import type { DrillResultCursor } from "../../application/golf/drillResults";
-import type { DrillResult } from "../../domain/golf/drillResult";
 import type {
   AssignmentMember,
   DrillAssignment,
@@ -13,7 +12,7 @@ import {
   assignmentDate,
   assignmentStatusLabels,
 } from "./assignmentPresentation";
-import { drillCategoryLabels } from "./drillPresentation";
+import { drillCategoryLabels, sessionScore } from "./drillPresentation";
 import {
   practiceQueryScope,
   type PlayerPracticeServices,
@@ -202,12 +201,6 @@ export function PlayerDrillDirectory({
       <ListFeedback query={feed} name="drills" invalid={invalid} />
     </section>
   );
-}
-
-export function sessionScore(result: DrillResult) {
-  return result.measurementType === "successCount"
-    ? `${result.successes} of ${result.attempts}`
-    : `${result.strokes} ${result.strokes === 1 ? "stroke" : "strokes"}`;
 }
 
 export function PlayerDrillSessions({

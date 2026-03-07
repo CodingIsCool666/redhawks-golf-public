@@ -552,6 +552,7 @@ function AuthorizedWorkspace({
                     repository={assignments}
                     identity={repository}
                     library={drills}
+                    results={drillResults}
                   />
                 </Suspense>
               ) : (

@@ -13,7 +13,7 @@ import {
 } from "./assignmentPresentation";
 import { DrillInstructions } from "./DrillInstructions";
 import { DrillSessionEditor } from "./DrillSessionEditor";
-import { drillCategoryLabels } from "./drillPresentation";
+import { drillCategoryLabels, sessionScore } from "./drillPresentation";
 import {
   practiceQueryScope,
   type PlayerPracticeServices,
@@ -24,7 +24,7 @@ import {
   playerSessionListPath,
   playerSessionPath,
 } from "./playerDrillPaths";
-import { sessionScore } from "./PlayerDrillLists";
+import { PlayerDrillProgress } from "./PlayerDrillProgress";
 
 async function playerAssignment(
   assignments: DrillAssignments,
@@ -204,7 +204,10 @@ export function PlayerDrillDetail({
               through={through}
               previous={null}
               saved={async (result) => {
-                await client.invalidateQueries({ queryKey: scope });
+                await client.invalidateQueries({
+                  queryKey: scope,
+                  refetchType: "none",
+                });
                 navigate(playerSessionPath(result.id), {
                   state: { saved: true },
                 });
@@ -216,12 +219,7 @@ export function PlayerDrillDetail({
             />
           )}
           <dl className="assignment-facts player-drill-facts">
-            {drill.assigned ? (
-              <div>
-                <dt>Required sessions</dt>
-                <dd>{drill.assigned.requiredSessions}</dd>
-              </div>
-            ) : (
+            {!drill.assigned && (
               <div>
                 <dt>
                   {drill.version.attemptsRequired === null
@@ -240,11 +238,15 @@ export function PlayerDrillDetail({
                 )}
               </dd>
             </div>
-            {drill.assigned?.dueOn && (
+            {drill.assigned && (
               <div>
                 <dt>Due</dt>
                 <dd>
-                  <GolfDate value={drill.assigned.dueOn} />
+                  {drill.assigned.dueOn ? (
+                    <GolfDate value={drill.assigned.dueOn} />
+                  ) : (
+                    "No due date"
+                  )}
                 </dd>
               </div>
             )}
@@ -255,6 +257,22 @@ export function PlayerDrillDetail({
               </div>
             )}
           </dl>
+          {detail.isSuccess &&
+            drill.source.seasonId === seasonId &&
+            !logging && (
+              <PlayerDrillProgress
+                uid={uid}
+                series={{
+                  ...drill.version,
+                  seasonId: drill.source.seasonId,
+                  versionId: drill.source.versionId,
+                }}
+                assignment={drill.assigned}
+                from={season.startsOn}
+                through={through}
+                results={results}
+              />
+            )}
           <section
             className="player-drill-protocol"
             aria-labelledby="player-drill-protocol-title"
@@ -294,6 +312,7 @@ export function PlayerSessionDetail({
   >(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showProgress, setShowProgress] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const scope = practiceQueryScope(uid, seasonId);
@@ -520,6 +539,35 @@ export function PlayerSessionDetail({
                 </button>
               </div>
             </section>
+          )}
+          {session.seasonId === seasonId && mode === null && (
+            <details
+              className="assignment-protocol"
+              open={showProgress}
+              onToggle={(event) => setShowProgress(event.currentTarget.open)}
+            >
+              <summary>
+                Compare sessions
+                <ChevronDown size={17} aria-hidden="true" />
+              </summary>
+              {showProgress && (
+                <PlayerDrillProgress
+                  uid={uid}
+                  series={{
+                    seasonId,
+                    versionId: session.versionId,
+                    drillId: session.drillId,
+                    title: session.drillTitle,
+                    measurementType: session.measurementType,
+                    attemptsRequired: session.attempts,
+                  }}
+                  assignment={null}
+                  from={season.startsOn}
+                  through={through}
+                  results={results}
+                />
+              )}
+            </details>
           )}
         </>
       )}
