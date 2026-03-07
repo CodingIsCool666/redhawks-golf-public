@@ -621,6 +621,46 @@ it("keeps drill sessions owner-only and measures them against the exact permitte
       (record) => record.id,
     ),
   ).toEqual([assignedResult.id, voluntaryId]);
+  const playerProgress = { playerId: player, versionId: terms.versionId };
+  const loaded = await results.readProgress(terms.seasonId, playerProgress);
+  expect(loaded).toMatchObject({ invalidCount: 0, truncated: false });
+  expect(loaded.records).toHaveLength(2);
+  expect(loaded.records).toEqual(
+    expect.arrayContaining([assignedResult, original]),
+  );
+  const coachProgress = await createDrillResults(
+    coachDb,
+    resultTeam,
+  ).readProgress(terms.seasonId, { assignmentId });
+  expect(coachProgress.records).toEqual([assignedResult]);
+  const peerResults = createDrillResults(peerDb, resultTeam);
+  await assertFails(peerResults.readProgress(terms.seasonId, playerProgress));
+  await assertFails(peerResults.readProgress(terms.seasonId, { assignmentId }));
+  await assertFails(results.readProgress(terms.seasonId, { assignmentId }));
+  await expect(
+    results.hasSameDaySession(
+      player,
+      assigned,
+      assignedInput.performedOn,
+      randomUUID(),
+    ),
+  ).resolves.toBe(true);
+  await expect(
+    results.hasSameDaySession(
+      player,
+      assigned,
+      assignedInput.performedOn,
+      assignedResult.id,
+    ),
+  ).resolves.toBe(false);
+  await assertFails(
+    peerResults.hasSameDaySession(
+      player,
+      assigned,
+      assignedInput.performedOn,
+      randomUUID(),
+    ),
+  );
   const updated = await results.saveResult(
     player,
     voluntaryId,
@@ -712,4 +752,26 @@ it("keeps drill sessions owner-only and measures them against the exact permitte
     }),
   );
   expect(await results.getResult(strokeResult.id)).toEqual(strokeResult);
+
+  // Force a second page through the public reader and leave a corrupt record at the cursor.
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const batch = writeBatch(db);
+    for (let index = 0; index < 61; index += 1) {
+      const id = `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+      batch.set(doc(db, "teams", resultTeam, "drillResults", id), {
+        ...raw,
+        assignmentId,
+        successes: index === 59 ? 11 : 9,
+      });
+    }
+    await batch.commit();
+  });
+  const paged = await createDrillResults(coachDb, resultTeam).readProgress(
+    terms.seasonId,
+    { assignmentId },
+  );
+  expect(paged).toMatchObject({ invalidCount: 1, truncated: false });
+  expect(paged.records).toHaveLength(61);
+  expect(new Set(paged.records.map((record) => record.id)).size).toBe(61);
 }, 45_000);

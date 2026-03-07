@@ -36,8 +36,10 @@ export function DrillSessionEditor({
   const [id] = useState(() => previous?.id ?? crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [sameDay, setSameDay] = useState<string | null>(null);
   const score = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const countMakes = measurementType === "successCount";
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -65,6 +67,20 @@ export function DrillSessionEditor({
     setError("");
     setBusy(true);
     try {
+      if (
+        sameDay !== input.data.performedOn &&
+        previous?.performedOn !== input.data.performedOn &&
+        (await results.hasSameDaySession(
+          uid,
+          source,
+          input.data.performedOn,
+          id,
+        ))
+      ) {
+        setSameDay(input.data.performedOn);
+        requestAnimationFrame(() => saveButton.current?.focus());
+        return;
+      }
       const result = await results.saveResult(
         uid,
         id,
@@ -85,6 +101,7 @@ export function DrillSessionEditor({
       onSubmit={(event) => void submit(event)}
       onInput={() => {
         if (error) setError("");
+        if (sameDay) setSameDay(null);
       }}
     >
       <h2 tabIndex={-1} ref={heading}>
@@ -141,9 +158,23 @@ export function DrillSessionEditor({
             {error}
           </p>
         )}
+        {sameDay && (
+          <p className="drill-session-warning" role="alert">
+            You already logged this drill version on that date. Save another
+            session if you practiced a second time.
+          </p>
+        )}
         <div className="drill-actions">
-          <button className="button button-primary" type="submit">
-            {busy ? "Saving…" : "Save session"}
+          <button
+            className="button button-primary"
+            ref={saveButton}
+            type="submit"
+          >
+            {busy
+              ? "Saving…"
+              : sameDay
+                ? "Save another session"
+                : "Save session"}
           </button>
           <button
             className="button button-secondary"

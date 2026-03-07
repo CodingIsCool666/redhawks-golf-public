@@ -123,6 +123,12 @@ Drill sessions save online under stable IDs. The player enters the result as a s
 
 The result collection is additive. There are no earlier drill sessions to migrate. Rollback can disable the feature and its Rules while retaining the records for an authorized recovery.
 
+**ADR-041, 2026-12-01.** Calculate drill progress from confirmed session records when the player opens a protocol or the coach opens an assignment. The player query is limited to the owner's season and exact version. The coach query is limited to the assignment and season. Both page by stable document ID so editing the performed date cannot move an existing record across page boundaries. A progress check reads up to 60 sessions at a time and stops for review at the 3,600-session limit. The app orders validated sessions by performed date for display. [Firestore index ordering](https://firebase.google.com/docs/firestore/query-data/index-overview)
+
+In the local pilot default, dates from the start through the due date count toward completion. Sessions after the due date are shown separately. Target attainment has its own count. Active assignment links for players who still have active roster access form the team denominator. Incomplete or invalid reads leave totals unavailable for review. A second session on the same date and version prompts the player before saving. Multiple intentional sessions are allowed.
+
+The reads use the existing owner and coach permissions. Additional indexes have no data migration. Rollback can remove the progress views and indexes while keeping session entry and its records.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

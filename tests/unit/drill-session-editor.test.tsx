@@ -39,6 +39,8 @@ it("submits the reviewed version and revision after the query data changes", asy
       saveResult,
       getResult: vi.fn(),
       listPlayerResults: vi.fn(),
+      readProgress: vi.fn(),
+      hasSameDaySession: vi.fn(),
       removeResult: vi.fn(),
     },
     source,

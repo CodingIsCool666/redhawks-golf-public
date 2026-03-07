@@ -22,6 +22,34 @@ export default async function setup() {
   await promisify(execFile)(process.execPath, [script], {
     env: { ...process.env, REDHAWKS_DEMO_PASSWORD: password },
   });
+  const entrant = await fetch(
+    "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-redhawks-golf/accounts:batchCreate",
+    {
+      method: "POST",
+      headers: {
+        authorization: "Bearer owner",
+        "content-type": "application/json",
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({
+        allowOverwrite: false,
+        sanityCheck: true,
+        users: [
+          {
+            localId: "demo-entrant",
+            email: "entrant@example.test",
+            displayName: "Sample Entrant",
+            emailVerified: true,
+            rawPassword: password,
+          },
+        ],
+      }),
+    },
+  );
+  const account: { error?: unknown[] } = await entrant.json();
+  if (!entrant.ok || account.error?.length)
+    throw new Error("The emulator could not create the second player fixture.");
   const environment = await initializeTestEnvironment({
     projectId: "demo-redhawks-golf",
     firestore: { host: "127.0.0.1", port: 8080 },

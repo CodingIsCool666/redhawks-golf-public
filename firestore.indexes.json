@@ -77,6 +77,36 @@
       ]
     },
     {
+      "collectionGroup": "drillResults",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "assignmentId", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "recordState", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "drillResults",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "playerId", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "recordState", "order": "ASCENDING" },
+        { "fieldPath": "versionId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "drillResults",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "playerId", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "recordState", "order": "ASCENDING" },
+        { "fieldPath": "versionId", "order": "ASCENDING" },
+        { "fieldPath": "performedOn", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
       "fields": [

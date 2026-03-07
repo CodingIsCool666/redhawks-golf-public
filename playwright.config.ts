@@ -27,7 +27,13 @@ export default defineConfig({
       use: desktop,
       testIgnore: sharedTeamFlows,
     },
-    { name: "webkit", use: phone, testIgnore: sharedTeamFlows },
+    {
+      name: "webkit",
+      use: phone,
+      testIgnore: sharedTeamFlows,
+      // Concurrent WebKit workflows share the emulator's long-poll transport.
+      workers: 1,
+    },
     // Each assignment preparation occupies the team's unpublished slot.
     {
       name: "assignment-chromium",

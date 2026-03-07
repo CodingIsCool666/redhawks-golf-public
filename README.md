@@ -47,8 +47,11 @@ Sign in as `coach@example.test` to review requests, manage templates in
 **Course library**, schedule rounds in **Events**, or manage drills and
 assign them to selected players in **Practice**. The verified
 `player@example.test` account can request access. After approval, **Practice**
-shows the player's assignments, drill library and saved sessions. You can also
-register a fictional account and use the verification link printed by the Auth emulator.
+shows the player's assignments, drill library and saved sessions. Players can
+compare their latest and best scores for each drill version. Coaches can see who
+completed an assignment, review session dates and check how often players met the
+target. To try enrollment, register a fictional account and use the verification
+link printed by the Auth emulator.
 
 ## Verify the preview
 

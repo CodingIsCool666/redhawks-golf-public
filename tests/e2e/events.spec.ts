@@ -383,8 +383,13 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     scoringRow.getByRole("cell", { name: "81", exact: true }),
   ).toBeVisible();
-  await page.goto(coachEntriesPath);
-  await page.getByRole("link", { name: renamed, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Coach workspace" })
+    .getByRole("link", { name: "Events", exact: true })
+    .click();
+  const scheduledEvent = page.getByRole("link", { name: new RegExp(renamed) });
+  await expect(scheduledEvent).toBeVisible();
+  await scheduledEvent.click();
   const finalSchedule = page.getByRole("region", { name: "Round schedule" });
   await expect(
     finalSchedule.getByRole("heading", { name: "Round 2" }),
