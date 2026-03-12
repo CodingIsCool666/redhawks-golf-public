@@ -1,6 +1,7 @@
+import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { NewRoundDraft, RoundDraft } from "../../src/domain/golf/draft";
 import { emptyQuickCounts } from "../../src/domain/golf/round";
 import type { OfficialRound } from "../../src/domain/golf/round";
@@ -242,6 +243,131 @@ it("freezes a validated score, lets one tab send it and clears only the matching
     true,
   );
   expect(await owner.get(first.roundId)).toBeNull();
+});
+
+it("observes an older queued draft across connections and reclaims its exact submission after interruption", async () => {
+  const storage = options();
+  const firstConnection = track(createDraftDatabase("drafts-test", storage));
+  const nextConnection = track(createDraftDatabase("drafts-test", storage));
+  let timestamp = now();
+  const clock = () => timestamp;
+  const writer = createRoundDraftRepository(firstConnection, scope, clock);
+  const reader = createRoundDraftRepository(nextConnection, scope, clock);
+  const otherPlayer = createRoundDraftRepository(
+    firstConnection,
+    { ...scope, uid: "other-player" },
+    clock,
+  );
+  const input: NewRoundDraft = {
+    ...blankDraft(200),
+    draftDetail: { mode: "quick", reportedGross: 76, counts: emptyQuickCounts },
+  };
+  const draft = await writer.create(input);
+  timestamp += 1;
+  const pending = await writer.freeze(
+    draft.roundId,
+    draft.draftRevision,
+    "older-round-operation",
+  );
+  timestamp += 1;
+  for (let index = 201; index <= 226; index += 1) {
+    await writer.create(blankDraft(index));
+  }
+  const unrelated = await otherPlayer.create(input);
+  await otherPlayer.freeze(
+    unrelated.roundId,
+    unrelated.draftRevision,
+    "other-player-operation",
+  );
+  const recent = await reader.list();
+  expect(recent).toHaveLength(25);
+  expect(recent.some(({ roundId }) => roundId === pending.roundId)).toBe(false);
+
+  const receive = vi.fn<(queue: RoundDraft[]) => void>();
+  const unavailable = vi.fn();
+  const stop = reader.observeSyncQueue(receive, unavailable);
+  try {
+    await vi.waitFor(() => expect(receive).toHaveBeenLastCalledWith([pending]));
+    const claimed = await writer.startSync(
+      pending.roundId,
+      pending.draftRevision,
+    );
+    if (!claimed) throw new Error("Expected an initial sync lease.");
+    await vi.waitFor(() => expect(receive).toHaveBeenLastCalledWith([claimed]));
+    const paused = await writer.pauseSync(
+      claimed.roundId,
+      claimed.draftRevision,
+    );
+    if (!paused)
+      throw new Error("Expected an unstarted lease to return to the queue.");
+    expect(paused).toMatchObject({
+      syncState: "pending",
+      attemptCount: 0,
+      operationId: pending.operationId,
+      frozenSubmission: pending.frozenSubmission,
+    });
+    await vi.waitFor(() => expect(receive).toHaveBeenLastCalledWith([paused]));
+
+    const interrupted = await writer.startSync(
+      paused.roundId,
+      paused.draftRevision,
+    );
+    if (!interrupted) throw new Error("Expected a second lease.");
+    firstConnection.close();
+    expect(
+      await reader.startSync(interrupted.roundId, interrupted.draftRevision),
+    ).toBeNull();
+    const leaseEnds = nextDraftAttempt(interrupted);
+    if (leaseEnds === null) throw new Error("Expected a lease expiration.");
+    timestamp = leaseEnds;
+    const resumed = await reader.startSync(
+      interrupted.roundId,
+      interrupted.draftRevision,
+    );
+    if (!resumed) throw new Error("Expected the interrupted draft to resume.");
+    expect(resumed.frozenSubmission).toEqual(pending.frozenSubmission);
+    expect(resumed.operationId).toBe(pending.operationId);
+    expect(
+      await reader.finishSync(interrupted.roundId, interrupted.draftRevision),
+    ).toBe(false);
+    expect(
+      await reader.finishSync(resumed.roundId, resumed.draftRevision),
+    ).toBe(true);
+    await vi.waitFor(() => expect(receive).toHaveBeenLastCalledWith([]));
+    expect(unavailable).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
+it("rejects a persisted frozen score or tee that differs from the draft the player reviewed", async () => {
+  const db = track(createDraftDatabase("drafts-test", options()));
+  const owner = createRoundDraftRepository(db, scope, now);
+  const draft = await owner.create({
+    ...blankDraft(229),
+    draftDetail: { mode: "quick", reportedGross: 76, counts: emptyQuickCounts },
+  });
+  const pending = await owner.freeze(
+    draft.roundId,
+    draft.draftRevision,
+    "reviewed-round",
+  );
+  const frozen = pending.frozenSubmission;
+  if (!frozen || frozen.detail.mode !== "quick")
+    throw new Error("Expected a frozen quick score.");
+  const changed = [
+    { ...frozen, detail: { ...frozen.detail, reportedGross: 75 } },
+    {
+      ...frozen,
+      courseSnapshot: { ...frozen.courseSnapshot, teeLabel: "Different tee" },
+    },
+  ];
+  for (const frozenSubmission of changed) {
+    await db.table("roundDrafts").put({ ...pending, frozenSubmission });
+    await expect(
+      owner.startSync(draft.roundId, pending.draftRevision),
+    ).rejects.toMatchObject({ code: "invalid" });
+  }
 });
 
 it("migrates legacy drafts and preserves scope across database reopen", async () => {

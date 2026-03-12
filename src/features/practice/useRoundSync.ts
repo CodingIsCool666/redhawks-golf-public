@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import type {
   OfficialRoundRepository,
@@ -42,6 +42,10 @@ function syncError(error: unknown) {
   } as const;
 }
 
+function foregroundOnline() {
+  return navigator.onLine && document.visibilityState === "visible";
+}
+
 export function useRoundSync(
   uid: string,
   drafts: PracticeDrafts,
@@ -50,20 +54,17 @@ export function useRoundSync(
   enabled: boolean,
 ) {
   const client = useQueryClient();
-  const list = useQuery({
-    queryKey: practiceDraftKey(uid),
-    queryFn: drafts.list,
-    networkMode: "always",
-  });
+  const verifiedAccess = useRef(false);
+  useLayoutEffect(() => {
+    verifiedAccess.current = enabled;
+    return () => {
+      verifiedAccess.current = false;
+    };
+  }, [enabled, uid]);
 
   const retry = useCallback(
     async (draft: RoundDraft, immediate = false) => {
-      if (
-        !enabled ||
-        !navigator.onLine ||
-        document.visibilityState !== "visible"
-      )
-        return;
+      if (!verifiedAccess.current || !foregroundOnline()) return;
       const claimed = await drafts.startSync(
         draft.roundId,
         draft.draftRevision,
@@ -73,8 +74,15 @@ export function useRoundSync(
         void client.invalidateQueries({ queryKey: practiceDraftKey(uid) });
         return;
       }
-      client.setQueryData([...practiceDraftKey(uid), claimed.roundId], claimed);
       try {
+        if (!verifiedAccess.current || !foregroundOnline()) {
+          await drafts.pauseSync(claimed.roundId, claimed.draftRevision);
+          return;
+        }
+        client.setQueryData(
+          [...practiceDraftKey(uid), claimed.roundId],
+          claimed,
+        );
         try {
           if (claimed.kind === "practice") {
             await practice.savePractice(uid, claimed.frozenSubmission);
@@ -101,21 +109,18 @@ export function useRoundSync(
         void client.invalidateQueries({ queryKey: practiceDraftKey(uid) });
       }
     },
-    [client, drafts, enabled, official, practice, uid],
+    [client, drafts, official, practice, uid],
   );
 
   useEffect(() => {
+    if (!enabled) return;
     let timer: number | undefined;
+    let queue: RoundDraft[] = [];
     function schedule() {
       window.clearTimeout(timer);
-      if (
-        !enabled ||
-        !navigator.onLine ||
-        document.visibilityState !== "visible"
-      )
-        return;
-      const oldest = list.data
-        ?.flatMap((draft) => {
+      if (!foregroundOnline()) return;
+      const oldest = queue
+        .flatMap((draft) => {
           const due = nextDraftAttempt(draft);
           return due === null ? [] : [{ draft, due }];
         })
@@ -131,15 +136,35 @@ export function useRoundSync(
         Math.min(45_000, Math.max(250, oldest.due - Date.now())),
       );
     }
-    schedule();
+    const stop = drafts.observeSyncQueue(
+      (pending) => {
+        const changed =
+          pending.length !== queue.length ||
+          pending.some(
+            (draft, index) =>
+              draft.roundId !== queue[index]?.roundId ||
+              draft.draftRevision !== queue[index]?.draftRevision,
+          );
+        queue = pending;
+        if (changed)
+          void client.invalidateQueries({ queryKey: practiceDraftKey(uid) });
+        schedule();
+      },
+      () => {
+        queue = [];
+        schedule();
+        void client.invalidateQueries({ queryKey: practiceDraftKey(uid) });
+      },
+    );
     window.addEventListener("online", schedule);
     document.addEventListener("visibilitychange", schedule);
     return () => {
+      stop();
       window.clearTimeout(timer);
       window.removeEventListener("online", schedule);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [client, enabled, list.data, retry, uid]);
+  }, [client, drafts, enabled, retry, uid]);
 
   return retry;
 }
