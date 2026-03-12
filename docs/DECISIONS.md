@@ -129,6 +129,10 @@ In the local pilot default, dates from the start through the due date count towa
 
 The reads use the existing owner and coach permissions. Additional indexes have no data migration. Rollback can remove the progress views and indexes while keeping session entry and its records.
 
+**ADR-042, 2026-12-01.** Keep the recent-draft list and the sync queue independent. A 25-row recent view could hide an older queued score behind newer edits. Observe the current account's oldest eligible drafts through Dexie so a tab can pick up changes committed by another tab. Keep the revision-based lease and release a claim back to pending if the tab loses foreground or verified access before starting the server request. [Dexie live queries](https://dexie.org/docs/liveQuery%28%29)
+
+A frozen request must match the validated contents of its stored draft, including the scorecard and tee setup. Restart or lease recovery uses the same round ID and frozen request. A different or invalid payload stays local for review. These checks read the existing local schema and preserve valid earlier drafts. Rollback restores the earlier queue reader without a database migration or any change to server records.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

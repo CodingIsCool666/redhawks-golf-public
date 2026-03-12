@@ -99,16 +99,12 @@ function consistentDraft(draft: DraftData) {
   const frozen = draft.frozenSubmission;
   if (draft.syncState === "editing")
     return draft.operationId === null && frozen === null;
+  const expected = validateDraftSubmission(draft);
   return (
     draft.operationId !== null &&
     frozen !== null &&
-    frozen.roundId === draft.roundId &&
-    frozen.playerId === draft.uid &&
-    frozen.seasonId === draft.seasonId &&
-    frozen.playedOn === draft.playedOn &&
-    frozen.detail.mode === draft.mode &&
-    frozen.baseResultRevision === draft.baseResultRevision &&
-    frozen.baseDetailRevision === draft.baseDetailRevision
+    expected.success &&
+    sameGolfPayload(frozen, expected.data)
   );
 }
 
@@ -161,7 +157,7 @@ export function canReviewOfficialDraft(draft: RoundDraft, slot: OfficialRound) {
   );
 }
 
-export function validateDraftSubmission(draft: RoundDraft) {
+export function validateDraftSubmission(draft: DraftData) {
   const detail =
     draft.draftDetail.mode === "quick"
       ? draft.draftDetail

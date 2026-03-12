@@ -1,4 +1,4 @@
-import Dexie from "dexie";
+import Dexie, { liveQuery } from "dexie";
 import type { DexieOptions, Table } from "dexie";
 import {
   canReviewOfficialDraft,
@@ -22,6 +22,7 @@ import {
 const draftDatabaseName = "redhawks-golf-local";
 const draftKeys = "[teamId+uid+roundId],[teamId+uid],syncState,updatedAt";
 const updateOrder = "[teamId+uid+updatedAt]";
+const draftPageSize = 25;
 const syncLeaseMs = 45_000;
 type DraftKey = [teamId: string, uid: string, roundId: string];
 
@@ -113,6 +114,15 @@ export function createRoundDraftRepository(
       ? practiceIdSchema.parse(roundId)
       : officialRoundIdSchema.parse(roundId),
   ];
+  const ownedByUpdateTime = () =>
+    table
+      .where(updateOrder)
+      .between(
+        [teamId, uid, Dexie.minKey],
+        [teamId, uid, Dexie.maxKey],
+        true,
+        true,
+      );
 
   function read(raw: unknown) {
     const parsed = roundDraftSchema.safeParse(raw);
@@ -198,19 +208,31 @@ export function createRoundDraftRepository(
     },
     list() {
       return accessDrafts(async () => {
-        const rows = await table
-          .where(updateOrder)
-          .between(
-            [teamId, uid, Dexie.minKey],
-            [teamId, uid, Dexie.maxKey],
-            true,
-            true,
-          )
+        const rows = await ownedByUpdateTime()
           .reverse()
-          .limit(25)
+          .limit(draftPageSize)
           .toArray();
         return rows.map(read);
       });
+    },
+    observeSyncQueue(
+      receive: (queue: RoundDraft[]) => void,
+      unavailable: () => void,
+    ) {
+      const queue = liveQuery(() =>
+        accessDrafts(async () => {
+          const rows = await ownedByUpdateTime()
+            .filter((draft) => nextDraftAttempt(draft) !== null)
+            .limit(draftPageSize)
+            .toArray();
+          return rows.map(read);
+        }),
+      );
+      const subscription = queue.subscribe({
+        next: receive,
+        error: unavailable,
+      });
+      return () => subscription.unsubscribe();
     },
     saveEdits(roundId: string, revision: number, content: RoundDraftContent) {
       return accessDrafts(() =>
@@ -279,6 +301,19 @@ export function createRoundDraftRepository(
           if (!draft) return false;
           await table.delete(keyFor(roundId));
           return true;
+        }),
+      );
+    },
+    pauseSync(roundId: string, revision: number) {
+      return accessDrafts(() =>
+        db.transaction("rw", table, async () => {
+          const draft = await matchingSync(roundId, revision);
+          return draft
+            ? writeRevision(draft, {
+                syncState: "pending",
+                attemptCount: Math.max(0, draft.attemptCount - 1),
+              })
+            : null;
         }),
       );
     },
