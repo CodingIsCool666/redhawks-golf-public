@@ -133,6 +133,8 @@ The reads use the existing owner and coach permissions. Additional indexes have 
 
 A frozen request must match the validated contents of its stored draft, including the scorecard and tee setup. Restart or lease recovery uses the same round ID and frozen request. A different or invalid payload stays local for review. These checks read the existing local schema and preserve valid earlier drafts. Rollback restores the earlier queue reader without a database migration or any change to server records.
 
+**ADR-043, 2026-12-01.** After an ambiguous practice write, reconcile an owner-scoped server read against the exact expected result. An existing round at both submitted base revisions leaves the original error in place so a transient failure remains retryable. A different revision, payload or terminal deletion requires explicit review. The transaction and the reconciliation read use the same scope and revision checks. Prior records need no migration. Rollback restores the earlier error classification.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

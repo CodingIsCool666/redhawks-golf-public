@@ -58,19 +58,32 @@ function practiceValues(input: PracticeSubmission) {
   };
 }
 
-function matchesSubmission(
-  round: RoundRecord,
+function isPracticeSubmissionRound(
+  round: RoundRecord | null,
   input: PracticeSubmission,
-): boolean {
-  if (
-    round.recordState !== "active" ||
-    round.kind !== "practice" ||
-    round.id !== input.roundId ||
-    round.playerId !== input.playerId ||
-    round.seasonId !== input.seasonId
-  ) {
-    return false;
-  }
+): round is PracticeRound {
+  return (
+    round?.recordState === "active" &&
+    round.kind === "practice" &&
+    round.id === input.roundId &&
+    round.playerId === input.playerId &&
+    round.seasonId === input.seasonId
+  );
+}
+
+function isAtBaseRevision(
+  round: RoundRecord | null,
+  input: PracticeSubmission,
+) {
+  return (
+    isPracticeSubmissionRound(round, input) &&
+    round.resultRevision === input.baseResultRevision &&
+    round.detailRevision === input.baseDetailRevision
+  );
+}
+
+function matchesSubmission(round: RoundRecord, input: PracticeSubmission) {
+  if (!isPracticeSubmissionRound(round, input)) return false;
   return sameGolfPayload(
     {
       playedOn: round.playedOn,
@@ -237,15 +250,7 @@ export function createPracticeRepository(
             ? firestoreRound(existing.id, existing.data())
             : null;
           if (current && matchesSubmission(current, submission)) return;
-          if (
-            !current ||
-            current.recordState !== "active" ||
-            current.kind !== "practice" ||
-            current.playerId !== uid ||
-            current.seasonId !== submission.seasonId ||
-            current.resultRevision !== submission.baseResultRevision ||
-            current.detailRevision !== submission.baseDetailRevision
-          ) {
+          if (!isAtBaseRevision(current, submission)) {
             throw new GolfRepositoryError(
               "conflict",
               "The round changed. Reload it before editing.",
@@ -262,7 +267,7 @@ export function createPracticeRepository(
           // The original failure is authoritative if an owner-scoped reconciliation read also fails.
           throw error;
         }
-        if (!observed) throw error;
+        if (!observed || isAtBaseRevision(observed, submission)) throw error;
         if (matchesSubmission(observed, submission)) return;
         throw new GolfRepositoryError(
           "conflict",
