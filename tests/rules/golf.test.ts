@@ -484,13 +484,14 @@ it("pairs official corrections with immutable audit records and preserves concur
     reason: patchAudit.reason,
     baseResultRevision: 1,
   };
+  const detailEdit = {
+    ...detail,
+    detail: fixtureDetailed(),
+    baseDetailRevision: 1,
+  };
   await Promise.all([
     repository.correctResult(coach, roundId, correction),
-    owner.saveDetail(player, {
-      ...detail,
-      detail: fixtureDetailed(),
-      baseDetailRevision: 1,
-    }),
+    owner.saveDetail(player, detailEdit),
   ]);
   const after = (await owner.getAssignedRound(player, roundId))?.slot;
   expect(after).toMatchObject({
@@ -503,6 +504,15 @@ it("pairs official corrections with immutable audit records and preserves concur
       detail: fixtureDetailed(),
     },
   });
+  await owner.saveDetail(player, detailEdit);
+  expect((await owner.getAssignedRound(player, roundId))?.slot).toEqual(after);
+  await expect(
+    owner.saveDetail(player, {
+      ...detailEdit,
+      baseResultRevision: 2,
+      detail: scoreOnlyDetail(76),
+    }),
+  ).rejects.toMatchObject({ code: "conflict" });
   const recorded = await repository.listCorrections(roundId, null);
   expect(recorded).toMatchObject({
     invalidCount: 0,
@@ -934,6 +944,41 @@ it("creates and advances an 18-hole practice card within the Rules budget", asyn
   await expect(
     owner.savePractice(player, { ...edit, detail: scoreOnlyDetail(79) }),
   ).rejects.toMatchObject({ code: "conflict" });
+
+  const otherTab = createPracticeRepository(dbFor(player), team, clock);
+  const contested = {
+    ...edit,
+    baseResultRevision: 2,
+    baseDetailRevision: 2,
+  };
+  const changes = [
+    { ...contested, detail: scoreOnlyDetail(73) },
+    { ...contested, detail: scoreOnlyDetail(75) },
+  ] as const;
+  const attempts = await Promise.allSettled([
+    owner.savePractice(player, changes[0]),
+    otherTab.savePractice(player, changes[1]),
+  ]);
+  expect(attempts.filter(({ status }) => status === "fulfilled")).toHaveLength(
+    1,
+  );
+  expect(attempts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        status: "rejected",
+        reason: expect.objectContaining({ code: "conflict" }),
+      }),
+    ]),
+  );
+  const accepted =
+    changes[attempts.findIndex(({ status }) => status === "fulfilled")];
+  if (!accepted) throw new Error("Expected one acknowledged practice edit.");
+  await otherTab.savePractice(player, accepted);
+  expect(await owner.getPractice(submitted.roundId)).toMatchObject({
+    result: { grossScore: accepted.detail.reportedGross },
+    resultRevision: 3,
+    detailRevision: 3,
+  });
 });
 
 it("restricts ownership, challenge writes, queries and terminal deletion", async () => {
