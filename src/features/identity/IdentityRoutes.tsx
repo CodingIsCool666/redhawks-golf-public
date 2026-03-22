@@ -245,23 +245,50 @@ function VerifiedAccess({
   official: OfficialRoundRepository;
   ranking: RankingPublicationStore;
 }) {
-  const { state, lastReady, retry } = useIdentityRecord(
+  const { state, lastReady, hasConfirmation, retry } = useIdentityRecord(
     uid,
     repository.watchMember,
   );
   const [error, setError] = useState("");
+  const [deviceDrafts, setDeviceDrafts] = useState<
+    "checking" | "available" | "empty" | "error"
+  >("checking");
   const localOnly = state.status !== "ready";
+  const findOfflineDraft = state.status === "unavailable" && !hasConfirmation;
+  useEffect(() => {
+    if (!findOfflineDraft) return;
+    let current = true;
+    void import("../practice/practiceDrafts")
+      .then(({ practiceDrafts }) => practiceDrafts(uid).hasSavedDraft())
+      .then(
+        (exists) => {
+          if (current) setDeviceDrafts(exists ? "available" : "empty");
+        },
+        () => {
+          if (current) setDeviceDrafts("error");
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [findOfflineDraft, uid]);
   const confirmed =
     state.status === "ready"
       ? state.value
       : lastReady?.role === "player"
         ? lastReady
         : null;
-  if (confirmed?.uid === uid && confirmed.status === "active") {
+  const member: Pick<Member, "uid" | "role"> | null =
+    confirmed?.uid === uid && confirmed.status === "active"
+      ? confirmed
+      : findOfflineDraft && deviceDrafts === "available"
+        ? { uid, role: "player" }
+        : null;
+  if (member) {
     return (
       <AuthorizedWorkspace
-        key={confirmed.role}
-        member={confirmed}
+        key={member.role}
+        member={member}
         returnTo={returnTo}
         repository={repository}
         auth={auth}
@@ -284,10 +311,18 @@ function VerifiedAccess({
       </IdentityFrame>
     );
   if (state.status === "unavailable") {
+    if (findOfflineDraft && deviceDrafts === "checking")
+      return (
+        <IdentityFrame title="Checking saved drafts">
+          <p role="status">Looking for rounds saved on this device…</p>
+        </IdentityFrame>
+      );
     return (
       <IdentityFrame title="Team access unavailable">
         <p className="identity-copy">
-          Connect to the emulator to check your membership.
+          {findOfflineDraft && deviceDrafts === "error"
+            ? "The drafts on this device couldn’t be opened."
+            : "Connect to the team to check your membership."}
         </p>
         {error && (
           <p className="identity-error" role="alert">
@@ -331,7 +366,7 @@ function AuthorizedWorkspace({
   ranking,
   localOnly,
 }: {
-  member: Member;
+  member: Pick<Member, "uid" | "role">;
   returnTo: string | undefined;
   repository: IdentityRepository;
   auth: AuthService;
