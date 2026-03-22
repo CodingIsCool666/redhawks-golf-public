@@ -253,6 +253,7 @@ it("observes an older queued draft across connections and reclaims its exact sub
   const clock = () => timestamp;
   const writer = createRoundDraftRepository(firstConnection, scope, clock);
   const reader = createRoundDraftRepository(nextConnection, scope, clock);
+  expect(await reader.hasSavedDraft()).toBe(false);
   const otherPlayer = createRoundDraftRepository(
     firstConnection,
     { ...scope, uid: "other-player" },
@@ -269,6 +270,8 @@ it("observes an older queued draft across connections and reclaims its exact sub
     draft.draftRevision,
     "older-round-operation",
   );
+  expect(await reader.hasSavedDraft()).toBe(true);
+  expect(await otherPlayer.hasSavedDraft()).toBe(false);
   timestamp += 1;
   for (let index = 201; index <= 226; index += 1) {
     await writer.create(blankDraft(index));

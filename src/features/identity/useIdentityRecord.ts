@@ -8,15 +8,21 @@ export function useIdentityRecord<T>(
     receive: (result: IdentityRead<T>) => void,
   ) => () => void,
 ) {
-  const [{ state, lastReady }, setRead] = useState<{
+  const [{ state, lastReady, hasConfirmation }, setRead] = useState<{
     state: IdentityRead<T> | { status: "loading" };
     lastReady: T | null;
-  }>({ state: { status: "loading" }, lastReady: null });
+    hasConfirmation: boolean;
+  }>(() => ({
+    state: { status: navigator.onLine ? "loading" : "unavailable" },
+    lastReady: null,
+    hasConfirmation: false,
+  }));
   const setState = useCallback(
     (next: IdentityRead<T> | { status: "loading" }) => {
       setRead((previous) => ({
         state: next,
         lastReady: next.status === "ready" ? next.value : previous.lastReady,
+        hasConfirmation: previous.hasConfirmation || next.status === "ready",
       }));
     },
     [],
@@ -47,6 +53,7 @@ export function useIdentityRecord<T>(
   return {
     state,
     lastReady,
+    hasConfirmation,
     retry() {
       setState({ status: "loading" });
       setAttempt((value) => value + 1);

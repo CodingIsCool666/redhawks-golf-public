@@ -181,6 +181,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     });
 
     await page.getByRole("button", { name: "Review round" }).click();
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+    );
     await page.context().setOffline(true);
     try {
       await page
@@ -192,6 +195,17 @@ test("coach approval permits practice logging and revocation closes access", asy
       await expect(
         page.getByText("Saved to the team", { exact: true }),
       ).toHaveCount(0);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(
+        page.getByText("Saved on this device. Waiting to sync."),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Saved to the team", { exact: true }),
+      ).toHaveCount(0);
+      await page.screenshot({
+        path: testInfo.outputPath("offline-draft-reopened.png"),
+        fullPage: true,
+      });
     } finally {
       await page.context().setOffline(false);
     }

@@ -206,6 +206,16 @@ export function createRoundDraftRepository(
         return stored === undefined ? null : read(stored);
       });
     },
+    hasSavedDraft() {
+      return accessDrafts(async () => {
+        const stored = await ownedByUpdateTime()
+          .filter((draft) => draft.syncState !== "synced")
+          .first();
+        if (!stored) return false;
+        read(stored);
+        return true;
+      });
+    },
     list() {
       return accessDrafts(async () => {
         const rows = await ownedByUpdateTime()
