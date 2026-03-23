@@ -137,6 +137,8 @@ A frozen request must match the validated contents of its stored draft, includin
 
 **ADR-044, 2026-12-01.** After a fresh page load, a verified Firebase Auth session with a validated draft under the same team and UID can open the local draft workspace when membership cannot be reached. Use the existing draft as the local record associated with that account. Keep the authoritative membership decision in Firestore. If a confirmed membership check has returned absence or revocation, local draft access stays closed for that session. On reconnect the server check gates all team views and writes. Rollback restores the in-memory fallback from ADR-025. The draft and Firestore schemas need no migration.
 
+**ADR-045, 2026-12-01.** Use Firebase Auth's IndexedDB persistence in the standalone emulator app so reopening the installed shell can restore the signed-in account. Ordinary browser tabs use session storage. The standalone app falls back to session storage when IndexedDB is unavailable. The restored account follows the verified email and membership checks, and device-only draft access follows ADR-044. Rollback restores session persistence for new sign-ins. Installed sessions are removed through Firebase sign-out. [Firebase Auth persistence](https://firebase.google.com/docs/auth/web/auth-state-persistence)
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

@@ -78,6 +78,11 @@ test("coach approval permits practice logging and revocation closes access", asy
     throw new Error("The emulator fixture password was not initialized.");
   const email = "applicant-" + randomUUID() + "@example.test";
   const name = "Sample applicant " + testInfo.project.name;
+  const installed = testInfo.project.name === "webkit";
+  if (installed)
+    await page.context().addInitScript(() => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+    });
 
   await page.goto("/coach/members");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -195,6 +200,7 @@ test("coach approval permits practice logging and revocation closes access", asy
       await expect(
         page.getByText("Saved to the team", { exact: true }),
       ).toHaveCount(0);
+      if (installed) await page.evaluate(() => sessionStorage.clear());
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(
         page.getByText("Saved on this device. Waiting to sync."),
