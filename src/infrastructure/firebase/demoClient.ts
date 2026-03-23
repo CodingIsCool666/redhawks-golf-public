@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import {
   connectAuthEmulator,
   browserSessionPersistence,
+  indexedDBLocalPersistence,
   initializeAuth,
   inMemoryPersistence,
 } from "firebase/auth";
@@ -36,8 +37,17 @@ export function initializeDemoClient(environment: DemoEnvironment) {
   });
 
   const isBrowser = typeof window !== "undefined";
+  const standalone =
+    isBrowser &&
+    (window.matchMedia?.("(display-mode: standalone)").matches === true ||
+      ("standalone" in navigator && navigator.standalone === true));
+  const persistence = standalone
+    ? [indexedDBLocalPersistence, browserSessionPersistence]
+    : isBrowser
+      ? browserSessionPersistence
+      : inMemoryPersistence;
   const auth = initializeAuth(app, {
-    persistence: isBrowser ? browserSessionPersistence : inMemoryPersistence,
+    persistence,
   });
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
 
