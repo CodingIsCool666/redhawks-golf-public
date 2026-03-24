@@ -139,6 +139,8 @@ A frozen request must match the validated contents of its stored draft, includin
 
 **ADR-045, 2026-12-01.** Use Firebase Auth's IndexedDB persistence in the standalone emulator app so reopening the installed shell can restore the signed-in account. Ordinary browser tabs use session storage. The standalone app falls back to session storage when IndexedDB is unavailable. The restored account follows the verified email and membership checks, and device-only draft access follows ADR-044. Rollback restores session persistence for new sign-ins. Installed sessions are removed through Firebase sign-out. [Firebase Auth persistence](https://firebase.google.com/docs/auth/web/auth-state-persistence)
 
+**ADR-046, 2026-12-01.** A player who signs out with drafts can first open Rounds to review and sync, stay signed in, or explicitly discard their local drafts and sign out. A confirmed revocation clears that player's device drafts under the default policy in the engineering specification. Both cleanup paths use the exact team and account key. A storage failure can be surfaced while the server-based revocation still closes the workspace. There is no schema migration. The school approves the cleanup policy before real student use.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
