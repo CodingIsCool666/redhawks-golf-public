@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import type { IdentityRepository } from "../../application/identity/repository";
@@ -23,6 +23,28 @@ export function ApplicantAccess({
   const { pathname } = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [draftCleanup, setDraftCleanup] = useState<"removed" | "error" | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!revoked) return;
+    let current = true;
+    void import("../practice/practiceDrafts")
+      .then(({ practiceDrafts }) =>
+        current ? practiceDrafts(uid).discardSavedDrafts() : 0,
+      )
+      .then(
+        (removed) => {
+          if (current && removed > 0) setDraftCleanup("removed");
+        },
+        () => {
+          if (current) setDraftCleanup("error");
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [revoked, uid]);
   const request = state.status === "ready" ? state.value : null;
   const pending = request?.status === "pending";
   const denied = request?.status === "denied";
@@ -89,6 +111,16 @@ export function ApplicantAccess({
 
   return (
     <IdentityFrame title={title}>
+      {revoked && draftCleanup === "removed" && (
+        <p className="identity-copy" role="status">
+          Round drafts on this device were removed.
+        </p>
+      )}
+      {revoked && draftCleanup === "error" && (
+        <p className="identity-error" role="alert">
+          This device couldn’t remove your saved drafts.
+        </p>
+      )}
       {state.status === "unavailable" && (
         <>
           <p className="identity-copy">Check your connection and try again.</p>

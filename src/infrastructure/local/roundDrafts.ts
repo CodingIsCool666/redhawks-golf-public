@@ -216,6 +216,11 @@ export function createRoundDraftRepository(
         return true;
       });
     },
+    discardSavedDrafts() {
+      return accessDrafts(() =>
+        table.where("[teamId+uid]").equals([teamId, uid]).delete(),
+      );
+    },
     list() {
       return accessDrafts(async () => {
         const rows = await ownedByUpdateTime()

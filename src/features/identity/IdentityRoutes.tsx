@@ -46,6 +46,7 @@ import { ApplicantAccess } from "./ApplicantAccess";
 import { AccountForm, SignOutButton, VerifyEmail } from "./AuthScreens";
 import { CoachMembers } from "./CoachMembers";
 import { IdentityFrame } from "./IdentityFrame";
+import { PlayerSignOut } from "./PlayerSignOut";
 import { useIdentityRecord } from "./useIdentityRecord";
 
 type SessionState =
@@ -420,10 +421,18 @@ function AuthorizedWorkspace({
             <span>Redhawks Golf</span>
           </Link>
           <div className="header-actions">
-            <SignOutButton
-              auth={auth}
-              onError={() => setError("Sign-out failed. Try again.")}
-            />
+            {isCoach ? (
+              <SignOutButton
+                auth={auth}
+                onError={() => setError("Sign-out failed. Try again.")}
+              />
+            ) : (
+              <PlayerSignOut
+                uid={member.uid}
+                auth={auth}
+                onError={() => setError("Sign-out failed. Try again.")}
+              />
+            )}
           </div>
         </div>
         {isCoach ? (

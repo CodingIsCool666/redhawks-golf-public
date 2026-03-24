@@ -373,6 +373,30 @@ it("rejects a persisted frozen score or tee that differs from the draft the play
   }
 });
 
+it("cleans up only drafts for the selected account and team", async () => {
+  const db = track(createDraftDatabase("drafts-test", options()));
+  const playerDrafts = createRoundDraftRepository(db, scope, now);
+  const anotherAccount = createRoundDraftRepository(
+    db,
+    { ...scope, uid: "another-player" },
+    now,
+  );
+  const anotherTeam = createRoundDraftRepository(
+    db,
+    { ...scope, teamId: "another-team" },
+    now,
+  );
+  const round = blankDraft(230);
+  await playerDrafts.create(round);
+  await anotherAccount.create(round);
+  await anotherTeam.create(round);
+
+  expect(await playerDrafts.discardSavedDrafts()).toBe(1);
+  expect(await playerDrafts.hasSavedDraft()).toBe(false);
+  expect(await anotherAccount.hasSavedDraft()).toBe(true);
+  expect(await anotherTeam.hasSavedDraft()).toBe(true);
+});
+
 it("migrates legacy drafts and preserves scope across database reopen", async () => {
   const storage = options();
   const legacy = legacyDb(storage);

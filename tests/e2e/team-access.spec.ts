@@ -355,6 +355,39 @@ test("coach approval permits practice logging and revocation closes access", asy
       page.getByText("Saved to the team", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
 
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Rounds", exact: true })
+      .click();
+    await page.getByRole("link", { name: "Log a round" }).click();
+    await page
+      .getByRole("combobox", { name: "Course", exact: true })
+      .selectOption("$other");
+    await page.getByLabel("Course name").fill("Cypress Ridge");
+    await page
+      .getByRole("combobox", { name: "Holes played" })
+      .selectOption("front9");
+    await page.getByRole("radio", { name: "Total score" }).check();
+    await page.getByRole("button", { name: "Continue to score" }).click();
+    await page.getByRole("spinbutton", { name: "Total strokes" }).fill("44");
+    await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+    await signOut.click();
+    const signOutReview = page.getByRole("dialog", {
+      name: "Review drafts before signing out",
+    });
+    await expect(
+      signOutReview.getByRole("link", { name: "Open Rounds" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("draft-sign-out-review.png"),
+    });
+    await signOutReview.getByRole("button", { name: "Stay signed in" }).click();
+    await expect(signOut).toBeFocused();
+    await expect(
+      page.getByRole("spinbutton", { name: "Total strokes" }),
+    ).toHaveValue("44");
+
     await page.goto("/coach/members");
     await expect(
       page.getByRole("heading", { name: "Coach access required" }),
@@ -376,6 +409,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(
       page.getByRole("heading", { name: "Access revoked" }),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByText("Round drafts on this device were removed."),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: "Log a round" })).toHaveCount(
       0,
     );

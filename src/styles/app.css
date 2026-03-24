@@ -710,6 +710,26 @@ h2 {
   margin-top: 14px;
 }
 
+.draft-sign-out-dialog {
+  width: min(92vw, 31rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(16px, 4vw, 24px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.draft-sign-out-dialog::backdrop {
+  background: rgb(23 32 27 / 46%);
+}
+
+.draft-sign-out-dialog p {
+  margin-top: 8px;
+}
+
 .button:disabled,
 .text-link:disabled {
   cursor: progress;

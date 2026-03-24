@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, Ref } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import type { AuthService } from "../../infrastructure/firebase/authService";
@@ -136,14 +136,19 @@ export function AccountForm({
 export function SignOutButton({
   auth,
   onError,
+  beforeSignOut,
+  actionRef,
 }: {
   auth: AuthService;
   onError: () => void;
+  beforeSignOut?: () => Promise<boolean>;
+  actionRef?: Ref<HTMLButtonElement>;
 }) {
   const [busy, setBusy] = useState(false);
   async function signOut() {
     setBusy(true);
     try {
+      if (beforeSignOut && !(await beforeSignOut())) return;
       await auth.signOut();
     } catch {
       onError();
@@ -155,6 +160,7 @@ export function SignOutButton({
     <button
       className="button button-secondary"
       type="button"
+      ref={actionRef}
       disabled={busy}
       onClick={() => void signOut()}
     >
