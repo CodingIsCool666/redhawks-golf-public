@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
 import { ArrowLeft, Check, ChevronDown, HardDrive } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -269,6 +270,9 @@ function RoundScoreEditor({
   const [review, setReview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  useDraftUpdateGuard(
+    draft.syncState === "editing" && (status !== "saved" || submitting),
+  );
 
   function saveDraft(detail: RoundDraftContent["draftDetail"]) {
     const edit = ++lastEdit.current;
