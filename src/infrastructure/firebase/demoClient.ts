@@ -11,7 +11,10 @@ import {
   initializeFirestore,
   memoryLocalCache,
 } from "firebase/firestore";
-import { parseDemoEnvironment } from "./demoEnvironment";
+import {
+  getDevicePreviewEndpoint,
+  parseDemoEnvironment,
+} from "./demoEnvironment";
 import type { DemoEnvironment } from "./demoEnvironment";
 import { createAuthService } from "./authService";
 import { createIdentityRepository } from "./identityRepository";
@@ -31,12 +34,16 @@ export function initializeDemoClient(environment: DemoEnvironment) {
     throw new Error("The Firebase emulator configuration is required.");
   }
 
+  const isBrowser = typeof window !== "undefined";
+  const preview = getDevicePreviewEndpoint(
+    config.data,
+    isBrowser ? window.location.origin : undefined,
+  );
   const app = initializeApp({
     projectId: config.data.VITE_FIREBASE_PROJECT_ID,
     apiKey: "emulator-only",
   });
 
-  const isBrowser = typeof window !== "undefined";
   const standalone =
     isBrowser &&
     (window.matchMedia?.("(display-mode: standalone)").matches === true ||
@@ -49,10 +56,13 @@ export function initializeDemoClient(environment: DemoEnvironment) {
   const auth = initializeAuth(app, {
     persistence,
   });
-  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectAuthEmulator(auth, preview?.origin ?? "http://127.0.0.1:9099", {
+    disableWarnings: true,
+  });
 
   const db = initializeFirestore(app, {
     localCache: memoryLocalCache(),
+    ...(preview ? { host: preview.host, ssl: true } : {}),
     // Work around delayed WebKit Listen responses in the local browser workflow.
     ...(isBrowser
       ? {
@@ -61,7 +71,7 @@ export function initializeDemoClient(environment: DemoEnvironment) {
         }
       : {}),
   });
-  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  if (!preview) connectFirestoreEmulator(db, "127.0.0.1", 8080);
 
   return { app, auth, db };
 }
