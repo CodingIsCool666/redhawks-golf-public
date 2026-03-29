@@ -982,17 +982,23 @@ h2 {
 
   .header-inner {
     min-height: 63px;
-    gap: 9px;
+    flex-wrap: wrap;
+    gap: 4px 9px;
+    padding-block: 6px;
     padding-inline: max(16px, env(safe-area-inset-left))
       max(16px, env(safe-area-inset-right));
   }
 
   .brand {
+    min-width: 0;
     gap: 8px;
+    flex-shrink: 1;
     font-size: 1rem;
+    white-space: normal;
   }
 
   .brand img {
+    flex: none;
     width: 34px;
     height: 34px;
     border-radius: 9px;
