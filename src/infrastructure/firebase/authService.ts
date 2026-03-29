@@ -20,34 +20,15 @@ export function createAuthService(auth: Auth) {
 
   return {
     watch(receive: (session: AuthSession | null) => void, failed: () => void) {
-      let generation = 0;
-      const unobserve = onIdTokenChanged(
+      return onIdTokenChanged(
         auth,
-        (user) => {
-          const current = ++generation;
-          if (!user) {
-            receive(null);
-            return;
-          }
-          void user.getIdTokenResult().then(
-            (token) => {
-              if (current !== generation) return;
-              receive({
-                uid: user.uid,
-                emailVerified: token.claims.email_verified === true,
-              });
-            },
-            () => {
-              if (current === generation) failed();
-            },
-          );
-        },
+        (user) =>
+          // Firestore verifies the token independently before any team access.
+          receive(
+            user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
+          ),
         failed,
       );
-      return () => {
-        generation += 1;
-        unobserve();
-      };
     },
     async signIn(email: string, password: string) {
       await signInWithEmailAndPassword(auth, email, password);
@@ -59,8 +40,10 @@ export function createAuthService(auth: Auth) {
     sendVerification: () => sendEmailVerification(currentUser()),
     async refreshVerification() {
       const user = currentUser();
+      // Refresh the token Firestore uses before reload publishes the new profile.
+      const token = await user.getIdTokenResult(true);
+      if (token.claims.email_verified !== true) return false;
       await reload(user);
-      await user.getIdToken(true);
       return user.emailVerified;
     },
     async resetPassword(email: string) {

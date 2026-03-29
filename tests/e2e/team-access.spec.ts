@@ -200,19 +200,29 @@ test("coach approval permits practice logging and revocation closes access", asy
       await expect(
         page.getByText("Saved to the team", { exact: true }),
       ).toHaveCount(0);
-      if (installed) await page.evaluate(() => sessionStorage.clear());
-      await page.reload({ waitUntil: "domcontentloaded" });
+      if (installed) {
+        await page.evaluate(() => sessionStorage.clear());
+        await page.clock.setFixedTime(Date.now() + 65 * 60_000);
+        await page.goto("/", { waitUntil: "domcontentloaded" });
+        await page.getByRole("link", { name: /Pecan Run/ }).click();
+      } else {
+        await page.reload({ waitUntil: "domcontentloaded" });
+      }
       await expect(
         page.getByText("Saved on this device. Waiting to sync."),
       ).toBeVisible();
       await expect(
         page.getByText("Saved to the team", { exact: true }),
       ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Retry sync" }),
+      ).toHaveCount(0);
       await page.screenshot({
         path: testInfo.outputPath("offline-draft-reopened.png"),
         fullPage: true,
       });
     } finally {
+      if (installed) await page.clock.setFixedTime(Date.now());
       await page.context().setOffline(false);
     }
     await expect(

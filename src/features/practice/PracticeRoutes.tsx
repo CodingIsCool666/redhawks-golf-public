@@ -91,7 +91,7 @@ export function PracticeRoutes({
     <>
       {localOnly && (
         <p className="local-only-banner" role="status">
-          Team connection unavailable. You can still edit drafts on this device.
+          Team connection unavailable. Drafts are available on this device.
         </p>
       )}
       <Routes>

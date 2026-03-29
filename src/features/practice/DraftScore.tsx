@@ -193,6 +193,7 @@ export function DraftScore({
       draft={round.data}
       drafts={drafts}
       retry={retry}
+      canSync={!localOnly}
       assigned={localOnly ? null : (assigned.data ?? null)}
       serverConflict={
         !localOnly &&
@@ -250,6 +251,7 @@ function RoundScoreEditor({
   draft,
   drafts,
   retry,
+  canSync,
   serverConflict,
   assigned,
 }: {
@@ -257,6 +259,7 @@ function RoundScoreEditor({
   draft: RoundDraft;
   drafts: PracticeDrafts;
   retry: (draft: RoundDraft, immediate?: boolean) => Promise<void>;
+  canSync: boolean;
   serverConflict: PracticeRound | null;
   assigned: AssignedRound | null;
 }) {
@@ -484,20 +487,21 @@ function RoundScoreEditor({
                 />
               </>
             )}
-          {(draft.syncState === "pending" ||
-            draft.syncState === "failedRetryable") && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() =>
-                void retry(draft, true).catch(() =>
-                  setFailure("Draft storage couldn’t complete the retry."),
-                )
-              }
-            >
-              Retry sync
-            </button>
-          )}
+          {canSync &&
+            (draft.syncState === "pending" ||
+              draft.syncState === "failedRetryable") && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() =>
+                  void retry(draft, true).catch(() =>
+                    setFailure("Draft storage couldn’t complete the retry."),
+                  )
+                }
+              >
+                Retry sync
+              </button>
+            )}
         </>
       ) : review ? (
         <>
