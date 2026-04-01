@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Grid3X3, PencilLine } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
 import type {
   CourseCursor,
   CourseLibrary,
@@ -53,6 +54,7 @@ export function RoundSetup({
   const [mode, setMode] = useState<"quick" | "detailed">("quick");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useDraftUpdateGuard(busy);
   const coursePages = useInfiniteQuery({
     queryKey: [...scope, "courses"],
     queryFn: ({ pageParam }) => courses.listCourses("active", pageParam),

@@ -66,7 +66,7 @@ export function PracticeRoutes({
     queryFn: () => identity.getTeamContext(),
     enabled: !localOnly,
   });
-  const { pathname } = useLocation();
+  const { pathname, key: routeKey } = useLocation();
   const teamView = pathname.startsWith(playerPracticePath + "/")
     ? playerPracticePath
     : pathname;
@@ -178,6 +178,7 @@ export function PracticeRoutes({
               <DraftList uid={uid} drafts={drafts} />
               {active && (
                 <PlayerSeasonRanking
+                  key={routeKey}
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}
@@ -274,6 +275,7 @@ export function PracticeRoutes({
               </header>
               {active && (
                 <PlayerSeasonRanking
+                  key={routeKey}
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}

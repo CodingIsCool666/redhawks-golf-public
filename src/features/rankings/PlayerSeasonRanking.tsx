@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useId } from "react";
 import type {
   PlayerRanking,
   PlayerRankingReader,
@@ -26,8 +27,9 @@ export function PlayerSeasonRanking({
   reader: PlayerRankingReader;
   showStandings?: boolean;
 }) {
+  const viewId = useId();
   const ranking = useQuery({
-    queryKey: ["rankings", demoTeamId, uid, seasonId, "player"],
+    queryKey: ["rankings", demoTeamId, uid, seasonId, "player", viewId],
     queryFn: () => reader.loadPlayerRanking(seasonId, uid),
     retry: false,
     staleTime: 0,
@@ -36,9 +38,11 @@ export function PlayerSeasonRanking({
   return (
     <section className="player-ranking" aria-labelledby="season-ranking-title">
       <h2 id="season-ranking-title">Season ranking</h2>
-      {ranking.isPending ? (
+      {ranking.isPending || ranking.fetchStatus !== "idle" ? (
         <p className="entry-hint" role="status">
-          Checking standings…
+          {ranking.isPaused
+            ? "Reconnect to check standings."
+            : "Checking standings…"}
         </p>
       ) : ranking.isError ? (
         <p className="entry-hint" role="alert">
@@ -159,6 +163,9 @@ function RankingSnapshot({
                 ? "Normalized mean uses the played tee’s rating and slope."
                 : "Gross mean averages strokes on the course and tees played."}
             </p>
+            {sharing.visibility === "ownOnly" && (
+              <p>Your ranking is visible to you and your coaches.</p>
+            )}
           </>
         )}
       </div>

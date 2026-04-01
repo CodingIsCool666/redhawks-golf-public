@@ -154,6 +154,9 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
     ).toBeVisible();
     await teamLink.click();
     await expect(ranking).toContainText("1 of 1 eligible rounds used");
+    await expect(ranking).toContainText(
+      "Your ranking is visible to you and your coaches.",
+    );
     await expect(ranking.getByRole("table")).toHaveCount(0);
     await expect(
       ranking.getByText("Sample Entrant", { exact: true }),

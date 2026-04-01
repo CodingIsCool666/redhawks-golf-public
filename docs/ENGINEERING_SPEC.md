@@ -397,6 +397,8 @@ The coach reviews the intended audience before confirming publication. The clien
 
 Opening the coach ranking workspace checks the active snapshot against current scoring records. The page shows whether the source still matches, needs review, or is unavailable. Changing visibility and withdrawing a snapshot clear the active pointer in the same transaction as the team audit update. Revoking membership clears the pointer in the same write as the member and roster change. A season switch starts from a provisioned later season and clears both pointers atomically. These transitions preserve immutable coach history. See ADR-037.
 
+The player ranking checks the active snapshot and audience on entry and when the page refreshes on return to the foreground or reconnect. While the check is pending, show the checking or reconnect status in place of the previous standings. The player view reads the coach’s publication on demand. See ADR-050.
+
 ## 8. Practice and drills — versioned protocol
 
 ### 8.1 Data design
@@ -475,6 +477,8 @@ Use vite-plugin-pwa with generated Workbox service worker and prompt update flow
 
 Offer an explicit update action. Invalid edits or an incomplete local write in the open scorecard disable it. A fully saved draft can survive reload, including a frozen submission waiting to retry. Reload only the tab that accepted the update and wait for the new worker to control that tab. Other tabs keep their open workspace.
 
+During local scorecard creation or an edit, wait for the device write before applying an update. Keep the update notice in the page flow below the scorecard at phone widths so the score entry and review controls stay available. Use a rollback build that reads the installed draft schema. Preserve drafts and recover with a compatible forward build if an older app cannot open the current database version.
+
 Offer installation instructions on the browser sign-in screen and under Settings for both roles. Settings marks the app files ready for offline use after the service worker controls the page. The installed view confirms the app is open in standalone mode. Draft access and sync follow the account and membership checks in §10.4.
 
 The signed-in iPhone test uses a separate emulator build at a matching private LAN HTTPS origin. Both Firebase emulators keep their loopback bind, and the temporary relay serves synthetic fixture data. See ADR-048.
@@ -482,6 +486,8 @@ The signed-in iPhone test uses a separate emulator build at a matching private L
 ### 10.2 Local database
 
 Dexie database `redhawks-golf-local` with explicit integer versions. Table `roundDrafts`: primary key `[teamId+uid+roundId]`; compound index `[teamId+uid]`, `syncState`, `updatedAt`; fields `uid`, `teamId`, `seasonId`, `roundId`, `kind`, `draftSchemaVersion`, `mode`, `courseSnapshot`, `playedOn`, `draftDetail` (partial allowed), `baseResultRevision|null`, `baseDetailRevision|null`, `createdAt`, `updatedAt`, `syncState`, `operationId|null`, `frozenSubmission|null`, `lastErrorCode|null`, `attemptCount`, `lastAttemptAt|null`. Local content validated with a draft schema distinct from submitted schema. For official draft only fields editable by player and a minimal snapshot needed for editing; do not persist other team data. Store local draft on each deliberate edit (debounce modestly if necessary; flush on next/prev/review and visibility change), await commit before moving to next hole where practical. Handle quota/storage failure explicitly: warn cannot save, do not advance silently. `navigator.onLine` hint only, actual server ack required. Browser may evict IndexedDB; do not promise permanence. Optional storage persistence request if supported, not required. Do not depend on background sync or service-worker background tasks on iOS.
+
+If IndexedDB reports that the device is out of space, keep the entered values visible and explain how to retry. Review and submission wait for the current edit to reach local storage.
 
 ### 10.3 Draft state machine
 
