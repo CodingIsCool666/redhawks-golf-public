@@ -1071,6 +1071,23 @@ h2 {
   .update-notice {
     bottom: calc(70px + env(safe-area-inset-bottom));
   }
+
+  #root:has(.player-navigation[data-entry]) .update-notice {
+    position: static;
+    max-width: 580px;
+    margin-block: 0 max(16px, env(safe-area-inset-bottom));
+    margin-inline: max(
+        19px,
+        env(safe-area-inset-left),
+        calc((100% - 580px) / 2)
+      )
+      max(19px, env(safe-area-inset-right), calc((100% - 580px) / 2));
+  }
+
+  #root:has(.player-navigation[data-entry]):has(.update-notice)
+    .workspace-content.player-content {
+    padding-block-end: 18px;
+  }
 }
 
 @media (max-width: 505px) {

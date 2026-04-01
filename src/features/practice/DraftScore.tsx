@@ -274,7 +274,7 @@ function RoundScoreEditor({
   const [submitting, setSubmitting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   useDraftUpdateGuard(
-    draft.syncState === "editing" && (status !== "saved" || submitting),
+    submitting || (draft.syncState === "editing" && status !== "saved"),
   );
 
   function saveDraft(detail: RoundDraftContent["draftDetail"]) {
@@ -537,7 +537,9 @@ function RoundScoreEditor({
             <button
               className="button button-primary"
               type="button"
-              disabled={!validation?.success || submitting}
+              disabled={
+                !validation?.success || status !== "saved" || submitting
+              }
               onClick={() => void submitRound()}
             >
               {submitting

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import type { PracticeRepository } from "../../application/golf/repositories";
 import type { PracticeRound } from "../../domain/golf/round";
@@ -24,6 +25,7 @@ export function SavedRoundActions({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useDraftUpdateGuard(busy && !confirm);
 
   async function edit() {
     setBusy(true);

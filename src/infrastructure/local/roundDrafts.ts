@@ -80,7 +80,7 @@ async function accessDrafts<T>(operation: () => Promise<T>) {
     if (error instanceof Error && error.name === "QuotaExceededError") {
       throw new DraftRepositoryError(
         "quota",
-        "This device has no space left for the draft.",
+        "This device is out of space for the draft. Free up space and try again.",
         error,
       );
     }
@@ -93,7 +93,7 @@ async function accessDrafts<T>(operation: () => Promise<T>) {
     }
     throw new DraftRepositoryError(
       "storage",
-      "Draft storage could not complete the operation.",
+      "Draft storage couldn’t complete the operation. Try again.",
       error,
     );
   }

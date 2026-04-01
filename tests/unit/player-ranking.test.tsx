@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type {
   PlayerRanking,
@@ -18,6 +25,13 @@ const ranked: RankingAudienceEntry = {
   roundsUsed: 5,
   metricTenths: 23,
   group: null,
+};
+const teammate: RankingAudienceEntry = {
+  ...ranked,
+  playerId: "fixture-teammate",
+  displayName: "Sample Teammate",
+  rank: 2,
+  metricTenths: 31,
 };
 
 function shared(
@@ -44,8 +58,8 @@ function shared(
 function openRanking(
   result: PlayerRanking,
   reader: PlayerRankingReader = { loadPlayerRanking: async () => result },
+  queryClient = new QueryClient(),
 ) {
-  const queryClient = new QueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
       <PlayerSeasonRanking
@@ -60,18 +74,7 @@ function openRanking(
 }
 
 it("shows published rank, scoring policy and selected round count with the team table", async () => {
-  openRanking(
-    shared("team", [
-      ranked,
-      {
-        ...ranked,
-        playerId: "fixture-teammate",
-        displayName: "Sample Teammate",
-        rank: 2,
-        metricTenths: 31,
-      },
-    ]),
-  );
+  openRanking(shared("team", [ranked, teammate]));
   const region = screen.getByRole("region", { name: "Season ranking" });
   await within(region).findByText("5 of 7 eligible rounds used");
   expect(within(region).getByText("2.3", { selector: "p" })).toBeVisible();
@@ -154,4 +157,65 @@ it("reports an unreadable snapshot and retries the same scoped request", async (
     ["fictional-season", playerId],
     ["fictional-season", playerId],
   ]);
+});
+
+function pendingRanking() {
+  let respond: (ranking: PlayerRanking) => void = () => undefined;
+  const promise = new Promise<PlayerRanking>((resolve) => {
+    respond = resolve;
+  });
+  return { promise, respond };
+}
+
+it("removes the previous audience from the page during a fresh standings check", async () => {
+  const current = shared("team", [ranked, teammate]);
+  const pending = pendingRanking();
+  const reader = {
+    loadPlayerRanking: vi
+      .fn<PlayerRankingReader["loadPlayerRanking"]>()
+      .mockResolvedValueOnce(current)
+      .mockReturnValueOnce(pending.promise),
+  };
+  const queryClient = new QueryClient();
+  openRanking(current, reader, queryClient);
+  expect(await screen.findByText("Team standings")).toBeVisible();
+  expect(screen.getByText("Sample Teammate")).toBeInTheDocument();
+
+  act(() => {
+    void queryClient.refetchQueries({ type: "active" });
+  });
+  expect(await screen.findByText("Checking standings…")).toBeVisible();
+  expect(screen.queryByText("Sample Teammate")).toBeNull();
+
+  await act(async () => pending.respond(shared("ownOnly", [ranked])));
+  expect(
+    await screen.findByText("Your ranking is visible to you and your coaches."),
+  ).toBeVisible();
+  expect(screen.queryByText("Team standings")).toBeNull();
+});
+
+it("opens a new player view with its own server read while an earlier read is pending", async () => {
+  const current = shared("ownOnly", [ranked]);
+  const pending = pendingRanking();
+  const reader = {
+    loadPlayerRanking: vi
+      .fn<PlayerRankingReader["loadPlayerRanking"]>()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(current),
+  };
+  const queryClient = new QueryClient();
+  const earlier = openRanking(current, reader, queryClient);
+  await waitFor(() =>
+    expect(reader.loadPlayerRanking).toHaveBeenCalledTimes(1),
+  );
+
+  earlier.unmount();
+  openRanking(current, reader, queryClient);
+  expect(
+    await screen.findByText("Your ranking is visible to you and your coaches."),
+  ).toBeVisible();
+  expect(reader.loadPlayerRanking).toHaveBeenCalledTimes(2);
+
+  await act(async () => pending.respond(shared("team", [ranked, teammate])));
+  expect(screen.queryByText("Sample Teammate")).toBeNull();
 });

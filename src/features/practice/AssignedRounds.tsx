@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
 import type {
   OfficialRoundRepository,
   PracticeCursor,
@@ -163,6 +164,7 @@ export function AssignedScorecard({
   const { slot, event, eventRound } = assigned;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useDraftUpdateGuard(busy);
   const part = slot.supplemental;
   const card =
     part.status !== "invalid" && part.detail.mode !== "none"
