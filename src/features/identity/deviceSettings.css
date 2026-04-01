@@ -1,0 +1,89 @@
+.header-actions.workspace-account-actions {
+  gap: 8px;
+}
+
+.workspace-account-actions .device-settings-link {
+  width: 44px;
+  padding: 0;
+}
+
+.device-settings-link[aria-current="page"] {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.device-settings {
+  display: grid;
+  gap: 16px;
+  max-width: 38rem;
+}
+
+.device-settings h1 {
+  margin-bottom: 5px;
+}
+
+.device-settings-panel {
+  display: grid;
+  gap: 10px;
+  padding: clamp(17px, 4vw, 24px);
+}
+
+.device-settings-panel h2 {
+  font-size: 1.18rem;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+
+.device-settings-panel p,
+.install-instructions dd {
+  color: var(--muted);
+}
+
+.device-settings-panel .device-status {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.device-settings-panel .device-status[data-ready="true"] {
+  color: var(--focus);
+}
+
+.sign-in-install {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.sign-in-install summary {
+  min-height: 44px;
+  padding-block: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.install-instructions {
+  display: grid;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.install-instructions > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.install-instructions dt,
+.install-instructions strong {
+  color: var(--ink);
+  font-weight: 660;
+}
+
+.install-instructions dt {
+  margin-bottom: 3px;
+}
+
+@media (max-width: 340px) {
+  .workspace-account-actions > button {
+    padding-inline: 10px;
+  }
+}

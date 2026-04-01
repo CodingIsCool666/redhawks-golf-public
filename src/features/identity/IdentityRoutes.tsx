@@ -3,6 +3,7 @@ import {
   ChartNoAxesColumnIncreasing,
   ClipboardList,
   House,
+  Settings,
   Target,
   UsersRound,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import type {
 import { ApplicantAccess } from "./ApplicantAccess";
 import { AccountForm, SignOutButton, VerifyEmail } from "./AuthScreens";
 import { CoachMembers } from "./CoachMembers";
+import { DeviceSettings } from "./DeviceSettings";
 import { IdentityFrame } from "./IdentityFrame";
 import { PlayerSignOut } from "./PlayerSignOut";
 import { useIdentityRecord } from "./useIdentityRecord";
@@ -77,12 +79,14 @@ const memberPaths = new Set([
   "/player/rounds/new",
   "/player/stats",
   "/player/team",
+  "/player/settings",
   "/coach/overview",
   "/coach/rankings",
   "/coach/events",
   "/coach/practice",
   "/coach/members",
   "/coach/courses",
+  "/coach/settings",
 ]);
 
 function isMemberPath(path: unknown): path is string {
@@ -392,6 +396,7 @@ function AuthorizedWorkspace({
   const isEntering = pathname.startsWith("/player/rounds/");
   const isCoach = member.role === "coach";
   const home = isCoach ? "/coach/overview" : "/player/home";
+  const settings = isCoach ? "/coach/settings" : "/player/settings";
   const known = returnTo?.startsWith(isCoach ? "/coach/" : "/player/")
     ? returnTo
     : undefined;
@@ -420,7 +425,17 @@ function AuthorizedWorkspace({
             <img src="/icons/icon-192.png" width="40" height="40" alt="" />
             <span>Redhawks Golf</span>
           </Link>
-          <div className="header-actions">
+          <div className="header-actions workspace-account-actions">
+            {!isEntering && (
+              <NavLink
+                className="button button-secondary device-settings-link"
+                to={settings}
+                aria-label="Settings"
+                title="Settings"
+              >
+                <Settings size={18} aria-hidden="true" />
+              </NavLink>
+            )}
             {isCoach ? (
               <SignOutButton
                 auth={auth}
@@ -502,6 +517,10 @@ function AuthorizedWorkspace({
           </p>
         )}
         <Routes>
+          <Route
+            path="/coach/settings"
+            element={isCoach ? <DeviceSettings role="coach" /> : denied()}
+          />
           <Route
             path="/player/*"
             element={

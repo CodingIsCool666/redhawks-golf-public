@@ -938,6 +938,20 @@
   }
 }
 
+@media (max-width: 250px) {
+  .workspace-subnav.player-navigation {
+    position: static;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    gap: 4px;
+    border-top: 0;
+  }
+
+  .workspace-content.player-content {
+    padding-block-end: max(28px, env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 510px) {
   .coach-performance-heading {
     flex-wrap: nowrap;

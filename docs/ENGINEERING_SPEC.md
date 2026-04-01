@@ -475,6 +475,8 @@ Use vite-plugin-pwa with generated Workbox service worker and prompt update flow
 
 Offer an explicit update action. Invalid edits or an incomplete local write in the open scorecard disable it. A fully saved draft can survive reload, including a frozen submission waiting to retry. Reload only the tab that accepted the update and wait for the new worker to control that tab. Other tabs keep their open workspace.
 
+Offer installation instructions on the browser sign-in screen and under Settings for both roles. Settings marks the app files ready for offline use after the service worker controls the page. The installed view confirms the app is open in standalone mode. Draft access and sync follow the account and membership checks in §10.4.
+
 The signed-in iPhone test uses a separate emulator build at a matching private LAN HTTPS origin. Both Firebase emulators keep their loopback bind, and the temporary relay serves synthetic fixture data. See ADR-048.
 
 ### 10.2 Local database
