@@ -1103,6 +1103,18 @@ h2 {
   }
 }
 
+@media (max-width: 250px) {
+  .coach-navigation {
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  }
+
+  .workspace-subnav.coach-navigation .nav-link {
+    grid-column: auto;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .button {
     transition: none;

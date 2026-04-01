@@ -11,6 +11,7 @@ import {
   initializeFirestore,
   memoryLocalCache,
 } from "firebase/firestore";
+import { isStandaloneDisplay } from "../browser/displayMode";
 import {
   getDevicePreviewEndpoint,
   parseDemoEnvironment,
@@ -44,11 +45,7 @@ export function initializeDemoClient(environment: DemoEnvironment) {
     apiKey: "emulator-only",
   });
 
-  const standalone =
-    isBrowser &&
-    (window.matchMedia?.("(display-mode: standalone)").matches === true ||
-      ("standalone" in navigator && navigator.standalone === true));
-  const persistence = standalone
+  const persistence = isStandaloneDisplay()
     ? [indexedDBLocalPersistence, browserSessionPersistence]
     : isBrowser
       ? browserSessionPersistence

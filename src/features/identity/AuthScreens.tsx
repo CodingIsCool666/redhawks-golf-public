@@ -3,6 +3,7 @@ import type { FormEvent, Ref } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import type { AuthService } from "../../infrastructure/firebase/authService";
+import { InstallHelp } from "./DeviceSettings";
 import { IdentityFrame } from "./IdentityFrame";
 
 const emailSchema = z.email().max(254);
@@ -129,6 +130,7 @@ export function AccountForm({
           View sample app
         </Link>
       </div>
+      {mode === "login" && <InstallHelp />}
     </IdentityFrame>
   );
 }

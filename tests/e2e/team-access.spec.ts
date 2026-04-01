@@ -49,6 +49,28 @@ async function fillCredentials(page: Page, email: string, password: string) {
   await page.getByLabel("Password", { exact: true }).fill(password);
 }
 
+async function countDeviceDrafts(page: Page) {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("redhawks-golf-local");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        const count = database
+          .transaction("roundDrafts", "readonly")
+          .objectStore("roundDrafts")
+          .count();
+        count.onsuccess = () => resolve(count.result);
+        count.onerror = () => reject(count.error);
+      });
+    } finally {
+      database.close();
+    }
+  });
+}
+
 async function playHoles(page: Page, first: number, scores: number[]) {
   for (const [index, strokes] of scores.entries()) {
     await expect(
@@ -76,8 +98,9 @@ test("coach approval permits practice logging and revocation closes access", asy
   const password = process.env.REDHAWKS_E2E_PASSWORD;
   if (!password)
     throw new Error("The emulator fixture password was not initialized.");
-  const email = "applicant-" + randomUUID() + "@example.test";
-  const name = "Sample applicant " + testInfo.project.name;
+  const applicant = randomUUID();
+  const email = "applicant-" + applicant + "@example.test";
+  const name = `Sample applicant ${testInfo.project.name} ${applicant.slice(0, 8)}`;
   const installed = testInfo.project.name === "webkit";
   if (installed)
     await page.context().addInitScript(() => {
@@ -86,6 +109,15 @@ test("coach approval permits practice logging and revocation closes access", asy
 
   await page.goto("/coach/members");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  const installHelp = page.getByText("Install Redhawks Golf", { exact: true });
+  if (installed) {
+    await expect(installHelp).toHaveCount(0);
+  } else {
+    await installHelp.click();
+    await expect(
+      page.getByText("Open as Web App", { exact: true }),
+    ).toBeVisible();
+  }
   await page.getByRole("link", { name: "Create an account" }).click();
   await expect(
     page.getByRole("heading", { name: "Create an account" }),
@@ -126,11 +158,40 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(
       coach.getByRole("heading", { name: "Team access" }),
     ).toBeVisible();
+    await coach.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(coach).toHaveURL(/\/coach\/settings$/);
+    await expect(
+      coach.getByText("Connect to the team to open the coaching workspace", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await coach.setViewportSize({ width: 206, height: 720 });
+    expect(
+      await coach.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await coach.setViewportSize({ width: 1440, height: 900 });
+    await coach.getByRole("link", { name: "Team access", exact: true }).click();
     await coach.getByRole("button", { name: "Approve " + name }).click();
     await expect(page.getByRole("heading", { name: "My team" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Log a round" })).toBeVisible({
       timeout: 12_000,
     });
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/player\/settings$/);
+    await expect(page.getByRole("status")).toHaveText(
+      "App files ready for offline use.",
+    );
+    if (installed) {
+      await expect(
+        page.getByText("You opened Redhawks Golf as an app."),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page.getByText("iPhone or iPad", { exact: true }),
+      ).toBeVisible();
+    }
     await page
       .getByRole("navigation", { name: "Player workspace" })
       .getByRole("link", { name: "Stats" })
@@ -221,9 +282,28 @@ test("coach approval permits practice logging and revocation closes access", asy
         path: testInfo.outputPath("offline-draft-reopened.png"),
         fullPage: true,
       });
+      if (installed) {
+        await page
+          .getByRole("main")
+          .getByRole("link", { name: "Rounds", exact: true })
+          .click();
+        await page.getByRole("link", { name: "Settings", exact: true }).click();
+        await expect(page).toHaveURL(/\/player\/settings$/);
+        expect(await countDeviceDrafts(page)).toBe(1);
+      }
     } finally {
       if (installed) await page.clock.setFixedTime(Date.now());
       await page.context().setOffline(false);
+    }
+    if (installed) {
+      await expect
+        .poll(() => countDeviceDrafts(page), { timeout: 15_000 })
+        .toBe(0);
+      await page
+        .getByRole("navigation", { name: "Player workspace" })
+        .getByRole("link", { name: "Rounds", exact: true })
+        .click();
+      await page.getByRole("link", { name: /Pecan Run/ }).click();
     }
     await expect(
       page.getByText("Saved to the team", { exact: true }),
@@ -403,6 +483,18 @@ test("coach approval permits practice logging and revocation closes access", asy
       page.getByRole("heading", { name: "Coach access required" }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Return to team home" }).click();
+    const waitingDraft = page.getByText(
+      "Saved on this device. Waiting to sync.",
+    );
+    if (installed) {
+      await page.getByRole("link", { name: /Cypress Ridge/ }).click();
+      await page.getByRole("button", { name: "Review round" }).click();
+      await page.context().setOffline(true);
+      await page
+        .getByRole("button", { name: "Save round", exact: true })
+        .click();
+      await expect(waitingDraft).toBeVisible();
+    }
     await coach.getByRole("link", { name: "Team access", exact: true }).click();
     await coach
       .getByRole("button", { name: "Revoke access for " + name })
@@ -416,12 +508,18 @@ test("coach approval permits practice logging and revocation closes access", asy
       rosterRow.getByText("Access revoked", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await page.bringToFront();
+    if (installed) {
+      await expect(waitingDraft).toBeVisible();
+      expect(await countDeviceDrafts(page)).toBe(1);
+      await page.context().setOffline(false);
+    }
     await expect(
       page.getByRole("heading", { name: "Access revoked" }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByText("Round drafts on this device were removed."),
     ).toBeVisible();
+    expect(await countDeviceDrafts(page)).toBe(0);
     await expect(page.getByRole("link", { name: "Log a round" })).toHaveCount(
       0,
     );

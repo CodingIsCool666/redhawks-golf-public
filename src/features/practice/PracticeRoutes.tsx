@@ -27,6 +27,7 @@ import type { PracticeDrafts } from "./practiceDrafts";
 import { practiceDraftKey } from "./practiceQueryKeys";
 import { useRoundSync } from "./useRoundSync";
 import { playerPracticePath } from "../drills/playerDrillPaths";
+import { DeviceSettings } from "../identity/DeviceSettings";
 import "./practice.css";
 
 const PlayerDrills = lazy(async () => ({
@@ -95,6 +96,7 @@ export function PracticeRoutes({
         </p>
       )}
       <Routes>
+        <Route path="settings" element={<DeviceSettings role="player" />} />
         <Route
           path="practice/*"
           element={
