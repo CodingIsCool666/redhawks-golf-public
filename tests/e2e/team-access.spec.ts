@@ -308,16 +308,88 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(
       page.getByText("Saved to the team", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
+    const savedRoundUrl = page.url();
     await page.getByRole("button", { name: "Edit score", exact: true }).click();
-    await page.getByRole("spinbutton", { name: "Total strokes" }).fill("74");
-    await page.getByText("Add round stats", { exact: false }).click();
-    const gir = page.getByRole("group", { name: "Greens in regulation" });
-    await gir.getByRole("spinbutton", { name: "Hit", exact: true }).fill("8");
-    await page.getByRole("button", { name: "Review round" }).click();
-    await expect(page.getByRole("alert")).toContainText("enter both numbers");
-    await gir.getByRole("spinbutton", { name: "Recorded holes" }).fill("12");
-    await page.getByRole("button", { name: "Review round" }).click();
-    await page.getByRole("button", { name: "Save round", exact: true }).click();
+    await expect(total).toHaveValue("77");
+    const otherDevice = await browser.newContext({ baseURL });
+    await page.context().setOffline(true);
+    try {
+      await total.fill("79");
+      await page.getByRole("button", { name: "Review round" }).click();
+      await page
+        .getByRole("button", { name: "Save round", exact: true })
+        .click();
+      await expect(
+        page.getByText("Saved on this device. Waiting to sync."),
+      ).toBeVisible();
+
+      const other = await otherDevice.newPage();
+      await other.goto(savedRoundUrl);
+      await fillCredentials(other, email, password);
+      await other.getByRole("button", { name: "Sign in" }).click();
+      await other
+        .getByRole("button", { name: "Edit score", exact: true })
+        .click();
+      await other.getByRole("spinbutton", { name: "Total strokes" }).fill("74");
+      await other.getByText("Add round stats", { exact: false }).click();
+      const gir = other.getByRole("group", { name: "Greens in regulation" });
+      await gir.getByRole("spinbutton", { name: "Hit", exact: true }).fill("8");
+      await other.getByRole("button", { name: "Review round" }).click();
+      await expect(other.getByRole("alert")).toContainText(
+        "enter both numbers",
+      );
+      await gir.getByRole("spinbutton", { name: "Recorded holes" }).fill("12");
+      await other.getByRole("button", { name: "Review round" }).click();
+      await other
+        .getByRole("button", { name: "Save round", exact: true })
+        .click();
+      await expect(
+        other.getByText("Saved to the team", { exact: true }),
+      ).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await otherDevice.close();
+      await page.context().setOffline(false);
+    }
+    const comparison = page.getByRole("group", { name: "Compare scorecards" });
+    const localCard = comparison.getByRole("region", {
+      name: "This device’s scorecard",
+    });
+    const teamCard = comparison.getByRole("region", {
+      name: "Team’s saved scorecard",
+    });
+    await expect(localCard.getByText("79", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(teamCard.getByText("74", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(comparison.getByText("77", { exact: true })).toHaveCount(0);
+    const [localPosition, teamPosition] = await Promise.all([
+      localCard.boundingBox(),
+      teamCard.boundingBox(),
+    ]);
+    if (!localPosition || !teamPosition)
+      throw new Error("Both scorecards must be available for comparison.");
+    if (installed) {
+      expect(teamPosition.y).toBeGreaterThanOrEqual(
+        localPosition.y + localPosition.height,
+      );
+    } else {
+      expect(teamPosition.x).toBeGreaterThanOrEqual(
+        localPosition.x + localPosition.width,
+      );
+    }
+    await page.screenshot({
+      path: testInfo.outputPath("practice-conflict.png"),
+      fullPage: true,
+    });
+    await page
+      .getByRole("button", { name: "Discard draft", exact: true })
+      .click();
+    await page
+      .getByRole("region", { name: "Discard this draft?" })
+      .getByRole("button", { name: "Discard draft", exact: true })
+      .click();
     await expect(
       page.getByText("Saved to the team", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });

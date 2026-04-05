@@ -371,6 +371,26 @@
   font-weight: 650;
 }
 
+.scorecard-conflict {
+  display: grid;
+  gap: 8px;
+}
+
+.scorecard-conflict > section {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .entry-shell.conflict-entry {
+    max-width: 960px;
+  }
+
+  .scorecard-conflict {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
 .scorecard-summary {
   padding: clamp(16px, 4vw, 26px);
   margin-bottom: 18px;

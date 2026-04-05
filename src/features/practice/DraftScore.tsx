@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
 import { ArrowLeft, Check, ChevronDown, HardDrive } from "lucide-react";
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   OfficialRoundRepository,
@@ -70,23 +70,31 @@ export function DraftScore({
     queryFn: () => (draftId ? drafts.get(draftId) : Promise.resolve(null)),
     networkMode: "always",
   });
+  const conflictOperation =
+    round.data?.syncState === "conflict" ? round.data.operationId : null;
+  const conflict = conflictOperation !== null;
+  const detailKey = conflict
+    ? ["detail", roundId, "conflict", conflictOperation]
+    : ["detail", roundId];
   const remote = useQuery({
-    queryKey: [...practiceRoundKey(uid), "detail", roundId],
+    queryKey: [...practiceRoundKey(uid), ...detailKey],
     enabled:
       !localOnly &&
       id.success &&
       round.isSuccess &&
-      (round.data === null || round.data.syncState === "conflict"),
+      (round.data === null || conflict),
     queryFn: () =>
       id.success ? rounds.getPractice(id.data) : Promise.resolve(null),
+    staleTime: 0,
   });
   const assigned = useQuery({
-    queryKey: [...officialRoundKey(uid), "detail", roundId],
+    queryKey: [...officialRoundKey(uid), ...detailKey],
     enabled: !localOnly && slotId.success && round.isSuccess,
     queryFn: () =>
       slotId.success
         ? official.getAssignedRound(uid, slotId.data)
         : Promise.resolve(null),
+    ...(conflict ? { staleTime: 0 } : {}),
   });
 
   if (round.isPending) return <p role="status">Opening your round…</p>;
@@ -138,6 +146,7 @@ export function DraftScore({
       return <p role="status">Opening the saved round…</p>;
     if (
       !localOnly &&
+      remote.isSuccess &&
       remote.data?.recordState === "active" &&
       remote.data.kind === "practice"
     ) {
@@ -186,6 +195,37 @@ export function DraftScore({
       </section>
     );
   }
+  const checking = id.success ? remote : assigned;
+  let conflictStatus: ReactNode = null;
+  if (conflict) {
+    if (localOnly || checking.isPaused) {
+      conflictStatus = (
+        <p className="entry-hint" role="status">
+          Reconnect to check the team’s saved scorecard.
+        </p>
+      );
+    } else if (checking.isPending || checking.isFetching) {
+      conflictStatus = (
+        <p className="entry-hint" role="status">
+          Checking the team’s saved scorecard…
+        </p>
+      );
+    } else if (checking.isError) {
+      conflictStatus = (
+        <p className="entry-hint" role="alert">
+          The team’s saved scorecard couldn’t be loaded.{" "}
+          <button
+            className="text-link"
+            type="button"
+            onClick={() => void checking.refetch()}
+          >
+            Try again
+          </button>
+        </p>
+      );
+    }
+  }
+  const showTeamScore = !localOnly && conflictStatus === null;
   return (
     <RoundScoreEditor
       key={round.data.roundId}
@@ -194,9 +234,11 @@ export function DraftScore({
       drafts={drafts}
       retry={retry}
       canSync={!localOnly}
-      assigned={localOnly ? null : (assigned.data ?? null)}
+      assigned={showTeamScore ? (assigned.data ?? null) : null}
+      conflictStatus={conflictStatus}
       serverConflict={
-        !localOnly &&
+        conflict &&
+        showTeamScore &&
         remote.data?.recordState === "active" &&
         remote.data.kind === "practice"
           ? remote.data
@@ -254,6 +296,7 @@ function RoundScoreEditor({
   canSync,
   serverConflict,
   assigned,
+  conflictStatus,
 }: {
   uid: string;
   draft: RoundDraft;
@@ -262,6 +305,7 @@ function RoundScoreEditor({
   canSync: boolean;
   serverConflict: PracticeRound | null;
   assigned: AssignedRound | null;
+  conflictStatus: ReactNode;
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -405,6 +449,13 @@ function RoundScoreEditor({
     review && draft.syncState === "editing"
       ? validateDraftSubmission(draft)
       : null;
+  const conflict = draft.syncState === "conflict";
+  const localScorecard = draft.frozenSubmission && (
+    <ScorecardSummary
+      detail={draft.frozenSubmission.detail}
+      course={draft.courseSnapshot}
+    />
+  );
   const slot = assigned?.slot;
   const officialPart = slot?.supplemental;
   const conflictDetail =
@@ -418,7 +469,10 @@ function RoundScoreEditor({
   const officialTotal = slot?.result.grossScore ?? null;
 
   return (
-    <section className="entry-shell" aria-labelledby="round-score-title">
+    <section
+      className={conflict ? "entry-shell conflict-entry" : "entry-shell"}
+      aria-labelledby="round-score-title"
+    >
       <RoundHeading
         course={draft.courseSnapshot.courseName}
         length={draft.courseSnapshot.length}
@@ -450,43 +504,56 @@ function RoundScoreEditor({
       )}
       {draft.syncState !== "editing" ? (
         <>
-          {draft.syncState === "conflict" && (
-            <h2 className="scorecard-review-title">This device’s scorecard</h2>
-          )}
-          {draft.frozenSubmission && (
-            <ScorecardSummary
-              detail={draft.frozenSubmission.detail}
-              course={draft.courseSnapshot}
-            />
-          )}
-          {draft.syncState === "conflict" && slot && (
-            <>
-              <OfficialResultSummary slot={slot} />
-              {canReviewOfficialDraft(draft, slot) && (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={submitting}
-                  onClick={() => void reviewOfficialResult(slot)}
+          {conflict ? (
+            <div
+              className="scorecard-conflict"
+              role="group"
+              aria-label="Compare scorecards"
+            >
+              <section aria-labelledby="local-scorecard-title">
+                <h2
+                  className="scorecard-review-title"
+                  id="local-scorecard-title"
                 >
-                  Review with coach result
-                </button>
-              )}
-            </>
-          )}
-          {draft.syncState === "conflict" &&
-            conflictDetail &&
-            conflictCourse && (
-              <>
-                <h2 className="scorecard-review-title">
+                  This device’s scorecard
+                </h2>
+                {localScorecard}
+              </section>
+              <section aria-labelledby="team-scorecard-title">
+                <h2
+                  className="scorecard-review-title"
+                  id="team-scorecard-title"
+                >
                   Team’s saved scorecard
                 </h2>
-                <ScorecardSummary
-                  detail={conflictDetail}
-                  course={conflictCourse}
-                />
-              </>
-            )}
+                {conflictStatus}
+                {conflictStatus === null && !slot && !serverConflict && (
+                  <p className="entry-hint">
+                    There’s no active team scorecard to compare.
+                  </p>
+                )}
+                {slot && <OfficialResultSummary slot={slot} />}
+                {conflictDetail && conflictCourse && (
+                  <ScorecardSummary
+                    detail={conflictDetail}
+                    course={conflictCourse}
+                  />
+                )}
+                {slot && canReviewOfficialDraft(draft, slot) && (
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={submitting}
+                    onClick={() => void reviewOfficialResult(slot)}
+                  >
+                    Review with coach result
+                  </button>
+                )}
+              </section>
+            </div>
+          ) : (
+            localScorecard
+          )}
           {canSync &&
             (draft.syncState === "pending" ||
               draft.syncState === "failedRetryable") && (
@@ -614,7 +681,7 @@ function syncLabel(draft: RoundDraft) {
       ? "Sending round to the team…"
       : "Sending scorecard to the team…";
   if (draft.syncState === "conflict")
-    return "The server round changed. This draft is still on this device.";
+    return "The team’s round changed. Your draft is still on this device.";
   if (draft.syncState === "blocked")
     return draft.lastErrorCode === "resource-exhausted"
       ? "The team service reached its usage limit. This draft is still on this device."
