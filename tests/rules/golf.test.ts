@@ -715,12 +715,22 @@ it("locks setup atomically with an immutable, bounded coach-only entrant list", 
     events.confirmRoundEntries(coach, id, [player], round.updatedAt - 1),
   ).rejects.toMatchObject({ code: "conflict" });
   await expect(events.getRoundEntries(id)).resolves.toBeNull();
+  await expect(events.getConfirmedRoundSetup(id)).rejects.toMatchObject({
+    code: "invalid-record",
+  });
   await events.confirmRoundEntries(coach, id, [other, player], round.updatedAt);
   await events.confirmRoundEntries(coach, id, [player, other], round.updatedAt);
   const confirmed = await events.getRoundEntries(id);
   const locked = await events.getRound(id);
   expect(confirmed?.expectedPlayerIds).toEqual([other, player].sort());
   expect(locked?.setupLockedAt).toEqual(confirmed?.confirmedAt);
+  await expect(events.getConfirmedRoundSetup(id)).resolves.toEqual({
+    round: locked,
+    entries: confirmed,
+  });
+  await expect(
+    createEventRepository(playerDb, team).getConfirmedRoundSetup(id),
+  ).rejects.toMatchObject({ code: "permission-denied" });
   await expect(
     events.confirmRoundEntries(coach, id, [other], round.updatedAt),
   ).rejects.toMatchObject({ code: "conflict" });

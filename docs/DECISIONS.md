@@ -149,6 +149,8 @@ A frozen request must match the validated contents of its stored draft, includin
 
 **ADR-050, 2026-12-02.** A WebKit run showed the old team audience in the player view after the coach published own-only results. Scope each player ranking read to its mounted view and show the result after the current server check finishes. Returning from another route starts a fresh read. While a foreground refresh runs, pause display of the previous snapshot. The active pointer and Firestore audience checks remain authoritative. This keeps reads on demand and needs no data migration or Rules change. A compatible rollback must retain the same visibility behavior. [TanStack Query result and fetch states](https://tanstack.com/query/latest/docs/framework/react/reference/functions/useQuery)
 
+**ADR-051, 2026-12-02.** A WebKit test stayed on the entrant confirmation form after the commit response returned. Reload the locked round and entrant list together through a Firestore transaction that reads both documents after the write succeeds. Use the returned server timestamps for both views. A separate retry loads the already confirmed setup if the read fails. This avoids depending on two listener refreshes to finish the confirmation. The write, Rules and documents remain compatible with the previous client. Rollback needs no data migration.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

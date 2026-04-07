@@ -450,6 +450,24 @@ export function createEventRepository(
       });
     },
 
+    getConfirmedRoundSetup(roundId) {
+      return runTransaction(db, async (transaction) => {
+        const [round, snapshot] = await Promise.all([
+          requireRound(transaction, roundId),
+          transaction.get(entriesRef(roundId)),
+        ]);
+        const entries = snapshot.exists()
+          ? firestoreEventEntries(snapshot.data())
+          : null;
+        if (!entries || round.setupLockedAt !== entries.confirmedAt)
+          throw new GolfRepositoryError(
+            "invalid-record",
+            "The saved entrant list and round lock don’t match.",
+          );
+        return { round, entries };
+      });
+    },
+
     async listOfficialSlots(round, kind) {
       const page = await getDocsFromServer(
         query(

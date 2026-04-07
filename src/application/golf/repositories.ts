@@ -154,6 +154,9 @@ export interface EventRepository {
     playerIds: readonly string[],
     baseUpdatedAt: number,
   ): Promise<void>;
+  getConfirmedRoundSetup(
+    roundId: string,
+  ): Promise<{ round: GolfEventRound; entries: EventRoundEntries }>;
   listOfficialSlots(
     round: GolfEventRound,
     kind: OfficialRound["kind"],
