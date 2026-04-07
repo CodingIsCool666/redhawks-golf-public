@@ -294,6 +294,8 @@ Event setup uses separate event and round IDs. Within an event, display rounds b
 
 In M4.02 the coach confirms one to 60 expected entrants and locks the setup together. The confirmed list is coach-only and immutable in this slice. The grid creates missing slots with the locked tee and leaves existing records intact. Report missing slots and pending results separately. Review late entrant changes and DNS handling with the coach before the pilot. See ADR-027.
 
+After Firestore acknowledges an entrant confirmation, load the locked round and entrant list together from the server. If this read fails, show that the confirmation succeeded and allow the coach to retry loading the saved setup. See ADR-051.
+
 The assigned-round list is owner-scoped within the current season. The player can attach a scorecard after play while the season is active and the slot is pending or completed. A closed event still allows supplemental details for eligible rounds. A cancelled event or round blocks changes. The player editor uses the existing draft key and foreground sync. It checks the slot and both revisions on submission. When only the coach result changed, the player can reopen the existing draft to review the new result with the same played setup. See ADR-028.
 
 The coach results grid reviews first confirmations as a group and records each outcome independently. The player's card can be seen alongside an empty result field. It stays supplemental after confirmation. Pending slots begin at result revision zero and first confirmation advances to revision one with the coach and server timestamp. Only a completed outcome carries a gross score. See ADR-029.

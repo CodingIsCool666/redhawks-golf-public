@@ -291,17 +291,44 @@ function SelectEntrants({
         a.uid.localeCompare(b.uid, "en-US"),
     );
   const chosen = players.filter((player) => selected.has(player.uid));
-  const mutation = useMutation({
-    mutationFn: async () => {
-      await events.confirmRoundEntries(
-        uid,
-        round.id,
-        [...selected],
-        round.updatedAt,
-      );
-      await client.invalidateQueries({ queryKey: eventsKey(uid) });
+  const savedSetup = useMutation({
+    mutationFn: () => events.getConfirmedRoundSetup(round.id),
+    onSuccess: async (saved) => {
+      const scope = eventsKey(uid);
+      const roundKey = [...scope, "setup", round.id];
+      const entriesKey = [...scope, "entries", round.id];
+      await Promise.all([
+        client.cancelQueries({ queryKey: roundKey, exact: true }),
+        client.cancelQueries({ queryKey: entriesKey, exact: true }),
+      ]);
+      client.setQueryData(roundKey, saved.round);
+      client.setQueryData(entriesKey, saved.entries);
+      void client.invalidateQueries({
+        queryKey: [...scope, "rounds", round.eventId],
+        exact: true,
+        refetchType: "none",
+      });
     },
   });
+  const mutation = useMutation({
+    mutationFn: () =>
+      events.confirmRoundEntries(uid, round.id, [...selected], round.updatedAt),
+    onSuccess: () => savedSetup.mutate(),
+  });
+  if (mutation.isSuccess) {
+    if (savedSetup.isError)
+      return (
+        <EntriesLoadError
+          message="Entrants confirmed. The saved setup couldn’t be loaded."
+          retry={() => savedSetup.mutate()}
+        />
+      );
+    return (
+      <p className="event-empty" role="status">
+        Entrants confirmed. Loading saved setup…
+      </p>
+    );
+  }
   if (roster.isPending)
     return (
       <p className="event-empty" role="status">

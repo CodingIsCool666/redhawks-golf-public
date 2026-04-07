@@ -152,7 +152,47 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("heading", { name: "Confirm entrants and lock setup" }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Confirm and lock" }).click();
+  const confirmEntrants = page.getByRole("button", {
+    name: "Confirm and lock",
+  });
+  if (webkit) {
+    await confirmEntrants.click();
+  } else {
+    const appOrigin = new URL(page.url()).origin;
+    const readPath = (url: URL) => url.pathname.endsWith("/documents:batchGet");
+    let lockAcknowledged = false;
+    await page.route(readPath, (route) =>
+      lockAcknowledged
+        ? route.fulfill({
+            status: 400,
+            headers: { "access-control-allow-origin": appOrigin },
+            json: {
+              error: {
+                code: 400,
+                status: "INVALID_ARGUMENT",
+                message: "Fixture saved setup read failure",
+              },
+            },
+          })
+        : route.continue(),
+    );
+    try {
+      const locked = page.waitForResponse((response) => {
+        lockAcknowledged =
+          response.ok() && new URL(response.url()).pathname.endsWith(":commit");
+        return lockAcknowledged;
+      });
+      await confirmEntrants.click();
+      await locked;
+      await expect(page.getByRole("alert")).toContainText(
+        "Entrants confirmed. The saved setup couldn’t be loaded.",
+      );
+      await expect(confirmEntrants).toHaveCount(0);
+    } finally {
+      await page.unroute(readPath);
+    }
+    await page.getByRole("button", { name: "Try again" }).click();
+  }
   await expect(page.getByText("Setup locked", { exact: true })).toBeVisible();
   const slots = page.getByRole("list", { name: "Entrant score slots" });
   await expect(slots.getByText("Slot missing", { exact: true })).toHaveCount(2);
