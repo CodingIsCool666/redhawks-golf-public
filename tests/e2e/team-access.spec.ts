@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { doc, getDocFromServer } from "firebase/firestore";
 import { z } from "zod";
+import { practiceIdSchema } from "../../src/domain/golf/values";
 
 const codes = z.object({
   oobCodes: z
@@ -533,6 +536,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     await page.getByRole("button", { name: "Continue to score" }).click();
     await page.getByRole("spinbutton", { name: "Total strokes" }).fill("44");
     await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    const unsubmittedRoundId = practiceIdSchema.parse(
+      new URL(page.url()).pathname.split("/").at(-1),
+    );
     const signOut = page.getByRole("button", { name: "Sign out", exact: true });
     await signOut.click();
     const signOutReview = page.getByRole("dialog", {
@@ -595,6 +601,26 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(page.getByRole("link", { name: "Log a round" })).toHaveCount(
       0,
     );
+    const emulator = await initializeTestEnvironment({
+      projectId: "demo-redhawks-golf",
+      firestore: { host: "127.0.0.1", port: 8080 },
+    });
+    try {
+      await emulator.withSecurityRulesDisabled(async (fixture) => {
+        const unsubmitted = await getDocFromServer(
+          doc(
+            fixture.firestore(),
+            "teams",
+            "demo-team",
+            "rounds",
+            unsubmittedRoundId,
+          ),
+        );
+        expect(unsubmitted.exists()).toBe(false);
+      });
+    } finally {
+      await emulator.cleanup();
+    }
 
     await coach.getByRole("button", { name: "Sign out" }).click();
     await expect(coach.getByRole("heading", { name: "Sign in" })).toBeVisible();
