@@ -90,7 +90,7 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
             ) : (
               <Navigation links={links} className="desktop-nav" label={label} />
             )}
-            <div className="header-actions">
+            <div className="header-actions preview-actions">
               <span className="header-sample-label">Sample data</span>
               <Link
                 className="preview-switch"
@@ -105,6 +105,9 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
                   aria-hidden="true"
                 />
                 {otherRole} view
+              </Link>
+              <Link className="preview-sign-in" to="/login">
+                Sign in
               </Link>
             </div>
           </div>
