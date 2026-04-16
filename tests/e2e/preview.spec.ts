@@ -28,6 +28,11 @@ test("player can open the featured scorecard and return to round history", async
   await expect(
     page.getByRole("heading", { name: "Practice rounds" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
 });
 
 test("coach preview links the roster and player practice history", async ({
@@ -68,6 +73,19 @@ test("layouts fit a narrow phone and handle missing routes", async ({
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+    await expect(signIn).toBeVisible();
+    expect(
+      await signIn.evaluate((link) => {
+        const target = link.getBoundingClientRect();
+        return (
+          target.width >= 44 &&
+          target.height >= 44 &&
+          target.left >= 0 &&
+          target.right <= window.innerWidth
+        );
+      }),
+    ).toBe(true);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

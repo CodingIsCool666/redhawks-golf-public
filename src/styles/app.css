@@ -131,6 +131,25 @@ body {
   background: var(--canvas);
 }
 
+.preview-sign-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: var(--brand);
+  font-size: 0.82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.preview-sign-in:hover {
+  color: var(--brand-hover);
+  background: var(--brand-soft);
+}
+
 .nav-link {
   display: flex;
   min-height: 44px;
@@ -1015,6 +1034,10 @@ h2 {
 
   .preview-switch {
     padding-inline: 8px;
+  }
+
+  .preview-actions {
+    gap: 4px;
   }
 
   .mobile-nav {
