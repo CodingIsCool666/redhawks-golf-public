@@ -785,13 +785,27 @@ it("revocation clears a shared snapshot and invalidates a previously prepared re
     return batch.commit();
   }
 
-  const viewerRefs = refs(dbFor(player), revocationTeam, id);
+  const viewer = dbFor(player);
+  const revokedViewer = dbFor(teammate);
+  const viewerRefs = refs(viewer, revocationTeam, id);
   await assertSucceeds(getDocFromServer(viewerRefs.audience("team")));
   await assertFails(revoke(false));
   await assertSucceeds(revoke(true));
   await assertFails(getDocFromServer(viewerRefs.audience("team")));
   await assertFails(
-    getDocFromServer(refs(dbFor(teammate), revocationTeam, id).state),
+    getDocFromServer(refs(revokedViewer, revocationTeam, id).state),
+  );
+  expect(
+    await createRankingPublicationStore(
+      viewer,
+      revocationTeam,
+    ).loadPlayerRanking(season, player),
+  ).toEqual({ status: "unpublished" });
+  await assertFails(
+    createRankingPublicationStore(
+      revokedViewer,
+      revocationTeam,
+    ).loadPlayerRanking(season, teammate),
   );
   await assertFails(activate(db, revocationTeam, next, "team", 2, 2));
 });

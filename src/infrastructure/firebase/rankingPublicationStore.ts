@@ -71,8 +71,8 @@ export function createRankingPublicationStore(
   const seasonRef = (seasonId: string) =>
     doc(team, "seasons", documentIdSchema.parse(seasonId));
 
-  async function loadPointer(seasonId: string) {
-    const state = await getConfirmed(stateRef(seasonId));
+  async function loadPointer(seasonId: string, read = getConfirmed) {
+    const state = await read(stateRef(seasonId));
     if (!state.exists()) return null;
     const data = timestampFields(state.data(), ["publishedAt"]);
     if (data?.sharing)
@@ -176,7 +176,10 @@ export function createRankingPublicationStore(
     async loadPlayerRanking(seasonId, uid) {
       type Pointer = Awaited<ReturnType<typeof loadPointer>>;
       const playerId = documentIdSchema.parse(uid);
-      async function loadAudience(state: Pointer): Promise<PlayerRanking> {
+      async function loadAudience(
+        state: Pointer,
+        read: typeof getConfirmed,
+      ): Promise<PlayerRanking> {
         if (!state?.activePublicationId || state.publishedAt === null)
           return { status: "unpublished" };
         if (state.schemaVersion === 1) return { status: "legacy" };
@@ -190,7 +193,7 @@ export function createRankingPublicationStore(
           "audiences",
           audienceId,
         );
-        const snapshot = await getConfirmed(ref);
+        const snapshot = await read(ref);
         if (!snapshot.exists() && visibility === "ownOnly")
           return { status: "shared", sharing, publishedAt, entries: [] };
         const audience = rankingAudienceSchema.parse(
@@ -220,19 +223,22 @@ export function createRankingPublicationStore(
         };
       }
 
-      const pointer = await loadPointer(seasonId);
+      const loadActiveRanking = () =>
+        runTransaction(db, async (transaction) => {
+          const read = (ref: DocumentReference) => transaction.get(ref);
+          const pointer = await loadPointer(seasonId, read);
+          return loadAudience(pointer, read);
+        });
+
       try {
-        return await loadAudience(pointer);
+        return await loadActiveRanking();
       } catch (error) {
         if (
           !(error instanceof FirebaseError) ||
           error.code !== "permission-denied"
         )
           throw error;
-        const current = await loadPointer(seasonId);
-        if (current?.activePublicationId === pointer?.activePublicationId)
-          throw error;
-        return loadAudience(current);
+        return loadActiveRanking();
       }
     },
     async latestReceipt(seasonId) {
