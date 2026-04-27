@@ -399,7 +399,7 @@ The coach reviews the intended audience before confirming publication. The clien
 
 Opening the coach ranking workspace checks the active snapshot against current scoring records. The page shows whether the source still matches, needs review, or is unavailable. Changing visibility and withdrawing a snapshot clear the active pointer in the same transaction as the team audit update. Revoking membership clears the pointer in the same write as the member and roster change. A season switch starts from a provisioned later season and clears both pointers atomically. These transitions preserve immutable coach history. See ADR-037.
 
-The player ranking checks the active snapshot and audience on entry and when the page refreshes on return to the foreground or reconnect. While the check is pending, show the checking or reconnect status in place of the previous standings. The player view reads the coach’s publication on demand. See ADR-050.
+The player ranking checks the active snapshot and audience on entry and when the page refreshes on return to the foreground or reconnect. While the check is pending, show the checking or reconnect status in place of the previous standings. The player view reads the active pointer and its authorized audience together in a read-only transaction on demand. A denied read gets one fresh check for a concurrent publication change. See ADR-050 and ADR-052.
 
 ## 8. Practice and drills — versioned protocol
 
