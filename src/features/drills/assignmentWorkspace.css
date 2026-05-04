@@ -60,8 +60,11 @@
   font-weight: 660;
 }
 
-.assignment-fields input {
+.assignment-fields input:not([type="date"]) {
   width: 100%;
+}
+
+.assignment-fields input {
   min-width: 0;
   min-height: 44px;
   padding: 7px 9px;
