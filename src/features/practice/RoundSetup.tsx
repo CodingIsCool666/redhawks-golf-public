@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Grid3X3, PencilLine } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
@@ -54,6 +54,7 @@ export function RoundSetup({
   const [mode, setMode] = useState<"quick" | "detailed">("quick");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const starting = useRef(false);
   useDraftUpdateGuard(busy);
   const coursePages = useInfiniteQuery({
     queryKey: [...scope, "courses"],
@@ -91,7 +92,7 @@ export function RoundSetup({
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (starting.current) return;
     const form = new FormData(event.currentTarget);
     const playedOn = localDateSchema.safeParse(form.get("playedOn"));
     if (
@@ -106,6 +107,7 @@ export function RoundSetup({
       setError("Choose the course, tee and holes you played.");
       return;
     }
+    starting.current = true;
     setError("");
     setBusy(true);
     try {
@@ -129,6 +131,7 @@ export function RoundSetup({
       void client.invalidateQueries({ queryKey: practiceDraftKey(uid) });
       void navigate("/player/rounds/" + draft.roundId);
     } catch (failure) {
+      starting.current = false;
       setError(
         failure instanceof DraftRepositoryError || failure instanceof SetupError
           ? failure.message
@@ -171,7 +174,7 @@ export function RoundSetup({
                 setSegment("");
               }}
             >
-              <option value="">Choose a course</option>
+              <option value="">Select</option>
               {courseRows.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -224,7 +227,7 @@ export function RoundSetup({
                   setSegment("");
                 }}
               >
-                <option value="">Choose a tee</option>
+                <option value="">Select</option>
                 {teeRows.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.label}
@@ -277,7 +280,7 @@ export function RoundSetup({
                 required
                 onChange={(event) => setSegment(event.target.value)}
               >
-                <option value="">Choose the holes played</option>
+                <option value="">Select</option>
                 {Object.keys(tee?.segments ?? standardSegments).map((key) => (
                   <option value={key} key={key}>
                     {segmentName(key)}
@@ -288,7 +291,7 @@ export function RoundSetup({
           )}
         </div>
         <fieldset className="entry-mode">
-          <legend>How are you entering your score?</legend>
+          <legend>Score format</legend>
           <div>
             <label>
               <input

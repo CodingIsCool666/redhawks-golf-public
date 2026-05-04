@@ -307,8 +307,11 @@
   font-weight: 660;
 }
 
-.event-form-fields :is(input, select) {
+.event-form-fields :is(input:not([type="date"]), select) {
   width: 100%;
+}
+
+.event-form-fields :is(input, select) {
   min-width: 0;
   min-height: 44px;
   border: 1px solid #b7bcb6;
@@ -325,10 +328,6 @@
 .event-confirm-check input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
-}
-
-.event-form-fields input[type="date"]::-webkit-date-and-time-value {
-  text-align: start;
 }
 
 .event-date-fields {

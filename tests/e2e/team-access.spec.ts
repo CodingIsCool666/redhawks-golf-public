@@ -91,6 +91,78 @@ async function playHoles(page: Page, first: number, scores: number[]) {
   }
 }
 
+test("round setup fits an installed iPhone and clears the status bar", async ({
+  page,
+}, testInfo) => {
+  const password = process.env.REDHAWKS_E2E_PASSWORD;
+  if (!password)
+    throw new Error("The emulator fixture password was not initialized.");
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+  });
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/player/rounds/new");
+  await fillCredentials(page, "player@example.test", password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Log a round" }),
+  ).toBeVisible();
+  await page.addStyleTag({ content: ":root { --safe-area-top: 62px; }" });
+
+  const dateInput = page.getByLabel("Date played");
+  await expect(dateInput).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  const courseSelect = page.getByRole("combobox", {
+    name: "Course",
+    exact: true,
+  });
+  const signOut = page.getByRole("button", { name: "Sign out" });
+  const scoreModes = page
+    .getByRole("group", { name: "Score format" })
+    .locator("label");
+  await expect(scoreModes).toHaveCount(2);
+
+  for (const width of [206, 320, 402]) {
+    await page.setViewportSize({ width, height: 874 });
+    const [date, course, control] = await Promise.all([
+      dateInput.boundingBox(),
+      courseSelect.boundingBox(),
+      signOut.boundingBox(),
+    ]);
+    if (!date || !course || !control)
+      throw new Error("The round setup and header controls must be visible.");
+    expect(date.x).toBeCloseTo(course.x, 0);
+    expect(date.width).toBeCloseTo(course.width, 0);
+    expect(control.y).toBeGreaterThanOrEqual(90);
+    expect(control.height).toBeGreaterThanOrEqual(44);
+    expect(control.x + control.width).toBeLessThanOrEqual(width);
+    expect(
+      await scoreModes.evaluateAll((labels) =>
+        labels.every((label) => label.scrollWidth <= label.clientWidth),
+      ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await signOut.click({ trial: true });
+  }
+  await page.screenshot({ path: testInfo.outputPath("phone-round-setup.png") });
+  await courseSelect.selectOption("$other");
+  await page.getByLabel("Course name").fill("Single Start Nine");
+  await page
+    .getByRole("combobox", { name: "Holes played" })
+    .selectOption("front9");
+  await page.locator("form.entry-form").evaluate((form) => {
+    if (!(form instanceof HTMLFormElement))
+      throw new Error("Round form missing.");
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect(
+    page.getByRole("spinbutton", { name: "Total strokes" }),
+  ).toBeVisible();
+  expect(await countDeviceDrafts(page)).toBe(1);
+});
+
 test("coach approval permits practice logging and revocation closes access", async ({
   page,
   browser,

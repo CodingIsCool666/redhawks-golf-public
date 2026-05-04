@@ -156,9 +156,13 @@
   font-weight: 670;
 }
 
-.player-session-fields input,
+.player-session-fields input:not([type="date"]),
 .session-notes textarea {
   width: 100%;
+}
+
+.player-session-fields input,
+.session-notes textarea {
   min-width: 0;
   min-height: 46px;
   padding: 7px 9px;

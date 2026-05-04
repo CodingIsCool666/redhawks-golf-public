@@ -6,6 +6,7 @@ import { App } from "./app/App";
 import { AppErrorBoundary, StartupError } from "./app/AppErrorBoundary";
 import { AppUpdates } from "./app/AppUpdateNotice";
 import { reloadAfterServiceWorkerUpdate } from "./app/serviceWorkerUpdate";
+import { isAppleHomeScreenApp } from "./infrastructure/browser/displayMode";
 import { parseDemoEnvironment } from "./infrastructure/firebase/demoEnvironment";
 import "./styles/app.css";
 
@@ -27,6 +28,10 @@ function ServiceWorkerUpdates({ children }: { children: ReactNode }) {
 
 const mount = document.getElementById("root");
 if (!mount) throw new Error("The application mount point is missing.");
+document.documentElement.toggleAttribute(
+  "data-apple-home-screen",
+  isAppleHomeScreenApp(),
+);
 
 const root = createRoot(mount);
 const config = parseDemoEnvironment(import.meta.env);
