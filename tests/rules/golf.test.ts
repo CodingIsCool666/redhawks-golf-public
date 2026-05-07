@@ -325,6 +325,19 @@ it("limits assigned-round access and protects coach results while players save d
     grossScore: null,
   });
   const scored = await events.listOfficialSlots(round, "qualifier");
+  await expect(
+    events.getOfficialSlots(round, "qualifier", [other, player]),
+  ).resolves.toEqual(
+    [teammateSlotId, slotId].map((key) =>
+      scored.records.find((record) => record.id === key),
+    ),
+  );
+  await expect(
+    createEventRepository(owner, team).getOfficialSlots(round, "qualifier", [
+      player,
+      other,
+    ]),
+  ).rejects.toMatchObject({ code: "permission-denied" });
   expect(
     scored.records.find((record) => record.id === teammateSlotId)?.result,
   ).toMatchObject({ outcome: "dns", grossScore: null });

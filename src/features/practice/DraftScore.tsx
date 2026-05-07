@@ -109,7 +109,13 @@ export function DraftScore({
     );
   if (!round.data) {
     if (slotId.success && !localOnly) {
-      if (assigned.isPending)
+      if (assigned.isPaused)
+        return <p role="status">Reconnect to open your assigned round.</p>;
+      if (
+        assigned.isPending ||
+        (assigned.isFetching &&
+          assigned.data?.slot.supplemental.status === "absent")
+      )
         return <p role="status">Opening your assigned round…</p>;
       if (assigned.isError) {
         return (

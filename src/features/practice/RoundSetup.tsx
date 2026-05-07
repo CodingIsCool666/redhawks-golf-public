@@ -37,6 +37,7 @@ export function RoundSetup({
   team,
   courses,
   drafts,
+  localOnly,
 }: {
   uid: string;
   seasonId: string;
@@ -44,12 +45,16 @@ export function RoundSetup({
   team: Team;
   courses: CourseLibrary;
   drafts: PracticeDrafts;
+  localOnly: boolean;
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const scope = ["course-picker", demoTeamId, uid];
   const [courseChoice, setCourseChoice] = useState<string | null>(null);
   const [teeChoice, setTeeChoice] = useState<string | null>(null);
+  const [playedOnChoice, setPlayedOnChoice] = useState<string | null>(null);
+  const [courseName, setCourseName] = useState("");
+  const [pars, setPars] = useState("");
   const [segment, setSegment] = useState("");
   const [mode, setMode] = useState<"quick" | "detailed">("quick");
   const [busy, setBusy] = useState(false);
@@ -58,6 +63,7 @@ export function RoundSetup({
   useDraftUpdateGuard(busy);
   const coursePages = useInfiniteQuery({
     queryKey: [...scope, "courses"],
+    enabled: !localOnly,
     queryFn: ({ pageParam }) => courses.listCourses("active", pageParam),
     initialPageParam: firstPage as CourseCursor | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -74,7 +80,7 @@ export function RoundSetup({
   const course = courseRows.find((item) => item.id === courseId);
   const tees = useInfiniteQuery({
     queryKey: [...scope, "tees", course?.id],
-    enabled: course !== undefined,
+    enabled: !localOnly && course !== undefined,
     queryFn: ({ pageParam }) => {
       if (!course) throw new Error("Choose a course.");
       return courses.listTees(course.id, "active", pageParam);
@@ -92,7 +98,7 @@ export function RoundSetup({
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (starting.current) return;
+    if (localOnly || starting.current) return;
     const form = new FormData(event.currentTarget);
     const playedOn = localDateSchema.safeParse(form.get("playedOn"));
     if (
@@ -141,6 +147,17 @@ export function RoundSetup({
     }
   }
 
+  if (localOnly)
+    return (
+      <section className="entry-shell">
+        <h1>Log a round</h1>
+        <p role="status">Reconnect to continue setting up this round.</p>
+        <Link className="text-link" to="/player/rounds">
+          Back to rounds
+        </Link>
+      </section>
+    );
+
   return (
     <section className="entry-shell" aria-labelledby="round-setup-title">
       <Link className="entry-back" to="/player/rounds">
@@ -160,7 +177,8 @@ export function RoundSetup({
               required
               min={season.startsOn}
               max={dateLimit}
-              defaultValue={dateLimit}
+              value={playedOnChoice ?? dateLimit}
+              onChange={(event) => setPlayedOnChoice(event.target.value)}
             />
           </label>
           <label>
@@ -172,6 +190,10 @@ export function RoundSetup({
                 setCourseChoice(event.target.value);
                 setTeeChoice(null);
                 setSegment("");
+                if (event.target.value !== custom) {
+                  setCourseName("");
+                  setPars("");
+                }
               }}
             >
               <option value="">Select</option>
@@ -213,7 +235,13 @@ export function RoundSetup({
           {courseId === custom && (
             <label>
               Course name
-              <input name="courseName" required maxLength={120} />
+              <input
+                name="courseName"
+                required
+                maxLength={120}
+                value={courseName}
+                onChange={(event) => setCourseName(event.target.value)}
+              />
             </label>
           )}
           {course && (
@@ -299,7 +327,10 @@ export function RoundSetup({
                 name="mode"
                 value="quick"
                 checked={mode === "quick"}
-                onChange={() => setMode("quick")}
+                onChange={() => {
+                  setMode("quick");
+                  setPars("");
+                }}
               />
               <PencilLine size={19} aria-hidden="true" />
               Total score
@@ -320,7 +351,13 @@ export function RoundSetup({
         {courseId === custom && mode === "detailed" && (
           <label>
             Pars in hole order
-            <input name="pars" required aria-describedby="custom-parse-hint" />
+            <input
+              name="pars"
+              required
+              value={pars}
+              aria-describedby="custom-parse-hint"
+              onChange={(event) => setPars(event.target.value)}
+            />
             <span id="custom-parse-hint" className="entry-hint">
               Enter one par per hole, separated by spaces.
             </span>

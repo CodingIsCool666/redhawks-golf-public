@@ -81,8 +81,8 @@ export function createRankingPublicationStore(
     return rankingStateSchema.parse(data);
   }
 
-  async function loadReceipt(id: string) {
-    const snapshot = await getConfirmed(publicationRef(id));
+  async function loadReceipt(id: string, read = getConfirmed) {
+    const snapshot = await read(publicationRef(id));
     return snapshot.exists()
       ? rankingPublicationSchema.parse(
           timestampFields(snapshot.data(), ["computedAt", "publishedAt"]),
@@ -241,20 +241,23 @@ export function createRankingPublicationStore(
         return loadActiveRanking();
       }
     },
-    async latestReceipt(seasonId) {
-      const pointer = await loadPointer(seasonId);
-      if (!pointer?.activePublicationId) return null;
-      const value = await loadReceipt(pointer.activePublicationId);
-      if (
-        !value ||
-        value.seasonId !== seasonId ||
-        value.policyId !== pointer.policyId ||
-        value.publishedAt !== pointer.publishedAt ||
-        (pointer.schemaVersion === 2 &&
-          (pointer.sharing?.visibility ?? "coachOnly") !== value.visibility)
-      )
-        throw changedPublication();
-      return value;
+    latestReceipt(seasonId) {
+      return runTransaction(db, async (transaction) => {
+        const read = (ref: DocumentReference) => transaction.get(ref);
+        const pointer = await loadPointer(seasonId, read);
+        if (!pointer?.activePublicationId) return null;
+        const value = await loadReceipt(pointer.activePublicationId, read);
+        if (
+          !value ||
+          value.seasonId !== seasonId ||
+          value.policyId !== pointer.policyId ||
+          value.publishedAt !== pointer.publishedAt ||
+          (pointer.schemaVersion === 2 &&
+            (pointer.sharing?.visibility ?? "coachOnly") !== value.visibility)
+        )
+          throw changedPublication();
+        return value;
+      });
     },
     async loadPolicy(id) {
       const snapshot = await getConfirmed(policyRef(id));

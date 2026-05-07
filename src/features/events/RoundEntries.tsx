@@ -503,9 +503,11 @@ function SlotGrid({
     entries: EventRoundEntries;
     editable: boolean;
   }) {
+  const client = useQueryClient();
   const scope = eventsKey(uid);
+  const slotsKey = [...scope, "slots", round.id];
   const slots = useQuery({
-    queryKey: [...scope, "slots", round.id],
+    queryKey: slotsKey,
     queryFn: () => events.listOfficialSlots(round, event.type),
   });
   const roster = useQuery({
@@ -635,8 +637,32 @@ function SlotGrid({
         uid={uid}
         official={official}
         rows={pendingResults}
-        refresh={async () => {
-          await slots.refetch();
+        loadSlots={async (playerIds) => {
+          const saved = await events.getOfficialSlots(
+            round,
+            event.type,
+            playerIds,
+          );
+          const byId = new Map(saved.map((slot) => [slot.id, slot]));
+          await client.cancelQueries({ queryKey: slotsKey, exact: true });
+          client.setQueryData<typeof slots.data>(
+            slotsKey,
+            (current) =>
+              current && {
+                ...current,
+                records: current.records.map((slot) => {
+                  const update = byId.get(slot.id);
+                  return update && update.updatedAt >= slot.updatedAt
+                    ? update
+                    : slot;
+                }),
+              },
+          );
+          void client.invalidateQueries({
+            queryKey: slotsKey,
+            exact: true,
+            refetchType: "none",
+          });
         }}
         back={() => {
           setResultEntry(false);

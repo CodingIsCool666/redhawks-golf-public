@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   documentId,
-  getDocFromServer,
   getDocsFromServer,
   limit,
   orderBy,
@@ -180,13 +179,16 @@ export function createOfficialRoundRepository(
       return listSlots(seasonId, kind, playerId, cursor);
     },
 
-    async getAssignedRound(uid, id) {
-      const current = await readOfficialRound(
-        id,
-        getDocFromServer,
-        documentIdSchema.parse(uid),
-      );
-      return current?.assigned ?? null;
+    getAssignedRound(uid, id) {
+      const owner = documentIdSchema.parse(uid);
+      return runTransaction(db, async (transaction) => {
+        const current = await readOfficialRound(
+          id,
+          (ref) => transaction.get(ref),
+          owner,
+        );
+        return current?.assigned ?? null;
+      });
     },
 
     async saveDetail(uid, input) {

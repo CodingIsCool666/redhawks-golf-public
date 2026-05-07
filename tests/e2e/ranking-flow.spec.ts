@@ -10,6 +10,7 @@ const roundId = "ranking-example-round-1";
 const playerId = "demo-player";
 const slotId = officialRoundId(eventId, roundId, playerId);
 const entriesPath = `/coach/events/${eventId}/rounds/${roundId}/entries`;
+const listenerChannel = /\/Listen\/channel(?:\?|$)/;
 
 test("E04 ranks coach-confirmed cards and shows only the published audience", async ({
   page: coach,
@@ -45,8 +46,15 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
     await player.getByRole("button", { name: "Log my scorecard" }).click();
     await player.getByRole("spinbutton", { name: "Total strokes" }).fill("74");
     await player.getByRole("button", { name: "Review round" }).click();
-    await player.getByRole("button", { name: "Save my scorecard" }).click();
-    await expect(player.getByText("Scorecard saved to the team")).toBeVisible();
+    await player.route(listenerChannel, (route) => route.abort());
+    try {
+      await player.getByRole("button", { name: "Save my scorecard" }).click();
+      await expect(
+        player.getByText("Scorecard saved to the team"),
+      ).toBeVisible();
+    } finally {
+      await player.unroute(listenerChannel);
+    }
     await expect(player.getByText("Awaiting coach result")).toBeVisible();
 
     await coach.bringToFront();
@@ -66,10 +74,11 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
         .getByRole("list", { name: "Results to confirm" })
         .getByText("76 strokes"),
     ).toBeVisible();
-    await coach.getByRole("button", { name: "Confirm 1 result" }).click();
-    await expect(
-      slots.getByText("Score confirmed · 76", { exact: true }),
-    ).toHaveCount(2);
+    await confirmWithInterruptedRefresh(
+      coach,
+      slots,
+      testInfo.project.name === "ranking-chromium",
+    );
 
     await coach
       .getByRole("navigation", { name: "Coach workspace" })
@@ -166,6 +175,59 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
   }
 });
 
+async function confirmWithInterruptedRefresh(
+  coach: Page,
+  slots: Locator,
+  failFirstRead: boolean,
+) {
+  const commit = /\/documents:commit(?:\?|$)/;
+  const read = /\/documents:batchGet(?:\?|$)/;
+  let resultWrites = 0;
+  let failedRead = false;
+  await coach.route(listenerChannel, (route) => route.abort());
+  if (failFirstRead) {
+    await coach.route(commit, (route) => {
+      if (route.request().postData()?.includes('"resultRevision"'))
+        resultWrites += 1;
+      return route.continue();
+    });
+    await coach.route(read, (route) => {
+      if (!resultWrites || failedRead) return route.continue();
+      failedRead = true;
+      return route.fulfill({
+        status: 403,
+        json: {
+          error: {
+            status: "PERMISSION_DENIED",
+            message: "Synthetic read failure",
+          },
+        },
+      });
+    });
+  }
+  try {
+    await coach.getByRole("button", { name: "Confirm 1 result" }).click();
+    if (failFirstRead) {
+      await expect(coach.getByRole("status")).toHaveText(
+        "1 of 1 results confirmed.",
+      );
+      await expect(coach.getByRole("alert")).toHaveText(
+        "The score slots couldn’t load.",
+      );
+      await coach.getByRole("button", { name: "Reload score slots" }).click();
+    }
+    await expect(
+      slots.getByText("Score confirmed · 76", { exact: true }),
+    ).toHaveCount(2);
+    if (failFirstRead) expect(resultWrites).toBe(1);
+  } finally {
+    const routes = failFirstRead
+      ? [listenerChannel, commit, read]
+      : [listenerChannel];
+    await Promise.all(routes.map((url) => coach.unroute(url)));
+  }
+}
+
 async function resetQualifierFixture() {
   if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080")
     throw new Error("Run ranking tests against the local Firebase emulator.");
@@ -200,13 +262,22 @@ async function changeVisibility(page: Page, visibility: "team" | "ownOnly") {
   const field = page.getByLabel("Player visibility");
   await field.selectOption(visibility);
   await page.getByRole("button", { name: "Review visibility change" }).click();
-  await page
-    .getByRole("button", { name: "Confirm change", exact: true })
-    .click();
-  await expect(
-    page.getByText("Visibility updated.", { exact: true }),
-  ).toBeVisible();
-  await expect(field).toHaveValue(visibility);
+  await page.route(listenerChannel, (route) => route.abort());
+  try {
+    await page
+      .getByRole("button", { name: "Confirm change", exact: true })
+      .click();
+    await expect(
+      page.getByText("Visibility updated.", { exact: true }),
+    ).toBeVisible();
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveValue(visibility);
+    await expect(
+      page.getByRole("group", { name: "Publication status" }),
+    ).toContainText("No active publication this season");
+  } finally {
+    await page.unroute(listenerChannel);
+  }
 }
 
 async function calculate(page: Page, visibility: "team" | "ownOnly") {
