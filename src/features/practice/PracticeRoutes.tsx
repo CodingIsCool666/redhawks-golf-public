@@ -80,14 +80,15 @@ export function PracticeRoutes({
     )
       void refreshTeam();
   }, [teamView, localOnly, refreshTeam]);
-  const active =
-    !localOnly && access.data?.team.activeSeasonId && access.data.season
+  const confirmedSeason =
+    access.data?.team.activeSeasonId && access.data.season
       ? {
           ...access.data,
           season: access.data.season,
           seasonId: access.data.team.activeSeasonId,
         }
       : null;
+  const active = localOnly ? null : confirmedSeason;
   return (
     <>
       {localOnly && (
@@ -310,15 +311,16 @@ export function PracticeRoutes({
         <Route
           path="rounds/new"
           element={
-            active ? (
+            confirmedSeason ? (
               <RoundSetup
-                key={active.seasonId}
+                key={confirmedSeason.seasonId}
                 uid={uid}
-                seasonId={active.seasonId}
-                team={active.team}
-                season={active.season}
+                seasonId={confirmedSeason.seasonId}
+                team={confirmedSeason.team}
+                season={confirmedSeason.season}
                 courses={courses}
                 drafts={drafts}
+                localOnly={localOnly}
               />
             ) : (
               <section className="entry-shell">

@@ -64,7 +64,7 @@ export function RankingAccessSettings({
       setMessage("");
     },
     async onSuccess(_, { change }) {
-      setChoice(null);
+      setChoice(change.kind === "visibility" ? change.visibility : null);
       setReview(null);
       setMessage(
         change.kind === "season"
@@ -74,6 +74,7 @@ export function RankingAccessSettings({
             : "Visibility updated.",
       );
       await refresh();
+      setChoice(null);
       summary.current?.focus();
     },
     onSettled() {

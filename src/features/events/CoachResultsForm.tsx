@@ -11,18 +11,23 @@ import { confirmedOutcomeLabels } from "./resultLabels";
 type ResultRow = { slot: OfficialRound; name: string };
 type ResultFields = { outcome: string; gross: string };
 type ReviewRow = ResultRow & { input: CoachResultInput };
+type ConfirmationBatch = { playerIds: string[]; failures: string[] };
+
+function confirmationSummary({ playerIds, failures }: ConfirmationBatch) {
+  return `${playerIds.length - failures.length} of ${playerIds.length} results confirmed.`;
+}
 
 export function CoachResultsForm({
   uid,
   official,
   rows,
-  refresh,
+  loadSlots,
   back,
 }: {
   uid: string;
   official: OfficialRoundRepository;
   rows: ResultRow[];
-  refresh: () => Promise<void>;
+  loadSlots: (playerIds: readonly string[]) => Promise<void>;
   back: () => void;
 }) {
   const [entered, setEntered] = useState<ReadonlyMap<string, ResultFields>>(
@@ -36,8 +41,19 @@ export function CoachResultsForm({
   const [notice, setNotice] = useState("");
   const [processed, setProcessed] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), [review]);
 
+  const savedSlots = useMutation({
+    mutationFn: (batch: ConfirmationBatch) => loadSlots(batch.playerIds),
+    onSuccess: (_, batch) => {
+      if (!batch.failures.length) {
+        back();
+        return;
+      }
+      setFailure(batch.failures);
+      setNotice(confirmationSummary(batch));
+      setReview(null);
+    },
+  });
   const confirmation = useMutation({
     mutationFn: async (selected: ReviewRow[]) => {
       setProcessed(0);
@@ -47,13 +63,9 @@ export function CoachResultsForm({
         ({ slot, input }) => official.confirmResult(uid, slot.id, input),
         setProcessed,
       );
-      await refresh();
-      if (!errors.length) {
-        back();
-        return;
-      }
-      setFailure(
-        errors.map(
+      return {
+        playerIds: selected.map(({ slot }) => slot.playerId),
+        failures: errors.map(
           ({ row, error }) =>
             row.name +
             " — " +
@@ -62,13 +74,12 @@ export function CoachResultsForm({
               "Couldn’t confirm this result. Try again.",
             ),
         ),
-      );
-      setNotice(
-        `${selected.length - errors.length} of ${selected.length} results were confirmed.`,
-      );
-      setReview(null);
+      };
     },
+    onSuccess: (batch) => savedSlots.mutate(batch),
   });
+  const acknowledged = confirmation.data;
+  useEffect(() => heading.current?.focus(), [review, acknowledged]);
 
   function setField(id: string, fields: ResultFields) {
     setEntered((previous) => new Map(previous).set(id, fields));
@@ -103,6 +114,8 @@ export function CoachResultsForm({
         : "",
     );
     if (selected.length && !errors.size) {
+      confirmation.reset();
+      savedSlots.reset();
       setFailure([]);
       setReview(selected);
     }
@@ -113,7 +126,7 @@ export function CoachResultsForm({
       className="score-result-entry"
       aria-labelledby="result-entry-title"
     >
-      {!confirmation.isPending && (
+      {!confirmation.isPending && (!review || !acknowledged) && (
         <button type="button" className="text-link" onClick={back}>
           <ArrowLeft size={15} aria-hidden="true" /> Score slots
         </button>
@@ -128,12 +141,16 @@ export function CoachResultsForm({
       </h2>
       {review ? (
         <>
-          <p className="event-hint result-entry-hint">
-            Check these against the posted results before confirming.
-          </p>
+          {!acknowledged && (
+            <p className="event-hint result-entry-hint">
+              Check these against the posted results before confirming.
+            </p>
+          )}
           <ul
             className="entry-roster-list entry-slot-list"
-            aria-label="Results to confirm"
+            aria-label={
+              acknowledged ? "Submitted results" : "Results to confirm"
+            }
           >
             {review.map(({ slot, name, input }) => (
               <li key={slot.id}>
@@ -153,32 +170,60 @@ export function CoachResultsForm({
               {processed} of {review.length} attempted
             </p>
           )}
-          {confirmation.isError && (
-            <p className="identity-error event-message" role="alert">
-              The grid couldn’t refresh. Return to score slots to check the
-              results.
-            </p>
+          {acknowledged ? (
+            <>
+              <p className="event-hint event-message" role="status">
+                {confirmationSummary(acknowledged)}
+                {savedSlots.isPaused && " Reconnect to load score slots."}
+                {savedSlots.isPending &&
+                  !savedSlots.isPaused &&
+                  " Loading score slots…"}
+              </p>
+              {savedSlots.isError && (
+                <>
+                  <p className="identity-error event-message" role="alert">
+                    The score slots couldn’t load.
+                  </p>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => savedSlots.mutate(acknowledged)}
+                  >
+                    Reload score slots
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {confirmation.isError && (
+                <p className="identity-error event-message" role="alert">
+                  Confirmation was interrupted. Check the saved scores in Score
+                  slots.
+                </p>
+              )}
+              <div className="event-actions result-entry-actions">
+                <button
+                  className="button button-primary"
+                  type="button"
+                  disabled={confirmation.isPending}
+                  onClick={() => confirmation.mutate(review)}
+                >
+                  {confirmation.isPending
+                    ? "Confirming…"
+                    : `Confirm ${review.length} ${review.length === 1 ? "result" : "results"}`}
+                </button>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={confirmation.isPending}
+                  onClick={() => setReview(null)}
+                >
+                  Edit results
+                </button>
+              </div>
+            </>
           )}
-          <div className="event-actions result-entry-actions">
-            <button
-              className="button button-primary"
-              type="button"
-              disabled={confirmation.isPending}
-              onClick={() => confirmation.mutate(review)}
-            >
-              {confirmation.isPending
-                ? "Confirming…"
-                : `Confirm ${review.length} ${review.length === 1 ? "result" : "results"}`}
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={confirmation.isPending}
-              onClick={() => setReview(null)}
-            >
-              Edit results
-            </button>
-          </div>
         </>
       ) : (
         <form onSubmit={reviewRows} noValidate>

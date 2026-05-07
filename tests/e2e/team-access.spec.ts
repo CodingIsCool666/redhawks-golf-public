@@ -482,15 +482,38 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(page.getByRole("link", { name: /Pecan Run/ })).toHaveCount(1);
 
     await page.getByRole("link", { name: "Log a round" }).click();
-    await page
-      .getByRole("combobox", { name: "Course", exact: true })
-      .selectOption("$other");
-    await page.getByLabel("Course name").fill("Juniper Nine");
-    await page
-      .getByRole("combobox", { name: "Holes played" })
-      .selectOption("back9");
-    await page.getByRole("radio", { name: "Hole by hole" }).check();
-    await page.getByLabel("Pars in hole order").fill("4 5 3 4 4 5 3 4 4");
+    const date = page.getByLabel("Date played");
+    const course = page.getByRole("combobox", { name: "Course", exact: true });
+    const courseName = page.getByLabel("Course name");
+    const holes = page.getByRole("combobox", { name: "Holes played" });
+    const detailed = page.getByRole("radio", { name: "Hole by hole" });
+    const pars = page.getByLabel("Pars in hole order");
+    await date.fill("2026-08-16");
+    await course.selectOption("$other");
+    await courseName.fill("Juniper Nine");
+    await holes.selectOption("back9");
+    await detailed.check();
+    await pars.fill("4 5 3 4 4 5 3 4 4");
+
+    await page.context().setOffline(true);
+    try {
+      await expect(
+        page.getByText("Reconnect to continue setting up this round."),
+      ).toBeVisible();
+      await expect(courseName).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Continue to score" }),
+      ).toHaveCount(0);
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await expect(date).toHaveValue("2026-08-16");
+    await expect(course).toHaveValue("$other");
+    await expect(courseName).toHaveValue("Juniper Nine");
+    await expect(holes).toHaveValue("back9");
+    await expect(detailed).toBeChecked();
+    await expect(pars).toHaveValue("4 5 3 4 4 5 3 4 4");
+
     await page.getByRole("button", { name: "Continue to score" }).click();
     await expect(page.getByRole("heading", { name: "Hole 10" })).toBeVisible();
     await page

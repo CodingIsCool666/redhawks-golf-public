@@ -369,7 +369,7 @@ export function CoachRankingPreview({
           aria-label="Publication status"
         >
           <strong>Last published</strong>
-          {latest.isPending ? (
+          {latest.isPending || settingsBusy ? (
             <span role="status">Checking…</span>
           ) : latest.isError ? (
             <span>

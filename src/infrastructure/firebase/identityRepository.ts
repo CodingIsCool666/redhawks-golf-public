@@ -100,18 +100,20 @@ export function createIdentityRepository(db: Firestore): IdentityRepository {
     watchMember: (uid, receive) => watch("members", uid, memberSchema, receive),
     watchRequest: (uid, receive) =>
       watch("joinRequests", uid, joinRequestSchema, receive),
-    async getTeamContext() {
-      const team = readIdentity(await getDocFromServer(teamRef), teamSchema);
-      if (!team) throw new IdentityConflict();
-      const season = team.activeSeasonId
-        ? readIdentity(
-            await getDocFromServer(recordRef("seasons", team.activeSeasonId)),
-            seasonSchema,
-          )
-        : null;
-      if (team.activeSeasonId && season?.status !== "active")
-        throw new IdentityConflict();
-      return { team, season };
+    getTeamContext() {
+      return runTransaction(db, async (transaction) => {
+        const team = readIdentity(await transaction.get(teamRef), teamSchema);
+        if (!team) throw new IdentityConflict();
+        const season = team.activeSeasonId
+          ? readIdentity(
+              await transaction.get(recordRef("seasons", team.activeSeasonId)),
+              seasonSchema,
+            )
+          : null;
+        if (team.activeSeasonId && season?.status !== "active")
+          throw new IdentityConflict();
+        return { team, season };
+      });
     },
     listRequests: (cursor) =>
       listPage("joinRequests", cursor, joinRequestSchema),

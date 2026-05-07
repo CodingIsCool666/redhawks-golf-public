@@ -88,6 +88,27 @@ function requireVersion(
   }
 }
 
+function readOfficialSlot(
+  id: string,
+  data: unknown,
+  round: GolfEventRound,
+  kind: OfficialRound["kind"],
+) {
+  const slot = firestoreRound(id, data);
+  if (
+    slot.recordState !== "active" ||
+    slot.kind !== kind ||
+    slot.eventId !== round.eventId ||
+    slot.eventRoundId !== round.id ||
+    slot.seasonId !== round.seasonId
+  )
+    throw new GolfRepositoryError(
+      "invalid-record",
+      "The score slot couldn’t be matched to the saved round.",
+    );
+  return slot;
+}
+
 export function createEventRepository(
   db: Firestore,
   teamId: string,
@@ -468,6 +489,22 @@ export function createEventRepository(
       });
     },
 
+    getOfficialSlots(round, kind, playerIds) {
+      const players = expectedPlayerIdsSchema.parse(playerIds);
+      return runTransaction(db, async (transaction) => {
+        const saved = await Promise.all(
+          players.map((playerId) =>
+            transaction.get(
+              doc(slots, officialRoundId(round.eventId, round.id, playerId)),
+            ),
+          ),
+        );
+        return saved.map((snapshot) =>
+          readOfficialSlot(snapshot.id, snapshot.data(), round, kind),
+        );
+      });
+    },
+
     async listOfficialSlots(round, kind) {
       const page = await getDocsFromServer(
         query(
@@ -484,18 +521,9 @@ export function createEventRepository(
       let invalidCount = 0;
       for (const snapshot of page.docs) {
         try {
-          const slot = firestoreRound(snapshot.id, snapshot.data());
-          if (
-            slot.recordState !== "active" ||
-            slot.kind !== kind ||
-            slot.eventId !== round.eventId ||
-            slot.eventRoundId !== round.id ||
-            slot.seasonId !== round.seasonId
-          ) {
-            invalidCount += 1;
-          } else {
-            records.push(slot);
-          }
+          records.push(
+            readOfficialSlot(snapshot.id, snapshot.data(), round, kind),
+          );
         } catch {
           invalidCount += 1;
         }
