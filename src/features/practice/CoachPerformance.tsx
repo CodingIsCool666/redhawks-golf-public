@@ -265,7 +265,12 @@ export function CoachPerformance({
                   </select>
                 </label>
               </div>
-              <div className="coach-practice-table">
+              <div
+                className="coach-practice-table"
+                role="region"
+                aria-label="Player comparison table"
+                tabIndex={0}
+              >
                 <table>
                   <caption className="sr-only">
                     Performance for {length}-hole {kind} rounds

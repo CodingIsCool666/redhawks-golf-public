@@ -108,4 +108,24 @@ test("coach compares player-weighted averages and opens filtered profiles", asyn
   await expect(
     entrantRow.getByRole("cell", { name: "—", exact: true }).first(),
   ).toBeVisible();
+
+  await page.setViewportSize({ width: 206, height: 780 });
+  await period.selectOption("season");
+  const comparisonTable = workspace.getByRole("region", {
+    name: "Player comparison table",
+  });
+  await comparisonTable.focus();
+  await expect(comparisonTable).toBeFocused();
+  const horizontalOverflow = await comparisonTable.evaluate(
+    (element) => element.scrollWidth > element.clientWidth,
+  );
+  if (horizontalOverflow) {
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => comparisonTable.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(206);
 });

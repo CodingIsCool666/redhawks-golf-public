@@ -178,7 +178,7 @@ export function SampleScorecard({ role }: { role: "player" | "coach" }) {
       </Link>
       <PageHeading title={round.course} context="Practice round" />
       <section className="panel detail-panel" aria-label="Round scorecard">
-        <div className="scorecard-summary">
+        <div className="preview-scorecard-summary">
           <div className="min-w-0">
             <h2>{round.segment}</h2>
             <p className="muted">

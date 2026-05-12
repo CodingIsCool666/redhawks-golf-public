@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { practiceId } from "../fixtures/golf";
 
 async function openPlayerStats(page: Page) {
   const password = process.env.REDHAWKS_E2E_PASSWORD;
@@ -99,6 +100,41 @@ test("player stats filter every measure and expose chart values in a table", asy
   await roundType.selectOption("qualifier");
   await expect(page.getByText("No 9-hole rounds in this view.")).toBeVisible();
   await expect(summary).toHaveCount(0);
+
+  await page.setViewportSize({ width: 206, height: 780 });
+  await roundType.selectOption("practice");
+  await page.getByRole("button", { name: "18 holes", exact: true }).click();
+  await expect(summary.getByText("79.0", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(206);
+});
+
+test("a saved scorecard shows the total above the hole scores on narrow screens", async ({
+  page,
+}, testInfo) => {
+  await openPlayerStats(page);
+  await expect(page.getByRole("heading", { name: "My stats" })).toBeVisible();
+  await page.goto("/player/rounds/" + practiceId(107));
+  const total = page.getByText("76", { exact: true });
+  const holes = page.getByRole("table", { name: "Hole scores" });
+
+  for (const width of [206, 320, 402]) {
+    await page.setViewportSize({ width, height: 874 });
+    await expect(total).toBeVisible();
+    await expect(holes.getByRole("rowheader", { name: "18" })).toBeVisible();
+    const [score, table] = await Promise.all([
+      total.boundingBox(),
+      holes.boundingBox(),
+    ]);
+    if (!score || !table) throw new Error("The saved scorecard is missing.");
+    expect(score.y + score.height).toBeLessThan(table.y);
+    expect(table.x + table.width).toBeLessThanOrEqual(width);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.screenshot({ path: testInfo.outputPath("saved-scorecard.png") });
 });
 
 test.describe("optional trend chart", () => {
