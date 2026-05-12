@@ -442,7 +442,7 @@
 
 .practice-scorecard :is(th, td) {
   border-bottom: 1px solid var(--line);
-  padding: 7px 4px;
+  padding: 7px clamp(2px, 1vw, 4px);
 }
 
 .practice-scorecard th:first-child {
@@ -452,6 +452,7 @@
 .practice-scorecard thead {
   color: var(--muted);
   font-size: 0.84rem;
+  overflow-wrap: anywhere;
 }
 
 .recorded-stats > div {
@@ -521,6 +522,8 @@
 }
 
 .scoring-kind select {
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 7px 9px;
   border: 1px solid #b7bcb6;
@@ -806,8 +809,14 @@
 }
 
 .coach-practice-table {
+  overflow-x: auto;
   border-block: 1px solid var(--line);
   background: var(--surface);
+}
+
+.coach-practice-table:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .coach-team-averages {
@@ -995,7 +1004,7 @@
 
   .stats-toolbar-period {
     display: grid;
-    grid-template-columns: minmax(152px, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(152px, 100%), 1fr));
     gap: 8px 12px;
   }
 

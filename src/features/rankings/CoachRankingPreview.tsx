@@ -806,7 +806,12 @@ function PreviewResults({
         </p>
       )}
       {ranking.entries.length > 0 && (
-        <div className="coach-practice-table ranking-table">
+        <div
+          className="coach-practice-table ranking-table"
+          role="region"
+          aria-label="Ranking preview table"
+          tabIndex={0}
+        >
           <table>
             <caption className="sr-only">Coach ranking preview</caption>
             <colgroup>

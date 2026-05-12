@@ -82,6 +82,24 @@ test("coach reviews missing ranking evidence and checks the proposed audience", 
   ).toBeVisible();
   await expect(acknowledgment).not.toBeChecked();
 
+  await page.setViewportSize({ width: 206, height: 780 });
+  await page.getByText("Manage ranking access", { exact: true }).click();
+  for (const name of ["Player visibility", "Proposed audience"]) {
+    const control = page.getByRole("combobox", { name, exact: true });
+    await expect(control).toBeVisible();
+    const bounds = await control.boundingBox();
+    if (!bounds) throw new Error(`The ${name} control is missing.`);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(206);
+  }
+  const rankingTable = standings.getByRole("region", {
+    name: "Ranking preview table",
+  });
+  await rankingTable.focus();
+  await expect(rankingTable).toBeFocused();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(206);
+
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto("/player/home");
   await page.getByLabel("Email", { exact: true }).fill("player@example.test");

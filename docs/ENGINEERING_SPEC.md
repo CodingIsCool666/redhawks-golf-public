@@ -149,6 +149,8 @@ Routes: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/join`, `/p
 
 Player bottom nav: Home, Rounds, Stats, Team, Practice. Coach sidebar: Overview, Players, Events/Rounds, Rankings, Practice, Settings (courses/seasons/members grouped). Responsive phone coach nav may use menu, not horizontal overflow. One primary action per screen. No routine notifications in V1; pending work visible within app.
 
+Saved scorecards show total strokes and the relation to par when available above the hole table. Stats filters reflow as available width shrinks. When the coach comparison or ranking table needs more room, the table scrolls within the page and supports keyboard focus.
+
 ## 4. Identity, membership and privacy
 
 Use Firebase Auth verified email/password, password reset, sign-out, resend cooldown and email verification refresh (`reload` and refresh token). Never store passwords. Email identity in Auth only unless school specifically approves additional storage. Collect display name, UID, team group only; no phone, DOB, address, photos, location, health or private coaching notes in V1. School approves how minors enroll. No anonymous auth. A project admin bootstraps team and first coach using approved console/admin script after verifying identity; no ordinary client can grant coach. Additional coach roles require technical admin. A coach cannot revoke or change another coach via ordinary player-management UI. Do not use client-editable custom claims as authorization; membership document is authoritative. Admin SDK bypasses rules; restrict credentials and scripts.

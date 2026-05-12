@@ -347,7 +347,7 @@ h2 {
 }
 
 .featured-top,
-.scorecard-summary {
+.preview-scorecard-summary {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -519,16 +519,16 @@ h2 {
   max-width: 690px;
 }
 
-.scorecard-summary {
+.preview-scorecard-summary {
   align-items: center;
   padding: 18px 22px;
 }
 
-.scorecard-summary h2 {
+.preview-scorecard-summary h2 {
   margin-bottom: 4px;
 }
 
-.scorecard-summary p {
+.preview-scorecard-summary p {
   font-size: 0.85rem;
 }
 
