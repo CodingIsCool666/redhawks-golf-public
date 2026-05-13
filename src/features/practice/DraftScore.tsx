@@ -501,7 +501,7 @@ function RoundScoreEditor({
         )}
         {draft.syncState === "editing"
           ? draftSaveLabels[status]
-          : syncLabel(draft)}
+          : syncLabel(draft, canSync)}
       </p>
       {failure && (
         <p className="identity-error" role="alert">
@@ -681,8 +681,8 @@ function RoundScoreEditor({
   );
 }
 
-function syncLabel(draft: RoundDraft) {
-  if (draft.syncState === "syncing")
+function syncLabel(draft: RoundDraft, canSync: boolean) {
+  if (draft.syncState === "syncing" && canSync)
     return draft.kind === "practice"
       ? "Sending round to the team…"
       : "Sending scorecard to the team…";
