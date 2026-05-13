@@ -521,6 +521,8 @@ During M3, a player whose membership was confirmed in the running tab can edit a
 
 If revalidation interrupts a new round setup, retain the entered values in the open view’s memory. Hide the form and pause course reads until the player regains confirmed access to the same season. See ADR-056.
 
+When a player reopens an interrupted send without confirmed team access, show that the round is saved on this device and waiting to sync. The saved draft stays eligible for foreground reconciliation once access returns and the lease expires.
+
 After an offline reload, the current verified Firebase Auth session can open an existing draft under its own UID and team. The app shows the local workspace until Firestore confirms membership. A confirmed missing or revoked membership closes local access. The app stores the draft and uses Firebase Auth's session state for identity. See ADR-044.
 
 The standalone emulator app can restore its Firebase Auth session from IndexedDB. Ordinary tabs use session storage. A player with saved drafts can open Rounds, stay signed in, or explicitly discard local drafts and sign out. Confirmed revocation clears that account's device drafts under the default cleanup policy. The school approves the policy before real student data use. See ADR-045 and ADR-046.
