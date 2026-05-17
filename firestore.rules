@@ -26,6 +26,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/teams/$(teamId)/joinRequests/$(uid);
     }
 
+    function provisionedTeam(teamId) {
+      return exists(/databases/$(database)/documents/teams/$(teamId));
+    }
+
     function activeAs(teamId, roles) {
       let member = get(memberPath(teamId, request.auth.uid));
       return member != null && member.data.uid == request.auth.uid
@@ -478,8 +482,10 @@ service cloud.firestore {
 
     function correctionSeason(teamId, seasonId, playedOn) {
       let season = get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(seasonId));
+      let team = season != null && season.data.status == 'active'
+        ? get(/databases/$(database)/documents/teams/$(teamId)) : null;
       return season != null
-        && (season.data.status == 'archived' || activeSeason(teamId, seasonId, null))
+        && (season.data.status == 'archived' || (team != null && team.data.activeSeasonId == seasonId))
         && playedOn is string && playedOn.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && calendarDate(playedOn) && playedOn >= season.data.startsOn && playedOn <= season.data.endsOn;
     }
@@ -1437,7 +1443,8 @@ service cloud.firestore {
         allow get: if (verified() && self(uid)) || coach(teamId);
         allow list: if coach(teamId) && bounded();
 
-        allow create: if verified() && self(uid) && !exists(memberPath(teamId, uid))
+        allow create: if verified() && self(uid) && provisionedTeam(teamId)
+          && !exists(memberPath(teamId, uid))
           && validRequest(request.resource.data, uid) && createdNow(request.resource.data)
           && request.resource.data.status == 'pending' && playerDecision(request.resource.data);
 
@@ -1447,7 +1454,7 @@ service cloud.firestore {
             (resource.data.status == 'pending' && request.resource.data.status == 'cancelled'
               && changedOnly(['status', 'updatedAt']))
             || (resource.data.status in ['cancelled', 'reset'] && request.resource.data.status == 'pending'
-              && applicantCanApply(teamId, uid)
+              && provisionedTeam(teamId) && applicantCanApply(teamId, uid)
               && changedOnly(['status', 'updatedAt', 'displayName', 'decidedBy', 'decidedAt']))
           );
 

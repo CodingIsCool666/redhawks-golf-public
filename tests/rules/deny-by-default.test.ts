@@ -130,6 +130,83 @@ function client(uid: string, verified = true) {
 }
 
 describe("membership authorization", () => {
+  it("keeps user preferences private and rejects identity fields", async () => {
+    const uid = "fixture-profile-owner";
+    const owner = client(uid);
+    const coach = client("coach");
+    const profile = doc(owner, "users", uid);
+    const values = {
+      schemaVersion: 1,
+      displayName: "Sample Profile",
+      preferences: { defaultRoundType: "practice", defaultLength: 9 },
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    await assertFails(setDoc(profile, { ...values, role: "coach" }));
+    await assertSucceeds(setDoc(profile, values));
+    await assertSucceeds(
+      updateDoc(profile, {
+        "preferences.defaultLength": 18,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(profile, {
+        email: "profile@example.test",
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(profile, { createdBy: "coach", updatedAt: serverTimestamp() }),
+    );
+    await assertFails(getDocFromServer(doc(coach, "users", uid)));
+    await assertFails(getDocs(query(collection(coach, "users"), limit(25))));
+    expect(
+      (await getDocFromServer(profile)).get("preferences.defaultLength"),
+    ).toBe(18);
+  });
+
+  it("requires a provisioned team to open or reopen a join request", async () => {
+    if (!environment) throw new Error("Rules test setup failed.");
+    const uid = "fixture-unprovisioned-applicant";
+    const path = `teams/unprovisioned-fixture/joinRequests/${uid}`;
+    const applicant = client(uid);
+    const request = doc(applicant, path);
+    const pending = {
+      schemaVersion: 1,
+      uid,
+      displayName: "Sample Applicant",
+      status: "pending",
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      decidedBy: null,
+      decidedAt: null,
+    };
+
+    expect((await getDocFromServer(request)).exists()).toBe(false);
+    await assertFails(setDoc(request, pending));
+    await environment.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), path), pending),
+    );
+    await assertSucceeds(
+      updateDoc(request, { status: "cancelled", updatedAt: serverTimestamp() }),
+    );
+    await assertFails(
+      updateDoc(request, { status: "pending", updatedAt: serverTimestamp() }),
+    );
+    expect((await getDocFromServer(request)).get("status")).toBe("cancelled");
+
+    await createIdentityRepository(applicant).submitRequest(
+      uid,
+      "Sample Applicant",
+    );
+    const provisioned = doc(applicant, "teams/demo-team/joinRequests", uid);
+    expect((await getDocFromServer(provisioned)).get("status")).toBe("pending");
+  });
+
   it("allows verified self-service requests and requires exact fields", async () => {
     const uid = "applicant-only";
     const unverified = client(uid, false);
