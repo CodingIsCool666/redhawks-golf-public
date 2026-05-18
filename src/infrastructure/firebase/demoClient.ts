@@ -27,6 +27,7 @@ import { createEventRepository } from "./eventRepository";
 import { createOfficialRoundRepository } from "./officialRoundRepository";
 import { createPracticeRepository } from "./practiceRepository";
 import { createRankingPublicationStore } from "./rankingPublicationStore";
+import { createSeasonExportService } from "./seasonExport";
 import { demoTeamId } from "../../application/identity/repository";
 
 export function initializeDemoClient(environment: DemoEnvironment) {
@@ -86,5 +87,6 @@ export function initializeDemoServices(environment: DemoEnvironment) {
     events: createEventRepository(db, demoTeamId),
     official: createOfficialRoundRepository(db, demoTeamId),
     ranking: createRankingPublicationStore(db, demoTeamId),
+    seasonExport: createSeasonExportService(db, demoTeamId),
   };
 }

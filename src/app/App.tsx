@@ -3,6 +3,7 @@ import type { DrillAssignments } from "../application/golf/assignments";
 import type { DrillResults } from "../application/golf/drillResults";
 import type { DrillLibrary } from "../application/golf/drills";
 import type { RankingPublicationStore } from "../application/golf/rankingPublisher";
+import type { SeasonExportService } from "../application/golf/seasonExport";
 import type {
   CourseLibrary,
   EventRepository,
@@ -25,6 +26,7 @@ export function App({
   events,
   official,
   ranking,
+  seasonExport,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
@@ -36,6 +38,7 @@ export function App({
   events: EventRepository;
   official: OfficialRoundRepository;
   ranking: RankingPublicationStore;
+  seasonExport: SeasonExportService;
 }) {
   return (
     <Routes>
@@ -54,6 +57,7 @@ export function App({
             events={events}
             official={official}
             ranking={ranking}
+            seasonExport={seasonExport}
           />
         }
       />

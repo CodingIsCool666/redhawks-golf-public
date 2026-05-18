@@ -255,9 +255,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     });
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/player\/settings$/);
-    await expect(page.getByRole("status")).toHaveText(
-      "App files ready for offline use.",
-    );
+    await expect(
+      page.getByRole("region", { name: "Offline access" }).getByRole("status"),
+    ).toHaveText("App files ready for offline use.");
     if (installed) {
       await expect(
         page.getByText("You opened Redhawks Golf as an app."),

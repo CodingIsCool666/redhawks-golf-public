@@ -48,6 +48,91 @@
   color: var(--focus);
 }
 
+.settings-export,
+.settings-export-feedback {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.settings-export-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  min-inline-size: 0;
+}
+
+.settings-export-field {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.settings-export-field::after {
+  position: absolute;
+  inset-inline-end: 14px;
+  inset-block-end: 20px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+  content: "";
+}
+
+.settings-export-field label {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.settings-export-fields select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 8px;
+  padding-inline: 11px 33px;
+  border: 1px solid color-mix(in srgb, var(--muted) 72%, var(--surface));
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.settings-export-fields select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.settings-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.settings-export-actions .button,
+.settings-export-feedback .button {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 460px) {
+  .settings-export-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-export-actions .button {
+    flex: 1 0 100%;
+  }
+}
+
 .sign-in-install {
   margin-top: 10px;
   border-top: 1px solid var(--line);

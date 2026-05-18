@@ -12,6 +12,7 @@ import type { PlayerRankingReader } from "../../application/golf/playerRanking";
 import type { DrillAssignments } from "../../application/golf/assignments";
 import type { DrillLibrary } from "../../application/golf/drills";
 import type { DrillResults } from "../../application/golf/drillResults";
+import type { SeasonExportService } from "../../application/golf/seasonExport";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { localGolfDate } from "../../domain/golf/values";
@@ -28,6 +29,7 @@ import { practiceDraftKey } from "./practiceQueryKeys";
 import { useRoundSync } from "./useRoundSync";
 import { playerPracticePath } from "../drills/playerDrillPaths";
 import { DeviceSettings } from "../identity/DeviceSettings";
+import { SeasonExportPanel } from "../identity/SeasonExportPanel";
 import "./practice.css";
 
 const PlayerDrills = lazy(async () => ({
@@ -45,6 +47,7 @@ export function PracticeRoutes({
   official,
   events,
   ranking,
+  seasonExport,
   localOnly,
 }: {
   uid: string;
@@ -57,6 +60,7 @@ export function PracticeRoutes({
   official: OfficialRoundRepository;
   events: EventRepository;
   ranking: PlayerRankingReader;
+  seasonExport: SeasonExportService;
   localOnly: boolean;
 }) {
   const drafts = useMemo(() => practiceDrafts(uid), [uid]);
@@ -97,7 +101,22 @@ export function PracticeRoutes({
         </p>
       )}
       <Routes>
-        <Route path="settings" element={<DeviceSettings role="player" />} />
+        <Route
+          path="settings"
+          element={
+            <DeviceSettings
+              role="player"
+              dataExport={
+                <SeasonExportPanel
+                  uid={uid}
+                  role="player"
+                  connected={!localOnly}
+                  service={seasonExport}
+                />
+              }
+            />
+          }
+        />
         <Route
           path="practice/*"
           element={

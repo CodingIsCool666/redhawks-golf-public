@@ -47,6 +47,8 @@ import { ApplicantAccess } from "./ApplicantAccess";
 import { AccountForm, SignOutButton, VerifyEmail } from "./AuthScreens";
 import { CoachMembers } from "./CoachMembers";
 import { DeviceSettings } from "./DeviceSettings";
+import { SeasonExportPanel } from "./SeasonExportPanel";
+import type { SeasonExportService } from "../../application/golf/seasonExport";
 import { IdentityFrame } from "./IdentityFrame";
 import { PlayerSignOut } from "./PlayerSignOut";
 import { useIdentityRecord } from "./useIdentityRecord";
@@ -115,6 +117,7 @@ export function IdentityRoutes({
   events,
   official,
   ranking,
+  seasonExport,
 }: {
   auth: AuthService;
   repository: IdentityRepository;
@@ -126,6 +129,7 @@ export function IdentityRoutes({
   events: EventRepository;
   official: OfficialRoundRepository;
   ranking: RankingPublicationStore;
+  seasonExport: SeasonExportService;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -219,6 +223,7 @@ export function IdentityRoutes({
       events={events}
       official={official}
       ranking={ranking}
+      seasonExport={seasonExport}
     />
   );
 }
@@ -236,6 +241,7 @@ function VerifiedAccess({
   events,
   official,
   ranking,
+  seasonExport,
 }: {
   uid: string;
   returnTo: string | undefined;
@@ -249,6 +255,7 @@ function VerifiedAccess({
   events: EventRepository;
   official: OfficialRoundRepository;
   ranking: RankingPublicationStore;
+  seasonExport: SeasonExportService;
 }) {
   const { state, lastReady, hasConfirmation, retry } = useIdentityRecord(
     uid,
@@ -305,6 +312,7 @@ function VerifiedAccess({
         events={events}
         official={official}
         ranking={ranking}
+        seasonExport={seasonExport}
         localOnly={localOnly}
       />
     );
@@ -369,6 +377,7 @@ function AuthorizedWorkspace({
   events,
   official,
   ranking,
+  seasonExport,
   localOnly,
 }: {
   member: Pick<Member, "uid" | "role">;
@@ -383,6 +392,7 @@ function AuthorizedWorkspace({
   events: EventRepository;
   official: OfficialRoundRepository;
   ranking: RankingPublicationStore;
+  seasonExport: SeasonExportService;
   localOnly: boolean;
 }) {
   const [queryClient] = useState(
@@ -519,7 +529,23 @@ function AuthorizedWorkspace({
         <Routes>
           <Route
             path="/coach/settings"
-            element={isCoach ? <DeviceSettings role="coach" /> : denied()}
+            element={
+              isCoach ? (
+                <DeviceSettings
+                  role="coach"
+                  dataExport={
+                    <SeasonExportPanel
+                      uid={member.uid}
+                      role="coach"
+                      connected={!localOnly}
+                      service={seasonExport}
+                    />
+                  }
+                />
+              ) : (
+                denied()
+              )
+            }
           />
           <Route
             path="/player/*"
@@ -541,6 +567,7 @@ function AuthorizedWorkspace({
                     official={official}
                     events={events}
                     ranking={ranking}
+                    seasonExport={seasonExport}
                     localOnly={localOnly}
                   />
                 </Suspense>

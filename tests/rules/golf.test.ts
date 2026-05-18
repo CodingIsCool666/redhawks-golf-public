@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { deleteApp, initializeApp } from "firebase/app";
 import type { FirebaseApp } from "firebase/app";
 import {
@@ -24,7 +25,10 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { copyCourseSnapshot } from "../../src/domain/golf/course";
+import {
+  copyCourseSnapshot,
+  customPracticeSnapshot,
+} from "../../src/domain/golf/course";
 import { summarizeEventSlots } from "../../src/domain/golf/event";
 import { golfMetrics } from "../../src/domain/golf/metrics";
 import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
@@ -33,6 +37,7 @@ import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLib
 import { createEventRepository } from "../../src/infrastructure/firebase/eventRepository";
 import { createOfficialRoundRepository } from "../../src/infrastructure/firebase/officialRoundRepository";
 import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
+import { createSeasonExportService } from "../../src/infrastructure/firebase/seasonExport";
 import {
   fixtureDate,
   fixtureDetailed,
@@ -175,6 +180,124 @@ async function seedSlotRound(roundId: string, seasonId = fixtureSeason) {
   if (!round) throw new Error("Expected a round fixture.");
   return { db, events, round };
 }
+
+it("exports approved season records through separate player and coach scopes", async () => {
+  if (!environment) throw new Error("Rules emulator unavailable.");
+  const playerDb = dbFor(player);
+  const coachDb = dbFor(coach);
+  const length = 18;
+  const snapshot = fixtureSnapshot();
+  const first = {
+    ...fixtureSubmission(801, player, 70),
+    courseSnapshot: customPracticeSnapshot({
+      courseName: '=1+1, "North"',
+      teeLabel: null,
+      segmentKey: snapshot.segmentKey,
+      holeNumbers: snapshot.holeNumbers,
+      pars: snapshot.pars,
+    }),
+  };
+  const second = fixtureSubmission(802, other);
+  const signal = new AbortController().signal;
+  const owner = createSeasonExportService(playerDb, team);
+  const teamExport = createSeasonExportService(coachDb, team);
+  const playerAccount = { uid: player, role: "player" } as const;
+  const coachAccount = { uid: coach, role: "coach" } as const;
+  const season = { seasonId: fixtureSeason, kind: "practice", length } as const;
+  try {
+    await createPracticeRepository(playerDb, team, clock).savePractice(
+      player,
+      first,
+    );
+    await createPracticeRepository(dbFor(other), team, clock).savePractice(
+      other,
+      second,
+    );
+    expect(await owner.seasons(playerAccount, signal)).toEqual([
+      { id: fixtureSeason, name: "Fall" },
+      { id: "golf-archive", name: "Past" },
+    ]);
+    const csv = await owner.prepare(
+      playerAccount,
+      { ...season, format: "csv" },
+      signal,
+    );
+    expect(csv.recordCount).toBe(1);
+    expect(csv.content).toContain('"Text =1+1, ""North"""');
+    expect(csv.content).toContain(",70,-2,");
+    expect(csv.content).not.toContain(second.roundId);
+    expect(csv.content).not.toContain("Player ID");
+
+    const personal = await owner.prepare(
+      playerAccount,
+      { ...season, format: "json" },
+      signal,
+    );
+    expect(JSON.parse(personal.content)).toMatchObject({
+      audience: "player",
+      counts: { rounds: 1 },
+      collections: { rounds: [{ id: first.roundId, data: { strokes: 70 } }] },
+    });
+    await expect(
+      owner.prepare(
+        { uid: player, role: "coach" },
+        { ...season, format: "json" },
+        signal,
+      ),
+    ).rejects.toMatchObject({ code: "access" });
+    await expect(
+      owner.prepare(
+        { uid: other, role: "player" },
+        { ...season, format: "csv" },
+        signal,
+      ),
+    ).rejects.toMatchObject({ code: "permission-denied" });
+
+    const backup = await teamExport.prepare(
+      coachAccount,
+      { ...season, format: "json" },
+      signal,
+    );
+    const { checksum, ...packageData } = JSON.parse(backup.content) as Record<
+      string,
+      unknown
+    >;
+    expect(packageData).toMatchObject({
+      exportVersion: 1,
+      audience: "coach",
+      teamId: team,
+      seasonId: fixtureSeason,
+      counts: { rounds: 2 },
+      collections: {
+        rounds: expect.arrayContaining([
+          expect.objectContaining({
+            id: first.roundId,
+            data: expect.objectContaining({
+              courseSnapshot: expect.objectContaining({
+                courseName: '=1+1, "North"',
+              }),
+              createdAt: expect.stringMatching(/\.\d{9}Z$/),
+            }),
+          }),
+          expect.objectContaining({ id: second.roundId }),
+        ]),
+      },
+    });
+    expect(packageData).not.toHaveProperty("collections.roster");
+    expect(packageData).not.toHaveProperty("collections.members");
+    expect(checksum).toBe(
+      createHash("sha256").update(JSON.stringify(packageData)).digest("hex"),
+    );
+  } finally {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      const fixture = writeBatch(db);
+      fixture.delete(doc(db, "teams", team, "rounds", first.roundId));
+      fixture.delete(doc(db, "teams", team, "rounds", second.roundId));
+      await fixture.commit();
+    });
+  }
+});
 
 it("limits assigned-round access and protects coach results while players save detail", async () => {
   const id = "player-scorecard";
