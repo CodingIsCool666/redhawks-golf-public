@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { isStandaloneDisplay } from "../../infrastructure/browser/displayMode";
 import "./deviceSettings.css";
 
@@ -61,7 +61,13 @@ export function InstallHelp() {
   );
 }
 
-export function DeviceSettings({ role }: { role: "player" | "coach" }) {
+export function DeviceSettings({
+  role,
+  dataExport,
+}: {
+  role: "player" | "coach";
+  dataExport?: ReactNode;
+}) {
   const offlineSetup = useSyncExternalStore(
     watchOfflineSetup,
     readOfflineSetup,
@@ -88,6 +94,7 @@ export function DeviceSettings({ role }: { role: "player" | "coach" }) {
             : "Connect to the team to open the coaching workspace and use team data."}
         </p>
       </section>
+      {dataExport}
       <section
         className="panel device-settings-panel"
         aria-labelledby="install-heading"
