@@ -21,7 +21,8 @@
     "pretest:e2e": "npm run build",
     "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-redhawks-golf \"playwright test\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-redhawks-golf",
-    "seed:emulator": "node scripts/seed-emulator.mjs"
+    "seed:emulator": "node scripts/seed-emulator.mjs",
+    "restore:emulator": "node --experimental-transform-types scripts/restore-season.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
