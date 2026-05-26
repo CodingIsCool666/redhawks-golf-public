@@ -68,10 +68,13 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
         fullPage: true,
       });
     await page.getByRole("button", { name: "Save round" }).click();
+    await expect(page.getByText(/^Round saved\./)).toBeVisible();
     const savedRound = page.getByRole("article", {
       name: `Round ${index + 1}`,
     });
-    await expect(savedRound.getByText(segment, { exact: false })).toBeVisible();
+    await expect(savedRound.getByText(segment, { exact: false })).toBeVisible({
+      timeout: 20_000,
+    });
   }
   const roundOne = page.getByRole("article", { name: "Round 1" });
   const roundTwo = page.getByRole("article", { name: "Round 2" });

@@ -360,16 +360,20 @@ function EventSetup({
   const [roundEditor, setRoundEditor] = useState<GolfEventRound | "new" | null>(
     null,
   );
+  const [roundSaved, setRoundSaved] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const scheduleTitle = useRef<HTMLHeadingElement>(null);
+  const scheduleKey = [...eventsKey(uid), "rounds", event.id];
   const rounds = useInfiniteQuery({
-    queryKey: [...eventsKey(uid), "rounds", event.id],
+    queryKey: scheduleKey,
     queryFn: ({ pageParam }) => events.listRounds(event.id, pageParam),
     initialPageParam: null as EventRoundCursor | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const schedule = rounds.data?.pages.flatMap((page) => page.records) ?? [];
   const nextSequence = (schedule.at(-1)?.sequence ?? 0) + 1;
+  const waitingForSchedule =
+    roundSaved && (rounds.isFetching || rounds.isPaused || rounds.isError);
   const editable = active && event.status === "open";
   const refresh = () => client.invalidateQueries({ queryKey: eventsKey(uid) });
   function finishRename() {
@@ -400,7 +404,11 @@ function EventSetup({
           <button
             type="button"
             className="button button-primary"
-            onClick={() => setRoundEditor("new")}
+            disabled={waitingForSchedule}
+            onClick={() => {
+              setRoundSaved(false);
+              setRoundEditor("new");
+            }}
           >
             <Plus size={17} aria-hidden="true" /> Add round
           </button>
@@ -436,6 +444,14 @@ function EventSetup({
           >
             Round schedule
           </h2>
+          {roundSaved && (
+            <p className="event-hint" role="status">
+              Round saved.
+              {rounds.isPaused
+                ? " Reconnect to refresh the schedule."
+                : rounds.isFetching && " Refreshing the schedule…"}
+            </p>
+          )}
           {editable && roundEditor && (
             <EventRoundForm
               key={roundEditor === "new" ? "new" : roundEditor.id}
@@ -457,7 +473,15 @@ function EventSetup({
                   values,
                   roundEditor === "new" ? null : roundEditor.updatedAt,
                 );
-                await refresh();
+                setRoundSaved(true);
+                void client.invalidateQueries({
+                  queryKey: scheduleKey,
+                  exact: true,
+                });
+                void client.invalidateQueries({
+                  queryKey: [...eventsKey(uid), "setup", id],
+                  exact: true,
+                });
                 finishRound();
               }}
               cancel={finishRound}
@@ -522,7 +546,11 @@ function EventSetup({
                               <button
                                 type="button"
                                 className="text-link"
-                                onClick={() => setRoundEditor(round)}
+                                disabled={waitingForSchedule}
+                                onClick={() => {
+                                  setRoundSaved(false);
+                                  setRoundEditor(round);
+                                }}
                               >
                                 Edit round
                               </button>
