@@ -837,6 +837,9 @@ it("switches to the next season only with both pointers cleared", async () => {
     { kind: "season", seasonId: nextSeason },
     expected,
   );
+  expect(
+    (await getDocFromServer(doc(board.team, "seasons", season))).get("status"),
+  ).toBe("archived");
   await assertFails(getDocFromServer(viewerRefs.state));
   await assertFails(getDocFromServer(viewerRefs.audience("team")));
   expect((await getDocFromServer(board.pub)).exists()).toBe(true);

@@ -156,7 +156,15 @@ export function createRankingPublicationStore(
             const previous = seasonSchema.parse(
               timestampFields(old.data(), ["createdAt", "updatedAt"]),
             );
-            if (season.startsOn <= previous.endsOn) throw changedPublication();
+            if (
+              previous.status !== "active" ||
+              season.startsOn <= previous.endsOn
+            )
+              throw changedPublication();
+            transaction.update(old.ref, {
+              status: "archived",
+              updatedAt: serverTimestamp(),
+            });
           }
           seasonId = change.seasonId;
         }

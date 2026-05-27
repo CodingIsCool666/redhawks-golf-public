@@ -1,0 +1,169 @@
+.seasons-workspace {
+  display: grid;
+  gap: 22px;
+  max-width: 58rem;
+}
+
+.seasons-heading .seasons-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+
+.seasons-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.season-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.season-panel h2 {
+  font-size: 1.18rem;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+
+.season-current {
+  grid-column: 1 / -1;
+}
+
+.season-current-detail strong {
+  display: block;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.season-current-detail p,
+.season-panel > p:not([role="alert"]),
+.season-history p,
+.season-history span,
+.season-review dt {
+  color: var(--muted);
+}
+
+.season-form,
+.season-form label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.season-form label {
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.season-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.season-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--muted) 72%, var(--surface));
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.season-form input[type="date"] {
+  width: auto;
+  max-inline-size: 100%;
+  justify-self: stretch;
+}
+
+.season-form input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.season-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px 14px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+
+.season-review dd,
+.season-history strong {
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+
+.season-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.season-actions .button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.season-history {
+  display: grid;
+  gap: 10px;
+}
+
+.season-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.season-history :is(p, span) {
+  font-size: 0.9rem;
+}
+
+.season-confirmation {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--score-tint);
+  color: var(--focus);
+  font-weight: 650;
+}
+
+@media (max-width: 690px) {
+  .seasons-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 450px) {
+  .season-date-fields,
+  .season-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .season-review dd + dt {
+    margin-top: 6px;
+  }
+
+  .season-actions .button {
+    flex: 1 0 100%;
+  }
+}

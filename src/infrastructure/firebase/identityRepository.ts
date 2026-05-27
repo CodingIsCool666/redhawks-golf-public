@@ -14,17 +14,23 @@ import {
 } from "firebase/firestore";
 import type { Firestore } from "firebase/firestore";
 import type { z } from "zod";
-import { demoTeamId } from "../../application/identity/repository";
+import {
+  demoTeamId,
+  SeasonChangeError,
+} from "../../application/identity/repository";
 import { unpublishedRankingState } from "../../domain/golf/rankingPublication";
+import { documentIdSchema } from "../../domain/golf/values";
 import type {
   IdentityRead,
   IdentityRepository,
+  SeasonEntry,
 } from "../../application/identity/repository";
 import {
   displayNameSchema,
   joinRequestSchema,
   memberSchema,
   rosterSchema,
+  seasonInputSchema,
   seasonSchema,
   teamSchema,
 } from "../../domain/identity/schemas";
@@ -39,10 +45,38 @@ class IdentityConflict extends Error {
   }
 }
 
-export function createIdentityRepository(db: Firestore): IdentityRepository {
-  const teamRef = doc(db, "teams", demoTeamId);
+export function createIdentityRepository(
+  db: Firestore,
+  teamId = demoTeamId,
+): IdentityRepository {
+  const teamRef = doc(db, "teams", teamId);
   const recordRef = (collectionName: string, uid: string) =>
     doc(teamRef, collectionName, uid);
+
+  async function listSeasons() {
+    const entries: SeasonEntry[] = [];
+    const source = query(
+      collection(teamRef, "seasons"),
+      orderBy("startsOn", "desc"),
+      orderBy(documentId(), "desc"),
+      limit(pageSize),
+    );
+    let current = source;
+    while (true) {
+      const page = await getDocsFromServer(current);
+      if (page.metadata.hasPendingWrites)
+        throw new SeasonChangeError("conflict");
+      for (const season of page.docs) {
+        entries.push({
+          id: documentIdSchema.parse(season.id),
+          season: decodeIdentity(season.data(), seasonSchema),
+        });
+      }
+      const last = page.docs.at(-1);
+      if (!last || page.size < pageSize) return entries;
+      current = query(source, startAfter(last));
+    }
+  }
 
   function watch<T>(
     collectionName: string,
@@ -113,6 +147,80 @@ export function createIdentityRepository(db: Firestore): IdentityRepository {
         if (team.activeSeasonId && season?.status !== "active")
           throw new IdentityConflict();
         return { team, season };
+      });
+    },
+    listSeasons,
+    async startSeason({ uid, id, values, expectedActiveSeasonId }) {
+      const input = seasonInputSchema.parse(values);
+      const nextId = documentIdSchema.parse(id);
+      const newSeason = recordRef("seasons", nextId);
+      const coachUid = documentIdSchema.parse(uid);
+      const existingDates = await listSeasons();
+      if (
+        existingDates.some(
+          ({ id, season }) =>
+            id !== nextId &&
+            input.startsOn <= season.endsOn &&
+            input.endsOn >= season.startsOn,
+        )
+      ) {
+        throw new SeasonChangeError("overlap");
+      }
+      await runTransaction(db, async (transaction) => {
+        const [teamSnapshot, next] = await Promise.all([
+          transaction.get(teamRef),
+          transaction.get(newSeason),
+        ]);
+        const team = readIdentity(teamSnapshot, teamSchema);
+        const existing = readIdentity(next, seasonSchema);
+        if (
+          team?.activeSeasonId === nextId &&
+          existing?.status === "active" &&
+          existing.createdBy === coachUid &&
+          existing.name === input.name &&
+          existing.startsOn === input.startsOn &&
+          existing.endsOn === input.endsOn
+        )
+          return;
+        if (!team || team.activeSeasonId !== expectedActiveSeasonId || existing)
+          throw new SeasonChangeError("conflict");
+        const previousRef = team.activeSeasonId
+          ? recordRef("seasons", team.activeSeasonId)
+          : null;
+        if (previousRef) {
+          const previous = readIdentity(
+            await transaction.get(previousRef),
+            seasonSchema,
+          );
+          if (previous?.status !== "active")
+            throw new SeasonChangeError("conflict");
+          if (input.startsOn <= previous.endsOn)
+            throw new SeasonChangeError("overlap");
+          transaction.update(previousRef, {
+            status: "archived",
+            updatedAt: serverTimestamp(),
+          });
+          transaction.set(
+            recordRef("rankingState", previousRef.id),
+            unpublishedRankingState,
+          );
+        }
+        transaction.set(newSeason, {
+          ...input,
+          status: "active",
+          schemaVersion: 1,
+          createdBy: coachUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        transaction.update(teamRef, {
+          activeSeasonId: nextId,
+          updatedAt: serverTimestamp(),
+        });
+        transaction.set(
+          recordRef("rankingState", nextId),
+          unpublishedRankingState,
+        );
       });
     },
     listRequests: (cursor) =>

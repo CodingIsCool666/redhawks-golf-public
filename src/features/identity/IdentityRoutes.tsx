@@ -75,6 +75,9 @@ const CoachDrillLibrary = lazy(async () => ({
 const CoachAssignments = lazy(async () => ({
   default: (await import("../drills/CoachAssignments")).CoachAssignments,
 }));
+const CoachSeasons = lazy(async () => ({
+  default: (await import("./CoachSeasons")).CoachSeasons,
+}));
 const memberPaths = new Set([
   "/player/home",
   "/player/rounds",
@@ -89,6 +92,7 @@ const memberPaths = new Set([
   "/coach/members",
   "/coach/courses",
   "/coach/settings",
+  "/coach/settings/seasons",
 ]);
 
 function isMemberPath(path: unknown): path is string {
@@ -542,6 +546,18 @@ function AuthorizedWorkspace({
                     />
                   }
                 />
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/settings/seasons"
+            element={
+              isCoach ? (
+                <Suspense fallback={<p role="status">Opening seasons…</p>}>
+                  <CoachSeasons uid={member.uid} identity={repository} />
+                </Suspense>
               ) : (
                 denied()
               )

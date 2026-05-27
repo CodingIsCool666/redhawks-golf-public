@@ -10,6 +10,7 @@ import type { FirebaseApp } from "firebase/app";
 import {
   collection,
   connectFirestoreEmulator,
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
@@ -25,6 +26,9 @@ import {
 } from "firebase/firestore";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createIdentityRepository } from "../../src/infrastructure/firebase/identityRepository";
+import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
+import { unpublishedRankingState } from "../../src/domain/golf/rankingPublication";
+import { fixtureSeason, fixtureSubmission } from "../fixtures/golf";
 
 let environment: RulesTestEnvironment | undefined;
 const testApps: FirebaseApp[] = [];
@@ -386,6 +390,169 @@ describe("membership authorization", () => {
     await assertFails(getDocFromServer(doc(other, "teams/demo-team")));
     await assertFails(
       getDocs(query(collection(other, "teams/demo-team/members"), limit(25))),
+    );
+  });
+
+  it("links coach rollover to the calendar and denies writes into the archived season", async () => {
+    if (!environment) throw new Error("Rules test setup failed.");
+    const teamId = "season-lifecycle-fixture";
+    const coach = client("coach");
+    const uid = "fixture-season-player";
+    const player = client(uid);
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const admin = context.firestore();
+      const team = doc(admin, "teams", teamId);
+      const audit = {
+        schemaVersion: 1,
+        createdBy: "coach",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      const fixture = writeBatch(admin);
+      fixture.set(team, {
+        ...audit,
+        name: "Fictional Season Team",
+        timezone: "America/Chicago",
+        activeSeasonId: null,
+        rankingVisibility: "coachOnly",
+        activePolicyId: null,
+      });
+      fixture.set(doc(team, "members", "coach"), {
+        ...audit,
+        uid: "coach",
+        role: "coach",
+        status: "active",
+        group: "unassigned",
+        joinedAt: serverTimestamp(),
+        approvedBy: "coach",
+        revokedAt: null,
+        revokedBy: null,
+      });
+      await fixture.commit();
+    });
+    const coachRepository = createIdentityRepository(coach, teamId);
+    await createIdentityRepository(player, teamId).submitRequest(
+      uid,
+      "Sample Season Player",
+    );
+    await coachRepository.reviewRequest("coach", uid, "approved");
+    const team = doc(coach, "teams", teamId);
+    const fall = {
+      name: "Fictional Fall",
+      startsOn: "2026-08-20",
+      endsOn: "2026-11-30",
+    };
+    const spring = {
+      name: "Fictional Spring",
+      startsOn: "2026-12-01",
+      endsOn: "2027-03-31",
+    };
+    const nextId = "fixture-spring";
+    const seasonData = (values: typeof fall, createdBy: string) => ({
+      ...values,
+      schemaVersion: 1,
+      status: "active",
+      createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await assertFails(
+      setDoc(doc(team, "seasons", fixtureSeason), seasonData(fall, "coach")),
+    );
+    await coachRepository.startSeason({
+      uid: "coach",
+      id: fixtureSeason,
+      values: fall,
+      expectedActiveSeasonId: null,
+    });
+    const practice = fixtureSubmission(902, uid);
+    const clock = () => new Date("2026-09-25T18:00:00Z");
+    await createPracticeRepository(player, team.id, clock).savePractice(
+      uid,
+      practice,
+    );
+
+    const rollover = (
+      db: typeof coach,
+      actor: string,
+      startsOn: string,
+      archive: boolean,
+    ) => {
+      const root = doc(db, "teams", team.id);
+      const batch = writeBatch(db);
+      batch.set(
+        doc(root, "seasons", nextId),
+        seasonData({ ...spring, startsOn }, actor),
+      );
+      batch.update(root, {
+        activeSeasonId: nextId,
+        updatedAt: serverTimestamp(),
+      });
+      if (archive)
+        batch.update(doc(root, "seasons", fixtureSeason), {
+          status: "archived",
+          updatedAt: serverTimestamp(),
+        });
+      for (const id of [fixtureSeason, nextId])
+        batch.set(doc(root, "rankingState", id), unpublishedRankingState);
+      return batch.commit();
+    };
+    await assertFails(rollover(player, uid, spring.startsOn, true));
+    await assertFails(rollover(coach, "coach", spring.startsOn, false));
+    await assertFails(rollover(coach, "coach", "2026-11-30", true));
+    await assertFails(rollover(coach, "coach", "2026-12-32", true));
+
+    const change = {
+      uid: "coach",
+      id: nextId,
+      values: spring,
+      expectedActiveSeasonId: fixtureSeason,
+    };
+    await coachRepository.startSeason(change);
+    await coachRepository.startSeason(change);
+    expect(await coachRepository.getTeamContext()).toMatchObject({
+      team: { activeSeasonId: nextId },
+      season: spring,
+    });
+    const archived = doc(team, "seasons", fixtureSeason);
+    expect((await getDocFromServer(archived)).data()).toMatchObject({
+      ...fall,
+      status: "archived",
+    });
+    expect(
+      (await getDocFromServer(doc(team, "rankingState", fixtureSeason))).data(),
+    ).toEqual(unpublishedRankingState);
+    expect(
+      (await getDocFromServer(doc(team, "rankingState", nextId))).data(),
+    ).toEqual(unpublishedRankingState);
+    await assertFails(
+      updateDoc(archived, { status: "active", updatedAt: serverTimestamp() }),
+    );
+    await assertFails(deleteDoc(archived));
+
+    const oldScore = doc(player, "teams", team.id, "rounds", practice.roundId);
+    const saved = await assertSucceeds(getDocFromServer(oldScore));
+    await assertFails(
+      setDoc(
+        doc(
+          player,
+          "teams",
+          team.id,
+          "rounds",
+          fixtureSubmission(903, uid).roundId,
+        ),
+        {
+          ...saved.data(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          resultUpdatedAt: serverTimestamp(),
+          detailUpdatedAt: serverTimestamp(),
+        },
+      ),
+    );
+    expect((await getDocFromServer(oldScore)).get("result.grossScore")).toBe(
+      76,
     );
   });
 });

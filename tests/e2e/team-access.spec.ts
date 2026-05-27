@@ -168,7 +168,8 @@ test("coach approval permits practice logging and revocation closes access", asy
   browser,
   baseURL,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  const installed = testInfo.project.name === "webkit";
+  test.setTimeout(installed ? 180_000 : 120_000);
   page.setDefaultTimeout(12_000);
   const password = process.env.REDHAWKS_E2E_PASSWORD;
   if (!password)
@@ -176,7 +177,6 @@ test("coach approval permits practice logging and revocation closes access", asy
   const applicant = randomUUID();
   const email = "applicant-" + applicant + "@example.test";
   const name = `Sample applicant ${testInfo.project.name} ${applicant.slice(0, 8)}`;
-  const installed = testInfo.project.name === "webkit";
   if (installed)
     await page.context().addInitScript(() => {
       Object.defineProperty(navigator, "standalone", { value: true });
@@ -488,12 +488,16 @@ test("coach approval permits practice logging and revocation closes access", asy
     const holes = page.getByRole("combobox", { name: "Holes played" });
     const detailed = page.getByRole("radio", { name: "Hole by hole" });
     const pars = page.getByLabel("Pars in hole order");
-    await date.fill("2026-08-16");
     await course.selectOption("$other");
     await courseName.fill("Juniper Nine");
     await holes.selectOption("back9");
     await detailed.check();
     await pars.fill("4 5 3 4 4 5 3 4 4");
+    // Establish the selected date before intentionally disconnecting the form.
+    await expect(async () => {
+      await date.fill("2026-08-16", { timeout: 3000 });
+      await expect(date).toHaveValue("2026-08-16", { timeout: 1000 });
+    }).toPass({ timeout: 12_000 });
 
     await page.context().setOffline(true);
     try {

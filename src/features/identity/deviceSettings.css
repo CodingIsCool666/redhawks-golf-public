@@ -22,6 +22,25 @@
   margin-bottom: 5px;
 }
 
+.device-settings-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 12px clamp(17px, 4vw, 24px);
+  font-weight: 680;
+}
+
+.device-settings-nav:hover {
+  border-color: var(--muted);
+}
+
+.device-settings-nav > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
 .device-settings-panel {
   display: grid;
   gap: 10px;
