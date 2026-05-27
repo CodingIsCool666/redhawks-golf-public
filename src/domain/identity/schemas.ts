@@ -57,6 +57,22 @@ export const seasonSchema = z
   })
   .refine((season) => season.startsOn <= season.endsOn);
 
+export const seasonInputSchema = z
+  .strictObject({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine((name) => !/[\r\n\t]/.test(name)),
+    startsOn: z.iso.date(),
+    endsOn: z.iso.date(),
+  })
+  .refine((season) => season.startsOn <= season.endsOn, {
+    path: ["endsOn"],
+    message: "Choose an end date on or after the start date.",
+  });
+
 export const memberSchema = z
   .strictObject({
     ...audit,
@@ -100,6 +116,7 @@ export const joinRequestSchema = z
 
 export type Team = z.infer<typeof teamSchema>;
 export type Season = z.infer<typeof seasonSchema>;
+export type SeasonInput = z.infer<typeof seasonInputSchema>;
 export type Member = z.infer<typeof memberSchema>;
 export type RosterEntry = z.infer<typeof rosterSchema>;
 export type JoinRequest = z.infer<typeof joinRequestSchema>;

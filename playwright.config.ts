@@ -3,7 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const baseURL = "http://127.0.0.1:4173";
 const rankingFlow = "**/ranking-flow.spec.ts";
 const assignmentFlow = "**/drill-assignment.spec.ts";
-const sharedTeamFlows = [rankingFlow, assignmentFlow];
+const seasonFlow = "**/season-rollover.spec.ts";
+const sharedTeamFlows = [rankingFlow, assignmentFlow, seasonFlow];
 const desktop = {
   ...devices["Desktop Chrome"],
   viewport: { width: 1440, height: 900 },
@@ -59,6 +60,18 @@ export default defineConfig({
       use: phone,
       testMatch: rankingFlow,
       dependencies: ["ranking-chromium"],
+    },
+    {
+      name: "season-chromium",
+      use: desktop,
+      testMatch: seasonFlow,
+      dependencies: ["ranking-webkit"],
+    },
+    {
+      name: "season-webkit",
+      use: phone,
+      testMatch: seasonFlow,
+      dependencies: ["season-chromium"],
     },
   ],
   webServer: {

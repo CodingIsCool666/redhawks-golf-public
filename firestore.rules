@@ -832,10 +832,34 @@ service cloud.firestore {
     }
 
     function advancesSeason(teamId, before, after) {
-      let next = get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(after));
+      let next = getAfter(/databases/$(database)/documents/teams/$(teamId)/seasons/$(after));
       let previous = before == null ? null : get(/databases/$(database)/documents/teams/$(teamId)/seasons/$(before));
       return golfId(after) && next != null && next.data.status == 'active'
         && (before == null || (previous != null && next.data.startsOn > previous.data.endsOn));
+    }
+
+    function createsActiveSeason(teamId, seasonId, season) {
+      let before = get(rankingTeamPath(teamId));
+      let after = getAfter(rankingTeamPath(teamId));
+      let previous = before == null || before.data.activeSeasonId == null ? null
+        : getAfter(/databases/$(database)/documents/teams/$(teamId)/seasons/$(before.data.activeSeasonId));
+      return golfId(seasonId) && exact(season, ['schemaVersion', 'createdAt', 'createdBy', 'updatedAt',
+          'name', 'startsOn', 'endsOn', 'status'])
+        && createdNow(season) && season.status == 'active' && golfText(season.name, 120)
+        && validLocalDate(season.startsOn) && validLocalDate(season.endsOn) && season.startsOn <= season.endsOn
+        && before != null && after != null && before.data.activeSeasonId != seasonId
+        && after.data.activeSeasonId == seasonId && after.data.updatedAt == request.time
+        && (before.data.activeSeasonId == null
+          || (previous != null && previous.data.status == 'archived' && previous.data.updatedAt == request.time));
+    }
+
+    function archivesPreviousSeason(teamId, seasonId, before, after) {
+      let oldTeam = get(rankingTeamPath(teamId));
+      let newTeam = getAfter(rankingTeamPath(teamId));
+      return before.status == 'active' && after.status == 'archived' && writtenNow(after)
+        && changedOnly(['status', 'updatedAt'])
+        && oldTeam != null && oldTeam.data.activeSeasonId == seasonId
+        && newTeam != null && newTeam.data.activeSeasonId != seasonId && newTeam.data.updatedAt == request.time;
     }
 
     function changesRankingSettings(teamId, before, after) {
@@ -955,7 +979,7 @@ service cloud.firestore {
         && value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
     }
 
-    function assignmentDate(value) {
+    function validLocalDate(value) {
       return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && calendarDate(value);
     }
 
@@ -964,8 +988,8 @@ service cloud.firestore {
           'targetSuccesses', 'targetStrokes', 'startsOn', 'dueOn'])
         && golfId(t.seasonId) && golfId(t.drillId) && golfId(t.versionId)
         && golfText(t.title, 120) && intBetween(t.requiredSessions, 1, 50)
-        && assignmentDate(t.startsOn)
-        && (t.dueOn == null || (assignmentDate(t.dueOn) && t.startsOn <= t.dueOn));
+        && validLocalDate(t.startsOn)
+        && (t.dueOn == null || (validLocalDate(t.dueOn) && t.startsOn <= t.dueOn));
     }
 
     function assignmentTargetMatches(t, v) {
@@ -1120,7 +1144,7 @@ service cloud.firestore {
         && d.recordState == 'active' && d.playerId == request.auth.uid && d.createdBy == d.playerId
         && golfId(d.seasonId) && golfId(d.drillId) && golfId(d.versionId)
         && (d.assignmentId == null || golfUuid(d.assignmentId))
-        && assignmentDate(d.performedOn) && d.revision is int && d.revision > 0
+        && validLocalDate(d.performedOn) && d.revision is int && d.revision > 0
         && (d.notes == null || (validDrillText(d.notes) && d.notes.size() <= 500));
     }
 
@@ -1312,6 +1336,8 @@ service cloud.firestore {
       match /seasons/{seasonId} {
         allow get: if active(teamId);
         allow list: if active(teamId) && bounded();
+        allow create: if coach(teamId) && createsActiveSeason(teamId, seasonId, request.resource.data);
+        allow update: if coach(teamId) && archivesPreviousSeason(teamId, seasonId, resource.data, request.resource.data);
       }
 
       match /courses/{courseId} {

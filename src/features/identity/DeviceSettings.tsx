@@ -1,4 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { isStandaloneDisplay } from "../../infrastructure/browser/displayMode";
 import "./deviceSettings.css";
 
@@ -76,6 +78,15 @@ export function DeviceSettings({
   return (
     <div className="device-settings">
       <h1>Settings</h1>
+      {role === "coach" && (
+        <Link
+          to="/coach/settings/seasons"
+          className="panel device-settings-nav"
+        >
+          <span>Manage seasons</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      )}
       <section
         className="panel device-settings-panel"
         aria-labelledby="offline-heading"

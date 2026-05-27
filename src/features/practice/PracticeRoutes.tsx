@@ -79,10 +79,12 @@ export function PracticeRoutes({
     if (
       !localOnly &&
       (teamView === "/player/home" ||
+        teamView === "/player/rounds" ||
+        teamView === "/player/stats" ||
         teamView === "/player/team" ||
         teamView === playerPracticePath)
     )
-      void refreshTeam();
+      void refreshTeam({ cancelRefetch: false });
   }, [teamView, localOnly, refreshTeam]);
   const confirmedSeason =
     access.data?.team.activeSeasonId && access.data.season

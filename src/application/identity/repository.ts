@@ -3,6 +3,7 @@ import type {
   Member,
   RosterEntry,
   Season,
+  SeasonInput,
   Team,
 } from "../../domain/identity/schemas";
 
@@ -12,6 +13,18 @@ export type IdentityRead<T> =
   { status: "ready"; value: T | null } | { status: "unavailable" };
 
 export type IdentityPage<T> = { entries: T[]; nextCursor: string | null };
+export type SeasonEntry = { id: string; season: Season };
+
+export class SeasonChangeError extends Error {
+  constructor(readonly code: "overlap" | "conflict") {
+    super(
+      code === "overlap"
+        ? "Choose dates after the current season that fit the team calendar."
+        : "The active season changed. Reload the calendar and review the dates.",
+    );
+    this.name = "SeasonChangeError";
+  }
+}
 
 export interface IdentityRepository {
   watchMember(
@@ -23,6 +36,13 @@ export interface IdentityRepository {
     receive: (result: IdentityRead<JoinRequest>) => void,
   ): () => void;
   getTeamContext(): Promise<{ team: Team; season: Season | null }>;
+  listSeasons(): Promise<SeasonEntry[]>;
+  startSeason(input: {
+    uid: string;
+    id: string;
+    values: SeasonInput;
+    expectedActiveSeasonId: string | null;
+  }): Promise<void>;
   listRequests(cursor: string | null): Promise<IdentityPage<JoinRequest>>;
   listRoster(cursor: string | null): Promise<IdentityPage<RosterEntry>>;
   getRosterEntry(uid: string): Promise<RosterEntry | null>;
