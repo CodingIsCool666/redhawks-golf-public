@@ -50,7 +50,7 @@ import {
 import { decodeIdentity, readIdentity } from "./identityConverters";
 import { timestampFields } from "./timestamps";
 
-const pageSize = 25;
+const pageSize = 50;
 const auditTimes = ["createdAt", "updatedAt"] as const;
 const roundKinds: ActiveRound["kind"][] = [
   "practice",
