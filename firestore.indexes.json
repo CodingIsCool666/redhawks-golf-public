@@ -172,6 +172,7 @@
       "indexes": []
     },
     { "collectionGroup": "rounds", "fieldPath": "detail", "indexes": [] },
+    { "collectionGroup": "rounds", "fieldPath": "result", "indexes": [] },
     {
       "collectionGroup": "corrections",
       "fieldPath": "oldSnapshot",

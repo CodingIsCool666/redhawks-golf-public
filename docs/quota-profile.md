@@ -1,0 +1,43 @@
+# Release quota and cache profile
+
+Measured on 2026-12-07 with the local Firestore emulator under `demo-redhawks-quota`. The fixture had 25 fictional players, 1,600 practice rounds, 400 official slots and 16 locked events. It included nine-hole totals and full 18-hole scorecards. The app adapters ran under authenticated player and coach roles with the checked-in Rules. The fixture represents one score-heavy season. Drill activity, ranking publication writes and account onboarding were outside the measured fixture.
+
+## Measured operations
+
+Counts are documents returned by the real repository calls and their query pages and point reads. Payload sizes use JSON serialization of document paths and data as a transfer estimate. Times describe the local run. They vary with transport, cache state and the emulator host.
+
+| Operation | Documents | Query pages | Point reads | Empty query pages | Local time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Player first practice page | 25 | 1 | 0 | 0 | 0.55 s |
+| Player full practice history | 64 | 3 | 0 | 0 | 0.25 s |
+| Player tournament stats with event and round definitions | 30 | 1 | 20 | 0 | 0.29 s |
+| Coach first practice page | 25 | 1 | 0 | 0 | 0.10 s |
+| Coach all practice pages | 1,600 | 65 | 0 | 1 | 3.75 s |
+| Coach rankings calculation | 477 | 37 | 20 | 3 | 1.25 s |
+| Coach full CSV export | 2,035 | 43 | 35 | 3 | 7.12 s |
+| Coach full JSON export | 2,053 | 53 | 19 | 9 | 3.08 s |
+| Player saves one practice round | 3 | 0 | 3 | 0 | 0.16 s |
+
+The save wrote one canonical document. Rankings included all 25 players with zero missing slots. Both export formats preserved coverage with zero skipped records. CSV contained all 2,000 score rows and JSON contained 2,051 records including definitions. Both delivered about 4.3 MB of serialized document payload. The CSV and JSON files were generated locally.
+
+Bulk exports now read up to 50 documents per query. The same fixture took 83 CSV query pages and 93 JSON query pages at 25 documents per page. The 50-document pages saved 40 requests per export with the same returned documents. The CSV run took 7.12 seconds after a 10.66-second baseline. A separate trial of parallel event lookup took 10.46 seconds with the original page size. Full history traversal and exports account for the largest read volumes.
+
+## Spark usage estimate
+
+For a busy day, assume two visits per player that each load the first practice page and tournament stats. Add five full coach practice loads, four ranking calculations including publication checks, and one export of each format. That scenario returns about 16,700 documents. Including empty-query minimums, one dependent Rules read per request and one index read per query page brings the estimate to about 19,200 reads. Additional activity and reconnects will change the total. The same workload contributes roughly 1 GB of serialized document payload over 30 days. [Firestore read and transfer billing](https://firebase.google.com/docs/firestore/pricing)
+
+The current Firestore free allowance is 50,000 reads, 20,000 writes and 20,000 deletes per day, 1 GiB stored and 10 GiB outbound per month. Firebase Hosting separately provides 10 GB of content storage and 10 GB of transfer per month. Spark Auth allows 1,000 address verification emails and 150 password reset emails per day. Confirm these limits and measure actual usage against the engineering spec’s pilot thresholds before expanding the roster. [Firestore quotas](https://firebase.google.com/docs/firestore/quotas) · [Hosting quotas](https://firebase.google.com/docs/hosting/usage-quotas-pricing) · [Authentication limits](https://firebase.google.com/docs/auth/limits)
+
+## Storage and indexes
+
+The fixture estimates to 4.37 MiB of documents and 14.78 MiB of index entries. The `rounds.result` exemption accounts for about 5.37 MiB of index savings on this fixture. The estimate sums Firestore name, field, document and index sizes from the fixture with the checked-in exemptions. It covers the seeded season records. [Firestore storage calculations](https://firebase.google.com/docs/firestore/storage-size)
+
+Reviewed the 17 composite definitions and 22 field exemptions against the repository queries. The round composites cover team and owner histories and the coach event slot grid. Assignment release, drill history and progress queries keep their explicit indexes. The new season calendar uses the descending start-date index and its default document ID ordering. Season exports use those round composites, their dependent collections’ single-field indexes and equality queries. Result maps are read from the validated round after the lookup. [Firestore index definitions](https://firebase.google.com/docs/firestore/query-data/index-overview)
+
+The cloud check remains open. The emulator accepts compound queries without enforcing the deployed indexes. In a separately authorized fictional Firebase project, verify that the configured indexes are ready and exercise both roles’ round history, event scoring, drill and export queries before pilot. Record index scan and actual usage where available. [Firestore emulator differences](https://firebase.google.com/docs/emulator-suite/connect_firestore#how_the_cloud_firestore_emulator_differs_from_production)
+
+## Cache and install payload
+
+The build contained 46 same-origin precache entries. The static shell and worker totaled about 2.0 MB uncompressed and 0.65 MB with text assets gzip-compressed. Firebase and the chart chunk accounted for roughly 0.30 MB of the compressed estimate. The service worker caches the static shell and route assets, and the browser tests verified the same-origin boundary. The only persistent golf records in the browser are the current account’s local drafts. Firestore and authorized query caches live in memory. Standalone Auth retains its session separately. Membership and pending-request watches operate on the signed-in user’s own paths.
+
+Fixture code and raw measurements from this run are in the working checkout’s ignored `.artifacts/m8-quota/` directory. The fixture uses `tests/fixtures/golf.ts` and the regular repositories. Start the profile against a clean loopback emulator under the synthetic project ID and measure the same operations through those adapters when revisiting this estimate.
