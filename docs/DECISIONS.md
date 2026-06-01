@@ -212,5 +212,11 @@ The local review fixture uses a one-round minimum to exercise the workflow. Two 
 
 G3 awaits the coach's decision on the eligible events, score metric, round window, minimum and ties. G2 and G4 remain open for the school-approved sharing scope and the coach's validation of actual tee ratings.
 
+### Pilot review on 2026-12-07
+
+The owner approved local implementation and supplied the Texas outline and L artwork for the preview. G1 and G9–G12 still require school or owner authorization for ownership, student accounts, retention, public branding and production. The initial feedback on lineup decisions and stat coverage informs the workflow. G2–G7 still need the coach’s policy decisions and event confirmation. G8 remains outside the V1 pilot.
+
+The current UIL manual and golf FAQ address permitted device use under Rule 4.3a. The FAQ and postseason page describe the first breach differently. Confirm the applicable tournament and school rules with the coach and event committee. Redhawks Golf uses after-round entry for official scorecards. Its eligibility check uses the played date, so the coach communicates when players may open the app during a competition day. [2026–27 UIL Golf Manual](https://www.uiltexas.org/golf/manual) · [UIL golf FAQ](https://www.uiltexas.org/golf/faq) · [UIL postseason equipment guidance](https://www.uiltexas.org/golf/manual/golf-post-season-information)
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
