@@ -14,6 +14,9 @@ for the audience permitted by team settings.
 **My team** shows the player's authorized rank and sample. **Team** holds the
 published standings, scoring policy and publication dates.
 The coach can withdraw a ranking or change who can see the next publication.
+**Settings** lets coaches review and start a new season while preserving the
+previous season’s records. Players can export their own history and coaches
+can export an approved season package.
 **View sample app** opens the original fictional preview without sign-in.
 
 ## Run locally
@@ -78,3 +81,4 @@ for emulator-side Node tests. Review the override when upgrading Firebase.
 
 - [Engineering and product spec](docs/ENGINEERING_SPEC.md)
 - [Decisions and approvals](docs/DECISIONS.md)
+- [Pilot approval review](docs/DECISIONS.md#pilot-review-on-2026-12-07)
