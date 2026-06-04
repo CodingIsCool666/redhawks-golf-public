@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import { courseSchema, teeSchema } from "../../domain/golf/course";
 import {
@@ -10,10 +11,71 @@ import {
   eventSchema,
 } from "../../domain/golf/event";
 import { decodeRound } from "../../domain/golf/round";
-import { documentIdSchema, eventIdSchema } from "../../domain/golf/values";
+import type { PracticeDetail } from "../../domain/golf/round";
+import {
+  documentIdSchema,
+  eventIdSchema,
+  holeKey,
+  holeNumberSchema,
+} from "../../domain/golf/values";
 import { timestampFields } from "./timestamps";
 
 const auditTimes = ["createdAt", "updatedAt"];
+const detailRecord = z.record(z.string(), z.unknown());
+const storedShortGame = z.string().max(325);
+const storedObservations = z
+  .array(z.union([z.null(), z.tuple([z.unknown(), z.unknown(), z.unknown()])]))
+  .max(18);
+const playedHoles = z.looseObject({
+  holeNumbers: z.array(holeNumberSchema).max(18),
+});
+
+export function firestoreScorecard(
+  detail: PracticeDetail,
+  holeNumbers: readonly number[],
+) {
+  const card = detail.shortGame;
+  if (!card) return detail;
+  const slots = holeNumbers.map((hole) => {
+    const observation = card[holeKey(hole)];
+    return observation
+      ? [
+          observation.upAndDown,
+          observation.proximityFeet,
+          observation.strokesInside160,
+        ]
+      : null;
+  });
+  return { ...detail, shortGame: JSON.stringify(slots) };
+}
+
+function decodeFirestoreScorecard(raw: unknown, snapshot: unknown) {
+  const detail = detailRecord.safeParse(raw);
+  if (!detail.success || !Object.hasOwn(detail.data, "shortGame")) return raw;
+  const stored = storedShortGame.safeParse(detail.data.shortGame);
+  const played = playedHoles.safeParse(snapshot);
+  if (!stored.success || !played.success) return null;
+  try {
+    const slots = storedObservations.parse(JSON.parse(stored.data));
+    const holes = played.data.holeNumbers;
+    if (slots.length !== holes.length || JSON.stringify(slots) !== stored.data)
+      return null;
+    const shortGame = Object.fromEntries(
+      holes.flatMap((hole, index) => {
+        const slot = slots[index];
+        if (!slot) return [];
+        const [upAndDown, proximityFeet, strokesInside160] = slot;
+        return [
+          [holeKey(hole), { upAndDown, proximityFeet, strokesInside160 }],
+        ];
+      }),
+    );
+    return { ...detail.data, shortGame };
+  } catch {
+    // The round decoder quarantines this detail while preserving any official score.
+    return null;
+  }
+}
 
 export function firestoreCourse(id: string, data: unknown) {
   return {
@@ -72,6 +134,7 @@ export function firestoreRound(id: string, data: unknown) {
   return decodeRound(id, {
     ...mapped,
     result,
+    detail: decodeFirestoreScorecard(mapped.detail, mapped.courseSnapshot),
     detailUpdatedAt: supplemental?.detailUpdatedAt,
   });
 }

@@ -407,19 +407,27 @@ service cloud.firestore {
         : numerator is int && denominator is int && numerator >= 0 && numerator <= denominator && denominator <= maximum;
     }
 
+    function validShortGame(card, length) {
+      // [up-and-down, proximity in feet, strokes from 160 yards and in]
+      let slot = '(null|\\[(true|false|null),(null|0|[1-9][0-9]{0,2}),(null|[1-9][0-9]?|100)\\])';
+      let repeat = length == 9 ? '8' : '17';
+      return card is string && card.matches('\\[' + slot + '(,' + slot + '){' + repeat + '}\\]')
+        && !card.matches('\\[null(,null)*\\]|.*\\[null,null,null\\].*');
+    }
+
     function validQuick(detail, snapshot) {
       let counts = detail.counts;
       let length = snapshot.length;
-      return detail.size() == 3 && detail.keys().hasOnly(['mode', 'reportedGross', 'counts'])
-        && counts.size() == 12 && counts.keys().hasOnly(['firHits', 'firOpportunities', 'girHits', 'girRecordedHoles', 'putts',
-          'puttingRecordedHoles', 'threePuttHoles', 'threePuttRecordedHoles', 'scrambleSuccesses',
-          'scrambleOpportunities', 'penalties', 'penaltyRecordedHoles'])
+      let gross = detail.reportedGross;
+      // All required fields are read. Exact sizes then reject additional fields.
+      return detail.size() == ('shortGame' in detail ? 4 : 3) && counts.size() == 12
         && ratioPair(counts.firHits, counts.firOpportunities, length)
         && ratioPair(counts.girHits, counts.girRecordedHoles, length)
-        && countPair(counts.putts, counts.puttingRecordedHoles, length, detail.reportedGross)
+        && countPair(counts.putts, counts.puttingRecordedHoles, length, gross)
         && ratioPair(counts.threePuttHoles, counts.threePuttRecordedHoles, length)
         && ratioPair(counts.scrambleSuccesses, counts.scrambleOpportunities, length)
-        && countPair(counts.penalties, counts.penaltyRecordedHoles, length, detail.reportedGross);
+        && countPair(counts.penalties, counts.penaltyRecordedHoles, length, gross)
+        && (!('shortGame' in detail) || validShortGame(detail.shortGame, length));
     }
 
     function validHoles(values, length) {
@@ -437,9 +445,10 @@ service cloud.firestore {
     function validDetailed(detail, snapshot) {
       let holes = detail.holes;
       let keys = holes.keys();
-      return detail.size() == 3 && detail.keys().hasOnly(['mode', 'reportedGross', 'holes'])
+      return detail.size() == ('shortGame' in detail ? 4 : 3)
         && snapshot.pars != null && keys.size() == snapshot.length && keys.hasOnly(snapshot.pars.keys())
-        && validHoles(holes.values(), snapshot.length);
+        && validHoles(holes.values(), snapshot.length)
+        && (!('shortGame' in detail) || validShortGame(detail.shortGame, snapshot.length));
     }
 
     function officialSetupAvailable(teamId, data, statuses) {
@@ -542,24 +551,39 @@ service cloud.firestore {
     }
 
     function validPractice(data) {
-      let result = data.result;
-      let detail = data.detail;
-      return data.size() == 22 && data.keys().hasOnly(['schemaVersion', 'recordState', 'playerId', 'seasonId', 'kind', 'playedOn',
-        'eventId', 'eventRoundId', 'eventSequence', 'groupAtPlay', 'courseSnapshot', 'result', 'resultRevision',
-        'detail', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'resultUpdatedAt', 'lastCorrectionId',
-        'createdAt', 'createdBy', 'updatedAt'])
+      // The create and scorecard checks read all 22 required fields.
+      return data.size() == 22
         && data.recordState == 'active' && data.kind == 'practice' && data.playerId == request.auth.uid
         && golfId(data.seasonId) && data.createdBy == data.playerId
         && data.eventId == null && data.eventRoundId == null && data.eventSequence == null
         && data.groupAtPlay == null && data.lastCorrectionId == null && writtenNow(data)
-        && data.detailUpdatedAt == request.time && data.resultUpdatedAt == request.time && data.detailUpdatedBy == data.playerId
+        && validPracticeScorecard(data, true);
+    }
+
+    function validPracticeScorecard(data, validateSnapshot) {
+      let result = data.result;
+      let detail = data.detail;
+      return data.playedOn is string && data.detailUpdatedAt == request.time
+        && data.resultUpdatedAt == request.time && data.detailUpdatedBy == data.playerId
         && data.resultRevision is int && data.detailRevision is int && data.detailRevision == data.resultRevision
-        && result.size() == 6 && result.keys().hasOnly(['outcome', 'grossScore', 'source', 'confirmedAt', 'confirmedBy', 'externalKey'])
+        && result.size() == 6
         && result.outcome == 'completed' && result.source == 'player' && intBetween(result.grossScore, 1, 500)
         && result.confirmedAt == null && result.confirmedBy == null && result.externalKey == null
-        && detail is map && detail.reportedGross == result.grossScore && validSnapshot(data.courseSnapshot)
+        && detail is map && detail.reportedGross == result.grossScore
+        && (!validateSnapshot || validSnapshot(data.courseSnapshot))
         && (detail.mode == 'quick' && validQuick(detail, data.courseSnapshot)
           || detail.mode == 'detailed' && validDetailed(detail, data.courseSnapshot));
+    }
+
+    function validPracticeEdit(teamId, data, prior) {
+      let fields = data.diff(prior).affectedKeys();
+      return data.recordState == 'active' && fields.hasOnly(['playedOn', 'courseSnapshot', 'detail', 'result',
+        'resultRevision', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'resultUpdatedAt', 'updatedAt'])
+        && activeSeason(teamId, prior.seasonId, data.playedOn)
+        && data.resultRevision == prior.resultRevision + 1
+        && data.detailRevision == prior.detailRevision + 1
+        && data.updatedAt == request.time
+        && validPracticeScorecard(data, 'courseSnapshot' in fields);
     }
 
     function validDeletion(data) {
@@ -1427,12 +1451,7 @@ service cloud.firestore {
         allow update: if verified() && activeAs(teamId, ['player']) && practiceId(roundId)
           && resource.data.recordState == 'active' && resource.data.kind == 'practice' && resource.data.playerId == request.auth.uid
           && (
-            (request.resource.data.recordState == 'active' && changedOnly(['playedOn', 'courseSnapshot', 'detail', 'result',
-              'resultRevision', 'detailRevision', 'detailUpdatedAt', 'detailUpdatedBy', 'resultUpdatedAt', 'updatedAt'])
-              && activeSeason(teamId, resource.data.seasonId, request.resource.data.playedOn)
-              && request.resource.data.resultRevision == resource.data.resultRevision + 1
-              && request.resource.data.detailRevision == resource.data.detailRevision + 1
-              && validPractice(request.resource.data))
+            validPracticeEdit(teamId, request.resource.data, resource.data)
             || (request.resource.data.recordState == 'deleted' && activeSeason(teamId, resource.data.seasonId, null)
               && validDeletion(request.resource.data))
           );

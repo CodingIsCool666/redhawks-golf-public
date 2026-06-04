@@ -34,7 +34,11 @@ The fixture estimates to 4.37 MiB of documents and 14.78 MiB of index entries. T
 
 Reviewed the 17 composite definitions and 22 field exemptions against the repository queries. The round composites cover team and owner histories and the coach event slot grid. Assignment release, drill history and progress queries keep their explicit indexes. The new season calendar uses the descending start-date index and its default document ID ordering. Season exports use those round composites, their dependent collections’ single-field indexes and equality queries. Result maps are read from the validated round after the lookup. [Firestore index definitions](https://firebase.google.com/docs/firestore/query-data/index-overview)
 
-The cloud check remains open. The emulator accepts compound queries without enforcing the deployed indexes. In a separately authorized fictional Firebase project, verify that the configured indexes are ready and exercise both roles’ round history, event scoring, drill and export queries before pilot. Record index scan and actual usage where available. [Firestore emulator differences](https://firebase.google.com/docs/emulator-suite/connect_firestore#how_the_cloud_firestore_emulator_differs_from_production)
+### Cloud rehearsal
+
+On 2026-12-07 the owner authorized the separate `redhawks-rehearsal-33db37fb` project. The Cloud Billing API confirmed that no billing account was attached. Cloud Firestore Standard in `us-central1` reported all 17 composite indexes ready and all 22 field overrides present. The local smoke harness used fictional accounts signed in with Firebase Authentication and the normal repositories. It passed 19 indexed query cases spanning coach and player round history, event setup, roster-scoped session history, assignments and drill progress. Coach and player CSV exports also passed. Real usage and index scan measurements are still needed during the approved pilot. The emulator does not enforce composite indexes. [Firestore emulator differences](https://firebase.google.com/docs/emulator-suite/connect_firestore#how_the_cloud_firestore_emulator_differs_from_production)
+
+Short-game measurements remain in the exempt `rounds.detail` field. A fully populated 18-hole short-game card adds a JSON value of at most 325 characters plus its field name. The write and query counts stay the same. The original season-scale fixture predates those measurements.
 
 ## Cache and install payload
 

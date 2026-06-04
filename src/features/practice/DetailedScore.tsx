@@ -4,7 +4,12 @@ import type { FormEvent } from "react";
 import type { RoundDraft } from "../../domain/golf/draft";
 import { draftHoleSchema } from "../../domain/golf/round";
 import { holeKey } from "../../domain/golf/values";
-import { hasInvalidScoreNumber, optionalNumber } from "./scoreFields";
+import { ShortGameFields } from "./ShortGameFields";
+import {
+  hasInvalidScoreNumber,
+  optionalNumber,
+  readShortGame,
+} from "./scoreFields";
 
 type DetailedDraft = Extract<RoundDraft["draftDetail"], { mode: "detailed" }>;
 
@@ -31,6 +36,8 @@ export function DetailedScore({
     ),
   );
   const [holes, setHoles] = useState(initial.holes);
+  const [shortGame, setShortGame] = useState(initial.shortGame);
+  const [shortGameOpen, setShortGameOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const current = snapshot.holeNumbers[position];
@@ -63,6 +70,15 @@ export function DetailedScore({
       return false;
     }
     const { strokes, putts, penaltyStrokes } = read.data;
+    const nextShortGame = readShortGame(data, shortGame, key);
+    if (
+      requireScore &&
+      strokes !== null &&
+      (nextShortGame?.[key]?.strokesInside160 ?? 0) > strokes
+    ) {
+      setError("Strokes from inside 160 must fit within the hole score.");
+      return false;
+    }
     if (
       requireScore &&
       strokes !== null &&
@@ -73,7 +89,12 @@ export function DetailedScore({
       return false;
     }
     const updated = { ...holes, [key]: read.data };
-    await save({ mode: "detailed", holes: updated });
+    setShortGame(nextShortGame);
+    await save({
+      mode: "detailed",
+      holes: updated,
+      ...(nextShortGame ? { shortGame: nextShortGame } : {}),
+    });
     setHoles(updated);
     setError("");
     return true;
@@ -184,6 +205,12 @@ export function DetailedScore({
           />
         </label>
       </div>
+      <ShortGameFields
+        hole={current}
+        observation={shortGame?.[key]}
+        open={shortGameOpen}
+        onToggle={setShortGameOpen}
+      />
       {error && (
         <p className="identity-error" role="alert">
           {error}

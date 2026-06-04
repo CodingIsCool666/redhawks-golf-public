@@ -7,7 +7,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { golfMetrics } from "../../domain/golf/metrics";
 
 const axisDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -21,15 +20,19 @@ function scoreDate(value: string) {
 
 export default function ScoreTrendChart({
   points,
+  measure,
 }: {
-  points: ReturnType<typeof golfMetrics>["trend"];
+  points: { date: string; score: number | null; movingMean: number | null }[];
+  measure?: { label: string; unit: "percent" | "feet" };
 }) {
+  const percent = measure?.unit === "percent";
+  const feet = measure?.unit === "feet";
   return (
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <LineChart
         data={points}
         margin={{ top: 10, right: 12, bottom: 2, left: 0 }}
-        title="Strokes by round"
+        title={measure ? `${measure.label} by round` : "Strokes by round"}
         accessibilityLayer
       >
         <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -45,9 +48,20 @@ export default function ScoreTrendChart({
         />
         <YAxis
           allowDecimals={false}
-          domain={([min, max]) => [Math.max(0, min - 2), max + 2]}
+          domain={
+            percent
+              ? [0, 100]
+              : feet
+                ? [0, "auto"]
+                : ([min, max]) => [Math.max(0, min - 2), max + 2]
+          }
           tickCount={5}
-          width={34}
+          width={measure ? 49 : 34}
+          tickFormatter={
+            measure
+              ? (value: number) => `${value}${percent ? "%" : " ft"}`
+              : undefined
+          }
           tickLine={false}
           axisLine={false}
           tickMargin={8}
@@ -61,6 +75,7 @@ export default function ScoreTrendChart({
           }
           formatter={(value, name) => {
             if (typeof value !== "number") return "—";
+            if (measure) return value.toFixed(1) + (percent ? "%" : " ft");
             return name === "5-round average" ? value.toFixed(1) : value;
           }}
           contentStyle={{
@@ -74,23 +89,25 @@ export default function ScoreTrendChart({
         <Line
           type="linear"
           dataKey="score"
-          name="Round score"
+          name={measure?.label ?? "Round score"}
           stroke="var(--brand)"
           strokeWidth={2}
           dot={{ r: 3, fill: "var(--brand)", stroke: "var(--surface)" }}
           activeDot={{ r: 5 }}
           isAnimationActive={false}
         />
-        <Line
-          type="linear"
-          dataKey="movingMean"
-          name="5-round average"
-          stroke="var(--focus)"
-          strokeWidth={2}
-          strokeDasharray="5 4"
-          dot={{ r: 2, strokeWidth: 1, fill: "var(--focus)" }}
-          isAnimationActive={false}
-        />
+        {!measure && (
+          <Line
+            type="linear"
+            dataKey="movingMean"
+            name="5-round average"
+            stroke="var(--focus)"
+            strokeWidth={2}
+            strokeDasharray="5 4"
+            dot={{ r: 2, strokeWidth: 1, fill: "var(--focus)" }}
+            isAnimationActive={false}
+          />
+        )}
       </LineChart>
     </ResponsiveContainer>
   );

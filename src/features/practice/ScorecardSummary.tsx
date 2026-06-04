@@ -1,6 +1,13 @@
 import type { CourseSnapshot } from "../../domain/golf/course";
+import { shortGameMetrics } from "../../domain/golf/metrics";
 import type { PracticeDetail } from "../../domain/golf/round";
 import { holeKey } from "../../domain/golf/values";
+import {
+  formatMetric,
+  shortGameCoverage,
+  shortGameLabels,
+  shortGameMeasures,
+} from "./measureDisplay";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -32,6 +39,9 @@ export function ScorecardSummary({
       : relative === 0
         ? "Even par"
         : (relative > 0 ? "+" : "") + relative + " to par";
+  const shortGame = detail.shortGame
+    ? shortGameMetrics(Object.values(detail.shortGame))
+    : null;
   return (
     <div className="scorecard-summary">
       <dl className="scorecard-total">
@@ -73,7 +83,25 @@ export function ScorecardSummary({
           </tbody>
         </table>
       ) : (
-        <QuickSummary counts={detail.counts} />
+        <QuickSummary
+          counts={detail.counts}
+          hasShortGame={shortGame !== null}
+        />
+      )}
+      {shortGame && (
+        <dl className="recorded-stats" aria-label="Recorded short-game stats">
+          {shortGameMeasures
+            .filter((key) => shortGame[key].value !== null)
+            .map((key) => (
+              <div key={key}>
+                <dt>{shortGameLabels[key]}</dt>
+                <dd>
+                  {formatMetric(shortGame[key])} ·{" "}
+                  {shortGameCoverage(shortGame[key])}
+                </dd>
+              </div>
+            ))}
+        </dl>
       )}
     </div>
   );
@@ -81,8 +109,10 @@ export function ScorecardSummary({
 
 function QuickSummary({
   counts,
+  hasShortGame,
 }: {
   counts: Extract<PracticeDetail, { mode: "quick" }>["counts"];
+  hasShortGame: boolean;
 }) {
   const stats = [
     {
@@ -118,7 +148,8 @@ function QuickSummary({
       unit: "holes",
     },
   ].filter((item) => item.value !== null && item.coverage !== null);
-  if (stats.length === 0) return <p className="entry-hint">Score only</p>;
+  if (stats.length === 0)
+    return hasShortGame ? null : <p className="entry-hint">Score only</p>;
   return (
     <dl className="recorded-stats">
       {stats.map((item) => (

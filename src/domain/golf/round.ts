@@ -71,15 +71,48 @@ const holeSchema = z
     { message: "Putting and penalties must fit within the hole score." },
   );
 
+export const shortGameObservationSchema = z
+  .strictObject({
+    upAndDown: z.boolean().nullable(),
+    proximityFeet: z.int().min(0).max(999).nullable(),
+    strokesInside160: strokesSchema.nullable(),
+  })
+  .refine((value) => Object.values(value).some((stat) => stat !== null));
+
+export const shortGameSchema = z
+  .partialRecord(holeKeySchema, shortGameObservationSchema)
+  .refine((holes) => Object.keys(holes).length > 0);
+
+export type ShortGameObservation = z.infer<typeof shortGameObservationSchema>;
+export type ShortGameCard = z.infer<typeof shortGameSchema>;
+
+export function shortGameMatchesHoles(
+  card: ShortGameCard | undefined,
+  holeNumbers: readonly number[],
+) {
+  if (!card) return true;
+  const keys = new Set<string>(holeNumbers.map(holeKey));
+  return Object.keys(card).every((key) => keys.has(key));
+}
+
+export function recordedStrokesInside160(card: ShortGameCard | undefined) {
+  return Object.values(card ?? {}).reduce(
+    (total, entry) => total + (entry.strokesInside160 ?? 0),
+    0,
+  );
+}
+
 const quickDetailSchema = z.strictObject({
   mode: z.literal("quick"),
   reportedGross: grossScoreSchema,
   counts: quickCountsSchema,
+  shortGame: shortGameSchema.optional(),
 });
 const detailedDetailSchema = z.strictObject({
   mode: z.literal("detailed"),
   reportedGross: grossScoreSchema,
   holes: z.partialRecord(holeKeySchema, holeSchema),
+  shortGame: shortGameSchema.optional(),
 });
 const practiceDetailSchema = z.discriminatedUnion("mode", [
   quickDetailSchema,
@@ -109,6 +142,11 @@ function pairValid(
 
 function detailFits(detail: PracticeDetail, snapshot: CourseSnapshot): boolean {
   const { length, pars } = snapshot;
+  if (
+    !shortGameMatchesHoles(detail.shortGame, snapshot.holeNumbers) ||
+    recordedStrokesInside160(detail.shortGame) > detail.reportedGross
+  )
+    return false;
   if (detail.mode === "quick") {
     const c = detail.counts;
     const possibleFairways =
@@ -150,6 +188,7 @@ function detailFits(detail: PracticeDetail, snapshot: CourseSnapshot): boolean {
       const hole = detail.holes[key];
       return (
         hole !== undefined &&
+        (detail.shortGame?.[key]?.strokesInside160 ?? 0) <= hole.strokes &&
         (pars[key] === 3 ? hole.fairway === "na" : hole.fairway !== "na")
       );
     }) &&

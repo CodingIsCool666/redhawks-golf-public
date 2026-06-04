@@ -49,6 +49,7 @@ import {
   firestoreEvent,
   firestoreEventRound,
   firestoreRound,
+  firestoreScorecard,
 } from "./golfConverters";
 import { readActiveTeeSnapshot } from "./courseLibrary";
 import { readIdentity } from "./identityConverters";
@@ -281,7 +282,10 @@ export function createOfficialRoundRepository(
           );
         }
         transaction.update(roundRef(slot.id), {
-          detail: submitted.detail,
+          detail: firestoreScorecard(
+            submitted.detail,
+            slot.courseSnapshot.holeNumbers,
+          ),
           detailRevision: part.detailRevision + 1,
           detailUpdatedAt: serverTimestamp(),
           detailUpdatedBy: uid,

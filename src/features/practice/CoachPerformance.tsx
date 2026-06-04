@@ -20,18 +20,62 @@ import type { ActiveRound } from "../../domain/golf/round";
 import { recentGolfDates } from "../../domain/golf/values";
 import { ScoringFilters, ScoringNotes, RoundStats } from "./RoundStats";
 import type { ScoringPeriod } from "./RoundStats";
-import { formatMetric } from "./ScoringMeasures";
+import { formatMetric, shortGameLabels } from "./measureDisplay";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 import { GolfDate } from "./ScorecardSummary";
 import "./practice.css";
 
 const comparisons = {
-  scoringAverage: { label: "Scoring average", column: "Avg." },
-  fir: { label: "Fairways hit", column: "FIR" },
-  gir: { label: "Greens in regulation", column: "GIR" },
-};
+  scoringAverage: {
+    label: "Scoring average",
+    column: "Avg.",
+    sample: "Best",
+    ascending: true,
+  },
+  fir: {
+    label: "Fairways hit",
+    column: "FIR",
+    sample: "Hits / known",
+    ascending: false,
+  },
+  gir: {
+    label: "Greens in regulation",
+    column: "GIR",
+    sample: "Hits / known",
+    ascending: false,
+  },
+  upAndDown: {
+    label: shortGameLabels.upAndDown,
+    column: "Up-and-down",
+    sample: "Made / chances",
+    ascending: false,
+  },
+  proximity100: {
+    label: shortGameLabels.proximity100,
+    column: "Proximity",
+    sample: "Recorded shots",
+    ascending: true,
+  },
+  threeOrBetter160: {
+    label: shortGameLabels.threeOrBetter160,
+    column: "3 or better",
+    sample: "Made / chances",
+    ascending: false,
+  },
+} as const;
 type Comparison = keyof typeof comparisons;
+
+function comparisonMetric(
+  metrics: ReturnType<typeof golfMetrics>,
+  comparison: Comparison,
+) {
+  return comparison === "scoringAverage" ||
+    comparison === "fir" ||
+    comparison === "gir"
+    ? metrics[comparison]
+    : metrics.shortGame[comparison];
+}
 
 function compareValues(a: number | null, b: number | null, ascending: boolean) {
   if (a === b) return 0;
@@ -121,8 +165,8 @@ export function CoachPerformance({
     .sort(
       (a, b) =>
         compareValues(
-          a.metrics[comparison].value,
-          b.metrics[comparison].value,
+          comparisonMetric(a.metrics, comparison).value,
+          comparisonMetric(b.metrics, comparison).value,
           ascending,
         ) ||
         a.player.displayName.localeCompare(b.player.displayName, "en-US") ||
@@ -131,7 +175,7 @@ export function CoachPerformance({
   const rosterReady =
     roster.isSuccess || (roster.isFetchNextPageError && Boolean(roster.data));
   const compareScore = comparison === "scoringAverage";
-  const compareLabel = comparisons[comparison].label;
+  const { label: compareLabel, column, sample } = comparisons[comparison];
   const SortDirection = ascending ? ArrowUp : ArrowDown;
 
   function refresh() {
@@ -241,7 +285,9 @@ export function CoachPerformance({
                   <h2 id="player-comparison-title">Player comparison</h2>
                   {!compareScore && (
                     <p className="entry-hint">
-                      Hits and opportunities come from player scorecards.
+                      {comparison === "fir" || comparison === "gir"
+                        ? "Hits and opportunities come from player scorecards."
+                        : "The table uses recorded shots and chances from player scorecards."}
                     </p>
                   )}
                 </div>
@@ -250,18 +296,20 @@ export function CoachPerformance({
                   <select
                     value={comparison}
                     onChange={(change) => {
-                      const value = change.target.value;
-                      const next =
-                        value === "fir" || value === "gir"
-                          ? value
-                          : "scoringAverage";
-                      setComparison(next);
-                      setAscending(next === "scoringAverage");
+                      const next = (
+                        Object.keys(comparisons) as Comparison[]
+                      ).find((key) => key === change.target.value);
+                      if (next) {
+                        setComparison(next);
+                        setAscending(comparisons[next].ascending);
+                      }
                     }}
                   >
-                    <option value="scoringAverage">Scoring average</option>
-                    <option value="fir">Fairways hit</option>
-                    <option value="gir">Greens in regulation</option>
+                    {Object.entries(comparisons).map(([key, choice]) => (
+                      <option key={key} value={key}>
+                        {choice.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </div>
@@ -291,13 +339,11 @@ export function CoachPerformance({
                             (ascending ? "high to low" : "low to high")
                           }
                         >
-                          {comparisons[comparison].column}
+                          {column}
                           <SortDirection size={15} aria-hidden="true" />
                         </button>
                       </th>
-                      <th scope="col">
-                        {compareScore ? "Best" : "Hits / known"}
-                      </th>
+                      <th scope="col">{sample}</th>
                       <th scope="col">Rounds</th>
                       <th scope="col" className="coach-last-round">
                         Last played
@@ -306,7 +352,7 @@ export function CoachPerformance({
                   </thead>
                   <tbody>
                     {rows.map(({ player, metrics, newest }) => {
-                      const metric = metrics[comparison];
+                      const metric = comparisonMetric(metrics, comparison);
                       return (
                         <tr key={player.uid}>
                           <th scope="row">
@@ -333,7 +379,9 @@ export function CoachPerformance({
                               ? (metrics.bestRounds[0]?.gross ?? "—")
                               : metric.value === null
                                 ? "—"
-                                : `${metric.numerator} / ${metric.denominator}`}
+                                : metric.unit === "feet"
+                                  ? metric.coverageCount
+                                  : `${metric.numerator} / ${metric.denominator}`}
                           </td>
                           <td>{metrics.roundCount}</td>
                           <td className="coach-last-round">

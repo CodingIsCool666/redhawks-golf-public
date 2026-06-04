@@ -6,7 +6,11 @@ import {
   standardSegments,
   teeInputSchema,
 } from "../../src/domain/golf/course";
-import { equalPlayerMean, golfMetrics } from "../../src/domain/golf/metrics";
+import {
+  equalPlayerMean,
+  golfMetrics,
+  shortGameMetrics,
+} from "../../src/domain/golf/metrics";
 import {
   decodeRound,
   emptyQuickCounts,
@@ -114,6 +118,48 @@ function rawOfficial(
 }
 
 describe("golf record validation", () => {
+  it("limits short-game observations to played holes and consistent stroke totals", () => {
+    const back = {
+      ...fixtureSubmission(1),
+      courseSnapshot: fixtureSnapshot("back9"),
+      detail: {
+        ...scoreOnlyDetail(43),
+        shortGame: {
+          h10: { upAndDown: false, proximityFeet: 0, strokesInside160: 3 },
+        },
+      },
+    };
+    expect(practiceSubmissionSchema.parse(back).detail).toEqual(back.detail);
+    for (const shortGame of [
+      { h01: back.detail.shortGame.h10 },
+      { h10: { upAndDown: null, proximityFeet: null, strokesInside160: null } },
+      {
+        h10: { ...back.detail.shortGame.h10, strokesInside160: 35 },
+        h11: { ...back.detail.shortGame.h10, strokesInside160: 10 },
+      },
+      { h10: { ...back.detail.shortGame.h10, proximityFeet: 1.5 } },
+    ]) {
+      expect(
+        practiceSubmissionSchema.safeParse({
+          ...back,
+          detail: { ...back.detail, shortGame },
+        }).success,
+      ).toBe(false);
+    }
+    const detailed = fixtureDetailed();
+    expect(
+      practiceSubmissionSchema.safeParse({
+        ...fixtureSubmission(2),
+        detail: {
+          ...detailed,
+          shortGame: {
+            h01: { upAndDown: null, proximityFeet: null, strokesInside160: 6 },
+          },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it("keeps the team’s local date across midnight and validates calendar dates", () => {
     expect(
       localGolfDate(new Date("2026-11-01T04:30:00Z"), "America/Chicago"),
@@ -233,6 +279,82 @@ describe("golf record validation", () => {
 });
 
 describe("golf statistics", () => {
+  it("charts recorded short-game holes by round and preserves misses and hole-outs", () => {
+    const first = practiceRound(1, {
+      ...scoreOnlyDetail(78),
+      shortGame: {
+        h01: { upAndDown: false, proximityFeet: 0, strokesInside160: 3 },
+        h03: { upAndDown: true, proximityFeet: 30, strokesInside160: 4 },
+      },
+    });
+    const second = practiceRound(2, {
+      ...fixtureDetailed(),
+      shortGame: {
+        h02: { upAndDown: true, proximityFeet: 15, strokesInside160: null },
+        h04: { upAndDown: true, proximityFeet: null, strokesInside160: 2 },
+      },
+    });
+    const back = practiceRound(
+      3,
+      scoreOnlyDetail(39),
+      fixtureSnapshot("back9"),
+    );
+    const old = practiceRound(4, scoreOnlyDetail(77));
+    const official = (sequence: number, confirmed: number) => {
+      if (first.recordState !== "active" || first.kind !== "practice")
+        throw new Error("Expected an active practice fixture.");
+      const raw = rawOfficial(sequence, confirmed, "completed", first.detail);
+      return decodeRound(
+        officialRoundId(raw.eventId, raw.eventRoundId, playerId),
+        raw,
+      );
+    };
+    const rounds = [back, second, old, first, official(1, 77), official(2, 78)];
+    const metrics = golfMetrics(rounds, practiceSelection);
+    expect(metrics.shortGame).toMatchObject({
+      upAndDown: { value: 75, numerator: 3, denominator: 4 },
+      proximity100: { value: 15, numerator: 45, denominator: 3, unit: "feet" },
+      threeOrBetter160: { numerator: 2, denominator: 3 },
+    });
+    expect(
+      metrics.shortGameTrend.map(({ id, metrics }) => [
+        id,
+        metrics.proximity100.value,
+      ]),
+    ).toEqual([
+      [first.id, 15],
+      [second.id, 15],
+      [old.id, null],
+    ]);
+    const tournament = {
+      ...practiceSelection,
+      kind: "tournament",
+      eligibleEventRoundIds: new Set(["slot-1", "slot-2"]),
+    } as const;
+    const tournamentMetrics = golfMetrics(rounds, tournament);
+    expect(tournamentMetrics.shortGame.upAndDown).toMatchObject({
+      value: 50,
+      denominator: 2,
+    });
+    expect(
+      tournamentMetrics.shortGameTrend.map(
+        ({ metrics }) => metrics.upAndDown.value,
+      ),
+    ).toEqual([null, 50]);
+    expect(
+      golfMetrics(rounds, { ...practiceSelection, length: 9 }).shortGame,
+    ).toEqual(shortGameMetrics([]));
+    expect(
+      shortGameMetrics([
+        { upAndDown: false, proximityFeet: 0, strokesInside160: 4 },
+      ]),
+    ).toMatchObject({
+      upAndDown: { value: 0, numerator: 0, denominator: 1 },
+      proximity100: { value: 0, numerator: 0, denominator: 1 },
+      threeOrBetter160: { value: 0, numerator: 0, denominator: 1 },
+    });
+  });
+
   it("separates 9 and 18 holes and reports empty samples and tied best rounds", () => {
     const rounds = [76, 74, 78, 72, 75].map((gross, index) =>
       practiceRound(index, scoreOnlyDetail(gross)),

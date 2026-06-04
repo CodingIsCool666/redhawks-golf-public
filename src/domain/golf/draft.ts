@@ -6,8 +6,10 @@ import {
   officialDetailSubmissionSchema,
   practiceSubmissionSchema,
   quickCountsSchema,
+  shortGameMatchesHoles,
+  shortGameSchema,
 } from "./round";
-import type { OfficialRound } from "./round";
+import type { OfficialRound, PracticeDetail } from "./round";
 import {
   documentIdSchema,
   holeKey,
@@ -25,10 +27,12 @@ const draftDetailSchema = z.discriminatedUnion("mode", [
     mode: z.literal("quick"),
     reportedGross: grossScoreSchema.nullable(),
     counts: quickCountsSchema,
+    shortGame: shortGameSchema.optional(),
   }),
   z.strictObject({
     mode: z.literal("detailed"),
     holes: z.partialRecord(holeKeySchema, draftHoleSchema),
+    shortGame: shortGameSchema.optional(),
   }),
 ]);
 
@@ -80,6 +84,10 @@ type DraftData = z.infer<typeof practiceDraft> | z.infer<typeof officialDraft>;
 function consistentDraft(draft: DraftData) {
   if (
     draft.draftDetail.mode !== draft.mode ||
+    !shortGameMatchesHoles(
+      draft.draftDetail.shortGame,
+      draft.courseSnapshot.holeNumbers,
+    ) ||
     (draft.kind === "practice"
       ? draft.baseResultRevision !== draft.baseDetailRevision
       : draft.courseSnapshot.teeId === null) ||
@@ -141,6 +149,18 @@ export type NewOfficialDraft = RoundDraftContent &
     | "baseResultRevision"
     | "baseDetailRevision"
   >;
+
+export function editScorecard(
+  detail: PracticeDetail,
+): RoundDraftContent["draftDetail"] {
+  return detail.mode === "quick"
+    ? detail
+    : {
+        mode: "detailed",
+        holes: detail.holes,
+        ...(detail.shortGame ? { shortGame: detail.shortGame } : {}),
+      };
+}
 
 export function canReviewOfficialDraft(draft: RoundDraft, slot: OfficialRound) {
   return (

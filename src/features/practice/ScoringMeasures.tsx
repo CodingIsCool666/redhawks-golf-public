@@ -1,16 +1,18 @@
+import { ChevronDown } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { AppErrorBoundary } from "../../app/AppErrorBoundary";
 import type { golfMetrics, Metric } from "../../domain/golf/metrics";
 import { GolfDate } from "./ScorecardSummary";
+import {
+  formatMetric,
+  shortGameCoverage,
+  shortGameLabels,
+  shortGameMeasures,
+} from "./measureDisplay";
+import type { ShortGameMeasure } from "./measureDisplay";
 
 type RoundMetrics = ReturnType<typeof golfMetrics>;
 const ScoreTrendChart = lazy(() => import("./ScoreTrendChart"));
-
-export function formatMetric(metric: Metric) {
-  return metric.value === null
-    ? "—"
-    : metric.value.toFixed(1) + (metric.unit === "percent" ? "%" : "");
-}
 
 export function ScoringMeasures({
   metrics,
@@ -104,7 +106,142 @@ export function ScoringMeasures({
         <GameStats metrics={metrics} />
         <RecentScores points={metrics.trend} />
       </div>
+      <ShortGameStats metrics={metrics} />
     </>
+  );
+}
+
+function ShortGameStats({ metrics }: { metrics: RoundMetrics }) {
+  const [showTrend, setShowTrend] = useState(false);
+  const [selected, setSelected] = useState<ShortGameMeasure | null>(null);
+  const heading = useId();
+  const firstRecorded = shortGameMeasures.find(
+    (key) => metrics.shortGame[key].value !== null,
+  );
+  const measure = selected ?? firstRecorded ?? "upAndDown";
+  const trend = metrics.shortGameTrend;
+  const recorded = trend.filter(
+    (round) => round.metrics[measure].value !== null,
+  );
+  const label = shortGameLabels[measure];
+  return (
+    <section className="stats-short-game" aria-labelledby={heading}>
+      <h2 id={heading}>Short game</h2>
+      {firstRecorded === undefined ? (
+        <p className="entry-hint">
+          Add short-game stats on a scorecard to see them here.
+        </p>
+      ) : (
+        <>
+          <dl className="skill-measures short-game-overview">
+            {shortGameMeasures.map((key) => (
+              <div key={key}>
+                <dt>{shortGameLabels[key]}</dt>
+                <dd>
+                  <strong>{formatMetric(metrics.shortGame[key])}</strong>
+                  <span>{shortGameCoverage(metrics.shortGame[key])}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <details
+            className="quick-stats short-game-trend"
+            onToggle={(event) => setShowTrend(event.currentTarget.open)}
+          >
+            <summary>
+              Round-by-round trend <ChevronDown size={17} aria-hidden="true" />
+            </summary>
+            {showTrend && (
+              <div className="short-game-trend-body">
+                <label className="scoring-kind">
+                  Measure
+                  <select
+                    value={measure}
+                    onChange={(event) => {
+                      const chosen = shortGameMeasures.find(
+                        (key) => key === event.target.value,
+                      );
+                      if (chosen) setSelected(chosen);
+                    }}
+                  >
+                    {shortGameMeasures.map((key) => (
+                      <option key={key} value={key}>
+                        {shortGameLabels[key]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {recorded.length > 1 ? (
+                  <AppErrorBoundary
+                    fallback={
+                      <p role="alert" className="entry-hint">
+                        The chart couldn’t be loaded. The round values are
+                        below.
+                      </p>
+                    }
+                  >
+                    <Suspense
+                      fallback={
+                        <p className="stats-plot entry-hint" role="status">
+                          Loading chart…
+                        </p>
+                      }
+                    >
+                      <div className="stats-plot">
+                        <ScoreTrendChart
+                          points={recorded.map((round) => ({
+                            date: round.date,
+                            score: round.metrics[measure].value,
+                            movingMean: null,
+                          }))}
+                          measure={{
+                            label,
+                            unit:
+                              measure === "proximity100" ? "feet" : "percent",
+                          }}
+                        />
+                      </div>
+                    </Suspense>
+                  </AppErrorBoundary>
+                ) : (
+                  <p className="entry-hint">
+                    {recorded.length === 0
+                      ? "This measure hasn’t been recorded in this view."
+                      : "A trend appears after two rounds with this measure."}
+                  </p>
+                )}
+                {recorded.length > 0 && (
+                  <table className="practice-scorecard stats-table short-game-rounds">
+                    <caption className="sr-only">{label} by round</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Played on</th>
+                        <th scope="col">Value</th>
+                        <th scope="col">Recorded</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recorded
+                        .slice()
+                        .reverse()
+                        .map((round) => (
+                          <tr key={round.id}>
+                            <th scope="row">
+                              <GolfDate value={round.date} />
+                            </th>
+                            <td>{formatMetric(round.metrics[measure])}</td>
+                            <td>{shortGameCoverage(round.metrics[measure])}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
+          </details>
+        </>
+      )}
+    </section>
   );
 }
 

@@ -32,7 +32,7 @@ import {
 import { summarizeEventSlots } from "../../src/domain/golf/event";
 import { golfMetrics } from "../../src/domain/golf/metrics";
 import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
-import { officialRoundId } from "../../src/domain/golf/values";
+import { holeKey, officialRoundId } from "../../src/domain/golf/values";
 import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLibrary";
 import { createEventRepository } from "../../src/infrastructure/firebase/eventRepository";
 import { createOfficialRoundRepository } from "../../src/infrastructure/firebase/officialRoundRepository";
@@ -51,6 +51,17 @@ const team = "golf-rules-team";
 const player = "golf-player";
 const other = "golf-other";
 const coach = "golf-coach";
+const recoveryObservation = {
+  upAndDown: false,
+  proximityFeet: 0,
+  strokesInside160: 3,
+};
+const fullShortGameCard = Object.fromEntries(
+  fixtureSnapshot().holeNumbers.map((hole) => [
+    holeKey(hole),
+    recoveryObservation,
+  ]),
+);
 const clock = () => new Date("2026-09-25T18:00:00Z");
 let environment: RulesTestEnvironment | undefined;
 const apps: FirebaseApp[] = [];
@@ -622,7 +633,7 @@ it("pairs official corrections with immutable audit records and preserves concur
   };
   const detailEdit = {
     ...detail,
-    detail: fixtureDetailed(),
+    detail: { ...fixtureDetailed(), shortGame: fullShortGameCard },
     baseDetailRevision: 1,
   };
   await Promise.all([
@@ -637,7 +648,7 @@ it("pairs official corrections with immutable audit records and preserves concur
     supplemental: {
       status: "matches",
       detailRevision: 2,
-      detail: fixtureDetailed(),
+      detail: detailEdit.detail,
     },
   });
   await owner.saveDetail(player, detailEdit);
@@ -1052,7 +1063,10 @@ afterAll(async () => {
 it("creates and advances an 18-hole practice card within the Rules budget", async () => {
   const playerDb = dbFor(player);
   const owner = createPracticeRepository(playerDb, team, clock);
-  const submitted = { ...fixtureSubmission(1), detail: fixtureDetailed() };
+  const submitted = {
+    ...fixtureSubmission(1),
+    detail: { ...fixtureDetailed(), shortGame: fullShortGameCard },
+  };
   await assertFails(
     getDocFromServer(doc(playerDb, "teams", team, "rounds", submitted.roundId)),
   );
@@ -1063,6 +1077,7 @@ it("creates and advances an 18-hole practice card within the Rules budget", asyn
     recordState: "active",
     resultRevision: 1,
     detailRevision: 1,
+    detail: { shortGame: fullShortGameCard },
   });
   expect(
     original?.recordState === "active" ? original.result.grossScore : null,
@@ -1071,6 +1086,10 @@ it("creates and advances an 18-hole practice card within the Rules budget", asyn
     throw new Error("Expected a full card.");
   const edit = {
     ...submitted,
+    courseSnapshot: {
+      ...submitted.courseSnapshot,
+      courseName: "Cedar Bluff West",
+    },
     baseResultRevision: 1,
     baseDetailRevision: 1,
     detail: {
@@ -1271,7 +1290,12 @@ it("validates populated quick counts and quarantines inconsistent scorecard arit
   };
   await owner.savePractice(player, {
     ...submitted,
-    detail: { mode: "quick", reportedGross: 76, counts: validCounts },
+    detail: {
+      mode: "quick",
+      reportedGross: 76,
+      counts: validCounts,
+      shortGame: fullShortGameCard,
+    },
   });
   const ref = (number: number) =>
     doc(playerDb, "teams", team, "rounds", fixtureSubmission(number).roundId);
@@ -1350,6 +1374,62 @@ it("validates populated quick counts and quarantines inconsistent scorecard arit
   await expect(owner.getPractice(ref(15).id)).rejects.toThrow(
     "Round values are inconsistent.",
   );
+});
+
+it("rejects unplayed holes and malformed or unauthorized short-game writes", async () => {
+  const playerDb = dbFor(player);
+  const owner = createPracticeRepository(playerDb, team, clock);
+  const submitted = {
+    ...fixtureSubmission(31, player, 40),
+    courseSnapshot: fixtureSnapshot("back9"),
+    detail: {
+      ...scoreOnlyDetail(40),
+      shortGame: { h10: recoveryObservation },
+    },
+  };
+  await owner.savePractice(player, submitted);
+  const roundRef = (db: ReturnType<typeof dbFor>) =>
+    doc(db, "teams", team, "rounds", submitted.roundId);
+  const update = (shortGame: unknown) => ({
+    "detail.shortGame": shortGame,
+    resultRevision: 2,
+    detailRevision: 2,
+    detailUpdatedAt: serverTimestamp(),
+    resultUpdatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  const encodeNine = (first: string) =>
+    "[" + first + ",null,null,null,null,null,null,null,null]";
+  const recorded = encodeNine("[false,0,3]");
+  for (const shortGame of [
+    encodeNine("[false,0,3],[true,2,1]"),
+    encodeNine("[0,0,3]"),
+    encodeNine("[false,0.5,3]"),
+    encodeNine("[false,0,101]"),
+    encodeNine('[false,0,3,"fictional"]'),
+    encodeNine("[null,null,null]"),
+    encodeNine("null"),
+    recorded + recorded,
+    { h10: recoveryObservation },
+  ]) {
+    await assertFails(updateDoc(roundRef(playerDb), update(shortGame)));
+  }
+  await assertFails(updateDoc(roundRef(dbFor(other)), update(recorded)));
+  await assertFails(updateDoc(roundRef(dbFor(coach)), update(recorded)));
+  await assertFails(
+    updateDoc(roundRef(playerDb), {
+      ...update(recorded),
+      "courseSnapshot.length": 7,
+    }),
+  );
+  await assertSucceeds(
+    updateDoc(roundRef(playerDb), update(encodeNine("[false,0,4]"))),
+  );
+  expect(await owner.getPractice(submitted.roundId)).toMatchObject({
+    detail: {
+      shortGame: { h10: { ...recoveryObservation, strokesInside160: 4 } },
+    },
+  });
 });
 
 it("pages same-day rounds by stable ID and keeps an archived season read-only", async () => {

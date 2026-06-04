@@ -7,6 +7,7 @@ import type {
   OfficialRoundRepository,
   PracticeCursor,
 } from "../../application/golf/repositories";
+import { editScorecard } from "../../domain/golf/draft";
 import { canRecordOfficialDetail } from "../../domain/golf/event";
 import type { AssignedRound } from "../../domain/golf/event";
 import { emptyQuickCounts } from "../../domain/golf/round";
@@ -179,13 +180,11 @@ export function AssignedScorecard({
     if (!canEdit || busy) return;
     setBusy(true);
     setError("");
-    const detail =
-      card?.mode === "detailed"
-        ? ({ mode: "detailed", holes: card.holes } as const)
-        : (card ??
-          (mode === "quick"
-            ? { mode, reportedGross: null, counts: emptyQuickCounts }
-            : { mode, holes: {} }));
+    const detail = card
+      ? editScorecard(card)
+      : mode === "quick"
+        ? { mode, reportedGross: null, counts: emptyQuickCounts }
+        : { mode, holes: {} };
     try {
       const draft =
         (await drafts.get(slot.id)) ??

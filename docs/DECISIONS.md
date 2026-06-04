@@ -175,6 +175,22 @@ Both JSON packages include an audience, a version, collection counts and a SHA-2
 
 **ADR-062, 2026-12-07.** Exempt the canonical `rounds.result` map from automatic indexing. Existing score queries use the top-level season, kind, owner, state, event slot and date fields, then read the saved result from each validated record. Keep the round composites and the result values. This lowers index storage and write fanout without a document migration or Rules change. A rollback restores the automatic indexes and waits for them to finish building before using any result-field query. [Firestore index exemptions](https://firebase.google.com/docs/firestore/query-data/index-overview#automatic_index_exemptions)
 
+### Short-game measurements
+
+**ADR-063, 2026-12-07.** The owner reported that the coach wants up-and-downs, proximity from 100 yards and in, and how often players finish in three strokes or fewer from 160 yards and in. The owner chose the lower-effort approach of one optional observation per measure per hole. Both a total-only score and a detailed card can carry short-game observations under `detail.shortGame`. Leave the section collapsed so saving a basic score follows the usual steps. A player can record any of the three measures for any played hole.
+
+An up-and-down starts with a recovery shot around the green and succeeds if the golfer holes out in two strokes or fewer. For 100-yard proximity, record the estimated feet remaining after the first approach from 100 yards or closer, with zero for a holed shot. For the 160-yard measure, count strokes from the first shot from 160 yards or closer through holing out, including that shot and subsequent penalties. Use known opportunities only. Keep these player-reported metrics under the same practice and matched official scorecard boundaries as the other technical measures. The school and coach retain the release approvals.
+
+Rules and domain validators accept existing scorecards and drafts without the optional map. The map is part of the existing draft and detail revisions. It needs no document backfill, extra reads or ranking changes. Deploy compatible Rules before a client that writes the map. Older strict readers cannot display cards with the extension. A rollback keeps the compatible reader and Rules and can hide short-game entry while preserving saved measurements and drafts.
+
+Evaluating every measurement as a nested Firestore field exceeded the Rules expression limit on full scorecards. Keep named, typed observations keyed by hole in the domain and local drafts. The Firestore adapter serializes the observations as a compact JSON array in the course snapshot’s played-hole order, with explicit nulls for unrecorded holes and measurements. Rules check the bounded wire syntax with one slot per played hole. The adapter validates and decodes the array, and the domain checks arithmetic against the total and any hole score. The change applies only to the new optional field, with no backfill.
+
+Practice edits reuse their field diff to validate a changed course snapshot and share the scorecard and result checks with creation. The previously checked identity and audit fields remain immutable. The owner, active season, revision and changed-field checks still apply to every edit.
+
+### Cloud rehearsal authorization
+
+**ADR-064, 2026-12-07.** The owner approved using a separate Spark project for fictional Firestore rehearsal. The rehearsal used Cloud Firestore Standard in `us-central1`, the email/password provider, and the checked-in Rules and indexes. Temporary fictional accounts exercised the normal repositories, then were disabled. The local build uses the emulator configuration. Real-team project ownership, data and sporting policies still need separate approval.
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
