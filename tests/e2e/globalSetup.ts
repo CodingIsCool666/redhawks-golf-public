@@ -5,6 +5,11 @@ import { promisify } from "node:util";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { emptyQuickCounts, scoreOnlyDetail } from "../../src/domain/golf/round";
+import type {
+  PracticeDetail,
+  ShortGameCard,
+} from "../../src/domain/golf/round";
+import { firestoreScorecard } from "../../src/infrastructure/firebase/golfConverters";
 import { fixtureDetailed, fixtureSnapshot, practiceId } from "../fixtures/golf";
 import { seedRankingFixture } from "./rankingFixture";
 
@@ -107,7 +112,30 @@ export default async function setup() {
         index,
         [playedOn, grossScore, uid = "demo-player"],
       ] of samples.entries()) {
-        const detail =
+        const shortGame: ShortGameCard | undefined =
+          grossScore === 76
+            ? {
+                h01: {
+                  upAndDown: false,
+                  proximityFeet: 0,
+                  strokesInside160: 4,
+                },
+                h02: {
+                  upAndDown: true,
+                  proximityFeet: 30,
+                  strokesInside160: 3,
+                },
+              }
+            : grossScore === 75
+              ? {
+                  h04: {
+                    upAndDown: true,
+                    proximityFeet: 12,
+                    strokesInside160: 2,
+                  },
+                }
+              : undefined;
+        const detail: PracticeDetail =
           grossScore === 76
             ? fixtureDetailed()
             : grossScore === 85
@@ -123,6 +151,9 @@ export default async function setup() {
                   },
                 }
               : scoreOnlyDetail(grossScore);
+        const courseSnapshot = fixtureSnapshot(
+          grossScore === 39 ? "back9" : "full18",
+        );
         batch.set(doc(team, "rounds", practiceId(index + 100)), {
           ...audit,
           createdBy: uid,
@@ -131,9 +162,7 @@ export default async function setup() {
           recordState: "active",
           kind: "practice",
           playedOn,
-          courseSnapshot: fixtureSnapshot(
-            grossScore === 39 ? "back9" : "full18",
-          ),
+          courseSnapshot,
           eventId: null,
           eventRoundId: null,
           eventSequence: null,
@@ -147,7 +176,10 @@ export default async function setup() {
             confirmedBy: null,
             externalKey: null,
           },
-          detail,
+          detail: firestoreScorecard(
+            { ...detail, ...(shortGame ? { shortGame } : {}) },
+            courseSnapshot.holeNumbers,
+          ),
           resultRevision: 1,
           detailRevision: 1,
           detailUpdatedBy: uid,

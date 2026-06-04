@@ -14,9 +14,17 @@ import {
 } from "../../domain/golf/draft";
 import type { RoundDraft, RoundDraftContent } from "../../domain/golf/draft";
 import type { AssignedRound } from "../../domain/golf/event";
-import { emptyQuickCounts } from "../../domain/golf/round";
-import type { OfficialRound, PracticeRound } from "../../domain/golf/round";
 import {
+  emptyQuickCounts,
+  recordedStrokesInside160,
+} from "../../domain/golf/round";
+import type {
+  OfficialRound,
+  PracticeRound,
+  ShortGameCard,
+} from "../../domain/golf/round";
+import {
+  holeKey,
   officialRoundIdSchema,
   practiceIdSchema,
 } from "../../domain/golf/values";
@@ -24,6 +32,7 @@ import { DraftRepositoryError } from "../../infrastructure/local/roundDrafts";
 import { DetailedScore } from "./DetailedScore";
 import { AssignedScorecard, OfficialResultSummary } from "./AssignedRounds";
 import { SavedRoundActions } from "./SavedRoundActions";
+import { ShortGameFields } from "./ShortGameFields";
 import { GolfDate, ScorecardSummary } from "./ScorecardSummary";
 import type { PracticeDrafts } from "./practiceDrafts";
 import {
@@ -31,7 +40,11 @@ import {
   practiceDraftKey,
   practiceRoundKey,
 } from "./practiceQueryKeys";
-import { hasInvalidScoreNumber, optionalNumber } from "./scoreFields";
+import {
+  hasInvalidScoreNumber,
+  optionalNumber,
+  readShortGame,
+} from "./scoreFields";
 
 type Counts = typeof emptyQuickCounts;
 type SaveDraft = (detail: RoundDraftContent["draftDetail"]) => Promise<void>;
@@ -746,8 +759,7 @@ const countFields = [
   coverageLabel: string;
 }>;
 
-function readQuick(form: HTMLFormElement) {
-  const values = new FormData(form);
+function readQuick(values: FormData, shortGame: ShortGameCard | undefined) {
   const counts = { ...emptyQuickCounts };
   for (const field of countFields) {
     counts[field.count] = optionalNumber(values, field.count);
@@ -757,6 +769,7 @@ function readQuick(form: HTMLFormElement) {
     mode: "quick" as const,
     reportedGross: optionalNumber(values, "reportedGross"),
     counts,
+    ...(shortGame ? { shortGame } : {}),
   };
 }
 
@@ -775,12 +788,30 @@ function QuickScore({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shortGame, setShortGame] = useState(initial.shortGame);
+  const holeNumbers = draft.courseSnapshot.holeNumbers;
+  const [hole, setHole] = useState(holeNumbers[0] ?? 1);
+  const key = holeKey(hole);
+
+  function read(form: HTMLFormElement) {
+    const values = new FormData(form);
+    const updated = readShortGame(values, shortGame, key);
+    setShortGame(updated);
+    return readQuick(values, updated);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setError("");
-    const detail = readQuick(event.currentTarget);
+    const detail = read(event.currentTarget);
+    if (
+      detail.reportedGross !== null &&
+      recordedStrokesInside160(detail.shortGame) > detail.reportedGross
+    ) {
+      setError("Strokes from inside 160 must fit within the total score.");
+      return;
+    }
     const validated = validateDraftSubmission({
       ...draft,
       draftDetail: detail,
@@ -814,7 +845,7 @@ function QuickScore({
           onInvalidNumber();
           return;
         }
-        void save(readQuick(form)).catch(() => {
+        void save(read(form)).catch(() => {
           /* The draft error is displayed above the form. */
         });
       }}
@@ -836,6 +867,31 @@ function QuickScore({
           Include penalty strokes in your total.
         </span>
       </label>
+      <ShortGameFields hole={hole} observation={shortGame?.[key]}>
+        <label className="short-game-hole">
+          Hole
+          <select
+            value={hole}
+            onChange={(event) => {
+              event.stopPropagation();
+              const form = event.currentTarget.form;
+              if (form && hasInvalidScoreNumber(form)) {
+                onInvalidNumber();
+                return;
+              }
+              const selected = Number(event.target.value);
+              if (holeNumbers.includes(selected)) setHole(selected);
+            }}
+          >
+            {holeNumbers.map((number) => (
+              <option key={number} value={number}>
+                Hole {number}
+                {shortGame?.[holeKey(number)] ? " · recorded" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </ShortGameFields>
       <details className="quick-stats">
         <summary>
           Add round stats <span>Optional</span>

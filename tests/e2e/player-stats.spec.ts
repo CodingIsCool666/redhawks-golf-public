@@ -76,6 +76,36 @@ test("player stats filter every measure and expose chart values in a table", asy
     path: testInfo.outputPath("player-stats-trend-viewport.png"),
   });
 
+  const shortGame = page.getByRole("region", {
+    name: "Short game",
+    exact: true,
+  });
+  await expect(shortGame.getByText("14.0 ft", { exact: true })).toBeVisible();
+  await expect(
+    shortGame.getByText("2 of 3 chances", { exact: true }),
+  ).toHaveCount(2);
+  await shortGame.getByText("Round-by-round trend", { exact: true }).click();
+  await shortGame
+    .getByRole("combobox", { name: "Measure" })
+    .selectOption("proximity100");
+  await expect(
+    shortGame.getByRole("application", { name: "100-yard proximity by round" }),
+  ).toBeVisible();
+  const shots = shortGame.getByRole("table", {
+    name: "100-yard proximity by round",
+  });
+  await expect(
+    shots.getByRole("row", { name: "Nov 29, 2026 12.0 ft 1 recorded shot" }),
+  ).toBeVisible();
+  await expect(
+    shots.getByRole("row", { name: "Nov 23, 2026 15.0 ft 2 recorded shots" }),
+  ).toBeVisible();
+  await shortGame.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("short-game-trend.png"),
+  });
+  await shortGame.getByText("Round-by-round trend", { exact: true }).click();
+
   await period.selectOption("30");
   await expect(summary.getByText("79.0", { exact: true })).toBeVisible();
   await expect(summary.getByText("7", { exact: true })).toBeVisible();

@@ -39,6 +39,12 @@ export function roundsCsv(
     "Scrambles made",
     "Scramble opportunities recorded",
     "Penalties on fully recorded rounds",
+    "Up-and-downs made",
+    "Up-and-down chances recorded",
+    "Average 100-yard proximity (ft)",
+    "100-yard approaches recorded",
+    "3 or better inside 160 yards",
+    "160-yard chances recorded",
   ];
   const rows: Cell[][] = [headers];
   const rounds = [...records].sort((first, second) =>
@@ -92,6 +98,18 @@ export function roundsCsv(
         ? null
         : metrics.scrambling.denominator,
       metrics.penaltiesPerRound.value,
+      metrics.shortGame.upAndDown.numerator,
+      metrics.shortGame.upAndDown.value === null
+        ? null
+        : metrics.shortGame.upAndDown.denominator,
+      metrics.shortGame.proximity100.value,
+      metrics.shortGame.proximity100.value === null
+        ? null
+        : metrics.shortGame.proximity100.denominator,
+      metrics.shortGame.threeOrBetter160.numerator,
+      metrics.shortGame.threeOrBetter160.value === null
+        ? null
+        : metrics.shortGame.threeOrBetter160.denominator,
     ]);
   }
   return rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";

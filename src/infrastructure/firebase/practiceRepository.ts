@@ -35,7 +35,7 @@ import {
   seasonSchema,
   teamSchema,
 } from "../../domain/identity/schemas";
-import { firestoreRound } from "./golfConverters";
+import { firestoreRound, firestoreScorecard } from "./golfConverters";
 import { readIdentity } from "./identityConverters";
 
 const pageSize = 25;
@@ -221,6 +221,10 @@ export function createPracticeRepository(
           }
           const write = {
             ...stable,
+            detail: firestoreScorecard(
+              stable.detail,
+              stable.courseSnapshot.holeNumbers,
+            ),
             resultUpdatedAt: serverTimestamp(),
             detailUpdatedAt: serverTimestamp(),
             detailUpdatedBy: uid,

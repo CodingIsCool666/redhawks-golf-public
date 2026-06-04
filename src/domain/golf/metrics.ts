@@ -1,5 +1,10 @@
 import type { CourseSnapshot } from "./course";
-import type { ActiveRound, PracticeDetail, RoundRecord } from "./round";
+import type {
+  ActiveRound,
+  PracticeDetail,
+  RoundRecord,
+  ShortGameObservation,
+} from "./round";
 import { holeKey } from "./values";
 
 export type Metric = {
@@ -8,7 +13,7 @@ export type Metric = {
   denominator: number;
   eligibleCount: number | null;
   coverageCount: number;
-  unit: "strokes" | "percent" | "players";
+  unit: "strokes" | "percent" | "players" | "feet";
 };
 
 type Selection = {
@@ -106,14 +111,19 @@ function emptySample(): Sample {
   };
 }
 
-function scorecardSample(round: CompletedRound): Sample {
-  const detail: PracticeDetail | null =
-    round.kind === "practice"
-      ? round.detail
-      : round.supplemental.status === "matches" &&
-          round.supplemental.detail.mode !== "none"
-        ? round.supplemental.detail
-        : null;
+function eligibleScorecard(round: CompletedRound): PracticeDetail | null {
+  if (round.kind === "practice") return round.detail;
+  const { supplemental } = round;
+  return supplemental.status === "matches" &&
+    supplemental.detail.mode !== "none"
+    ? supplemental.detail
+    : null;
+}
+
+function scorecardSample(
+  detail: PracticeDetail | null,
+  snapshot: CourseSnapshot,
+): Sample {
   if (detail === null) return emptySample();
   if (detail.mode === "quick") {
     const c = detail.counts;
@@ -135,10 +145,10 @@ function scorecardSample(round: CompletedRound): Sample {
       coverage: previous.coverage + 1,
     };
   };
-  for (const number of round.courseSnapshot.holeNumbers) {
+  for (const number of snapshot.holeNumbers) {
     const key = holeKey(number);
     const hole = detail.holes[key];
-    const par = round.courseSnapshot.pars?.[key];
+    const par = snapshot.pars?.[key];
     if (!hole || par === undefined) continue;
     if (hole.fairway === "hit" || hole.fairway === "miss")
       add("fir", Number(hole.fairway === "hit"));
@@ -178,7 +188,7 @@ function ratio(
 
 function average(
   values: readonly number[],
-  eligibleCount: number,
+  eligibleCount: number | null,
   unit: Metric["unit"] = "strokes",
 ): Metric {
   const numerator = values.reduce((sum, value) => sum + value, 0);
@@ -189,6 +199,35 @@ function average(
     eligibleCount,
     coverageCount: values.length,
     unit,
+  };
+}
+
+export function shortGameMetrics(
+  observations: readonly ShortGameObservation[],
+) {
+  function successRate(values: number[]) {
+    const metric = average(values, null, "percent");
+    return {
+      ...metric,
+      value: metric.value === null ? null : metric.value * 100,
+    };
+  }
+  return {
+    upAndDown: successRate(
+      observations.flatMap(({ upAndDown }) =>
+        upAndDown === null ? [] : [Number(upAndDown)],
+      ),
+    ),
+    proximity100: average(
+      observations.flatMap(({ proximityFeet }) => proximityFeet ?? []),
+      null,
+      "feet",
+    ),
+    threeOrBetter160: successRate(
+      observations.flatMap(({ strokesInside160 }) =>
+        strokesInside160 === null ? [] : [Number(strokesInside160 <= 3)],
+      ),
+    ),
   };
 }
 
@@ -237,7 +276,11 @@ export function golfMetrics(
   selection: Selection,
 ) {
   const rounds = selectCompletedRounds(records, selection);
-  const samples = rounds.map(scorecardSample);
+  const cards = rounds.map(eligibleScorecard);
+  const samples = rounds.map((round, index) =>
+    scorecardSample(cards[index] ?? null, round.courseSnapshot),
+  );
+  const shortGame = cards.map((card) => Object.values(card?.shortGame ?? {}));
   const eligibleHoles = rounds.length * selection.length;
   const firEligible = rounds.every(
     (round) => round.courseSnapshot.pars !== null,
@@ -330,6 +373,12 @@ export function golfMetrics(
     threePuttRate: ratio(samples, "threePutts", eligibleHoles),
     scrambling: ratio(samples, "scrambling", scrambleEligible),
     penaltiesPerRound: average(fullRounds("penalties"), rounds.length),
+    shortGame: shortGameMetrics(shortGame.flat()),
+    shortGameTrend: rounds.map((round, index) => ({
+      id: round.id,
+      date: round.playedOn,
+      metrics: shortGameMetrics(shortGame[index] ?? []),
+    })),
     distribution: {
       counts: scoredHoles > 0 ? distribution : null,
       scoredHoles,

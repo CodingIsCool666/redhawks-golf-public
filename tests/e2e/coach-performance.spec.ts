@@ -75,6 +75,24 @@ test("coach compares player-weighted averages and opens filtered profiles", asyn
     fullPage: true,
   });
 
+  await comparison.selectOption("proximity100");
+  await expect(
+    playerRow.getByRole("cell", { name: "14.0 ft", exact: true }),
+  ).toBeVisible();
+  await expect(
+    playerRow.getByRole("cell", { name: "3", exact: true }),
+  ).toBeVisible();
+  await expect(table.getByRole("row").nth(1)).toContainText("Sample Player");
+  await comparison.selectOption("upAndDown");
+  await expect(
+    playerRow.getByRole("cell", { name: "2 / 3", exact: true }),
+  ).toBeVisible();
+  await comparison.selectOption("threeOrBetter160");
+  await expect(
+    playerRow.getByRole("cell", { name: "66.7%", exact: true }),
+  ).toBeVisible();
+  await comparison.selectOption("gir");
+
   await period.selectOption("30");
   await expect(
     playerRow.getByRole("cell", { name: "7", exact: true }),

@@ -28,6 +28,7 @@ import { createDrillAssignments } from "../../src/infrastructure/firebase/drillA
 import { createDrillLibrary } from "../../src/infrastructure/firebase/drillLibrary";
 import { createDrillResults } from "../../src/infrastructure/firebase/drillResults";
 import { createEventRepository } from "../../src/infrastructure/firebase/eventRepository";
+import { firestoreRound } from "../../src/infrastructure/firebase/golfConverters";
 import { createOfficialRoundRepository } from "../../src/infrastructure/firebase/officialRoundRepository";
 import { createPracticeRepository } from "../../src/infrastructure/firebase/practiceRepository";
 import { createSeasonExportService } from "../../src/infrastructure/firebase/seasonExport";
@@ -43,6 +44,10 @@ const run = promisify(execFile);
 const team = "recovery-fixture-team";
 const coach = "recovery-fixture-coach";
 const player = "recovery-fixture-player";
+const shortGame = {
+  h01: { upAndDown: false, proximityFeet: 0, strokesInside160: 3 },
+  h04: { upAndDown: true, proximityFeet: 20, strokesInside160: 4 },
+};
 const event = "recovery-invitational";
 const eventRound = "recovery-invitational-round";
 const course = "cedar-course";
@@ -182,10 +187,10 @@ async function createSeasonRecords(coachDb: Firestore, playerDb: Firestore) {
     tee: null,
   });
   const practice = fixtureSubmission(901, player, 74);
-  await createPracticeRepository(playerDb, team, clock).savePractice(
-    player,
-    practice,
-  );
+  await createPracticeRepository(playerDb, team, clock).savePractice(player, {
+    ...practice,
+    detail: { ...practice.detail, shortGame },
+  });
 
   await createDrillLibrary(coachDb, team).saveVersion({
     uid: coach,
@@ -415,6 +420,21 @@ it("E13 restores a validated coach package with equivalent records and scoped hi
           )
         ).get("newResult.grossScore"),
       ).toBe(77);
+      const savedPractice = await getDocFromServer(
+        doc(restored, "teams", team, "rounds", practiceId),
+      );
+      expect(savedPractice.get("detail.shortGame")).toBe(
+        JSON.stringify(
+          Array.from({ length: 18 }, (_, index) =>
+            index === 0 ? [false, 0, 3] : index === 3 ? [true, 20, 4] : null,
+          ),
+        ),
+      );
+      expect(
+        firestoreRound(savedPractice.id, savedPractice.data()),
+      ).toMatchObject({
+        detail: { shortGame },
+      });
       expect(
         (
           await getDocFromServer(

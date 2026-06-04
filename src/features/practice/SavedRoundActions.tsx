@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
 import { GolfRepositoryError } from "../../application/golf/repositories";
 import type { PracticeRepository } from "../../application/golf/repositories";
+import { editScorecard } from "../../domain/golf/draft";
 import type { PracticeRound } from "../../domain/golf/round";
 import { DraftRepositoryError } from "../../infrastructure/local/roundDrafts";
 import type { PracticeDrafts } from "./practiceDrafts";
@@ -31,10 +32,7 @@ export function SavedRoundActions({
     setBusy(true);
     setError("");
     try {
-      const detail =
-        round.detail.mode === "detailed"
-          ? ({ mode: "detailed", holes: round.detail.holes } as const)
-          : round.detail;
+      const detail = editScorecard(round.detail);
       const draft =
         (await drafts.get(round.id)) ??
         (await drafts.create({

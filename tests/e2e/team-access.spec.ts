@@ -309,8 +309,74 @@ test("coach approval permits practice logging and revocation closes access", asy
     await total.fill("77");
     await expect(page.getByText("Draft saved on this device")).toBeVisible();
     await expect(total).toBeFocused();
+    const shortGameToggle = page.locator("summary").filter({
+      hasText: /^Short-game stats/,
+    });
+    const proximity = page.getByRole("spinbutton", {
+      name: /^100-yard proximity/,
+    });
+    const recovery = page.getByRole("combobox", { name: /^Up-and-down/ });
+    const inside160 = page.getByRole("spinbutton", {
+      name: /^Strokes from 160/,
+    });
+    const hole = page.getByRole("combobox", { name: "Hole", exact: true });
+    await expect(proximity).toBeHidden();
+    await shortGameToggle.focus();
+    await shortGameToggle.press("Enter");
+    await expect(shortGameToggle).toBeFocused();
+    await expect(proximity).toHaveAccessibleName("100-yard proximity (ft)");
+    await expect(proximity).toHaveAccessibleDescription(
+      /first approach from 100 yards or closer/,
+    );
+    await recovery.selectOption("missed");
+    await proximity.fill("-1");
+    await hole.selectOption("2");
+    await expect(hole).toHaveValue("1");
+    await proximity.fill("0");
+    await inside160.fill("3");
+    await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    await hole.selectOption("2");
+    await expect(proximity).toHaveValue("");
+    await recovery.selectOption("made");
+    await proximity.fill("12");
+    await inside160.fill("4");
+    await hole.selectOption("1");
+    await expect(recovery).toHaveValue("missed");
+    await expect(proximity).toHaveValue("0");
+    await expect(page.getByText("Draft saved on this device")).toBeVisible();
+    const originalViewport = page.viewportSize();
+    for (const viewport of [
+      { width: 206, height: 780 },
+      { width: 320, height: 780 },
+      { width: 402, height: 874 },
+      { width: 1440, height: 900 },
+    ]) {
+      const { width } = viewport;
+      await page.setViewportSize(viewport);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      for (const field of [hole, recovery, proximity, inside160]) {
+        const box = await field.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.x).toBeGreaterThanOrEqual(0);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      }
+      if (width > 206) {
+        await shortGameToggle.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`short-game-entry-${width}.png`),
+        });
+      }
+    }
+    if (originalViewport) await page.setViewportSize(originalViewport);
     await page.reload();
     await expect(total).toHaveValue("77", { timeout: 12_000 });
+    await shortGameToggle.click();
+    await expect(proximity).toHaveValue("0");
+    await hole.selectOption("2");
+    await expect(proximity).toHaveValue("12");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -333,6 +399,9 @@ test("coach approval permits practice logging and revocation closes access", asy
       await expect(
         page.getByText("Saved on this device. Waiting to sync."),
       ).toBeVisible();
+      await expect(page.getByLabel("Recorded short-game stats")).toContainText(
+        "6.0 ft · 2 recorded shots",
+      );
       await expect(
         page.getByText("Saved to the team", { exact: true }),
       ).toHaveCount(0);
@@ -383,6 +452,9 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(
       page.getByText("Saved to the team", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel("Recorded short-game stats")).toContainText(
+      "50.0% · 1 of 2 chances",
+    );
     const savedRoundUrl = page.url();
     await page.getByRole("button", { name: "Edit score", exact: true }).click();
     await expect(total).toHaveValue("77");
@@ -527,15 +599,26 @@ test("coach approval permits practice logging and revocation closes access", asy
     await putts.fill("0");
     await expect(page.getByText("Draft saved on this device")).toBeVisible();
     await expect(putts).toBeFocused();
+    await shortGameToggle.click();
+    const detailedProximity = page.getByRole("spinbutton", {
+      name: /^100-yard proximity/,
+    });
+    await detailedProximity.fill("7");
+    await expect(page.getByText("Draft saved on this device")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Hole 11" })).toBeVisible();
     await page.getByRole("button", { name: "Previous" }).click();
     await expect(putts).toHaveValue("0");
+    await shortGameToggle.click();
+    await expect(detailedProximity).toHaveValue("7");
     await page.getByRole("button", { name: "Next hole" }).click();
     await playHoles(page, 11, [5, 3, 4, 4, 5, 3, 4, 4]);
     await expect(
       page.getByRole("table", { name: "Hole scores" }).getByRole("row"),
     ).toHaveCount(10);
+    await expect(page.getByLabel("Recorded short-game stats")).toContainText(
+      "7.0 ft",
+    );
     await page.getByRole("button", { name: "Save round", exact: true }).click();
     await expect(
       page.getByText("Saved to the team", { exact: true }),
