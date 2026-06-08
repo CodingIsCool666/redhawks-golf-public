@@ -640,6 +640,8 @@ Install optional dependencies only when needed. Use current documented Tailwind 
 
 ### 14.2 Release checklist
 
+Hosting revalidates the root and deep links, the install files, and other stable URLs. Serve hashed `/assets/` files with the immutable cache policy. Missing assets and icons use the Hosting 404 page. The service worker excludes the same static paths from its navigation fallback. Check the shell, service worker and missing-asset response headers on the approved HTTPS origin. See ADR-065.
+
 - Approved privacy/ownership, ranking visibility, coach policy and actual device restrictions; no student data before approval.
 - Spark verified, no billing account, correct project and region, Auth authorized domains, password policy, verified emails, production rules deny by default, indexes deployed, coach bootstrap via approved IAM.
 - Build/lint/typecheck/unit/rules/integration/e2e checks pass; actual iPhone install/offline/update test; desktop coach test; access denied scenarios; export/restore test in emulator.

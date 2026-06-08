@@ -191,6 +191,10 @@ Practice edits reuse their field diff to validate a changed course snapshot and 
 
 **ADR-064, 2026-12-07.** The owner approved using a separate Spark project for fictional Firestore rehearsal. The rehearsal used Cloud Firestore Standard in `us-central1`, the email/password provider, and the checked-in Rules and indexes. Temporary fictional accounts exercised the normal repositories, then were disabled. The local build uses the emulator configuration. Real-team project ownership, data and sporting policies still need separate approval.
 
+### Hosting cache policy
+
+**ADR-065, 2026-12-08.** Apply revalidation to the app shell at the root and deep links, and to stable files such as the service worker, manifest and icons. Firebase matches headers against the requested URL before rewriting a route to the shell. A missing asset previously received the shell with the asset cache lifetime. Give versioned assets the long cache lifetime. Exclude asset and icon paths from the Hosting and service worker navigation fallbacks and serve a small 404 page for missing files. Use a dedicated cache rule for the Hosting error page and check it on the approved origin before release. The change is in Hosting and service worker configuration. Rollback can restore the previous static configuration and its draft-compatible build. [Firebase Hosting configuration](https://firebase.google.com/docs/hosting/full-config#headers)
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

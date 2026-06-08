@@ -18,6 +18,8 @@
     "test": "vitest run --project unit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-redhawks-golf \"vitest run --project rules\"",
     "test:integration": "firebase emulators:exec --only auth,firestore --project demo-redhawks-golf \"vitest run --project integration\"",
+    "pretest:hosting": "npm run build",
+    "test:hosting": "node --import ./scripts/hosting-test-paths.mjs node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only hosting --project demo-redhawks-golf \"node --test scripts/hosting.test.mjs\"",
     "pretest:e2e": "npm run build",
     "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-redhawks-golf \"playwright test\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-redhawks-golf",

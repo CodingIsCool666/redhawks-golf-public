@@ -137,4 +137,5 @@ test("the offline shell precaches only same-origin static assets", async ({
   await expect(
     page.getByRole("table", { name: "Strokes by hole" }),
   ).toBeVisible();
+  await expect(page.goto("/assets/missing-offline-check.js")).rejects.toThrow();
 });

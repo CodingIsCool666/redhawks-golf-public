@@ -31,8 +31,14 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{css,html,js,png,webmanifest}"],
+        globIgnores: ["**/404.html"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/__\//, /^\/auth\/action(?:\/|$)/],
+        navigateFallbackDenylist: [
+          /^\/__\//,
+          /^\/auth\/action(?:\/|$)/,
+          /^\/(?:assets|icons)(?:[/?]|$)/,
+          /^\/404\.html(?:\?|$)/,
+        ],
         clientsClaim: true,
         cleanupOutdatedCaches: true,
       },
