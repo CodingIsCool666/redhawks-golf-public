@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+const hub = process.env.FIREBASE_EMULATOR_HUB ?? "";
+assert.match(hub, /^127\.0\.0\.1:\d+$/, "Start the local Hosting test.");
+const registry = await fetch("http://" + hub + "/emulators", {
+  signal: AbortSignal.timeout(5_000),
+});
+assert.equal(registry.status, 200);
+const { hosting } = await registry.json();
+assert.equal(hosting.host, "127.0.0.1");
+assert.ok(Number.isInteger(hosting.port));
+const origin = new URL("http://127.0.0.1:" + hosting.port);
+const index = await readFile(
+  new URL("../dist/index.html", import.meta.url),
+  "utf8",
+);
+
+function get(path, headers) {
+  return fetch(new URL(path, origin), {
+    redirect: "error",
+    headers,
+    signal: AbortSignal.timeout(5_000),
+  });
+}
+
+function expectSafetyHeaders(response) {
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+}
+
+test("root and pasted coach and player links revalidate the app shell", async () => {
+  for (const path of [
+    "/",
+    "/index.html",
+    "/coach/members",
+    "/player/stats",
+    "/unknown-route",
+  ]) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("cache-control"), "no-cache", path);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html/);
+    expectSafetyHeaders(response);
+    assert.equal(await response.text(), index, path);
+  }
+});
+
+test("an unchanged deep link can revalidate with its ETag", async () => {
+  const path = "/coach/members";
+  const first = await get(path);
+  const etag = first.headers.get("etag");
+  assert.ok(etag);
+  await first.arrayBuffer();
+  const again = await get(path, { "If-None-Match": etag });
+  assert.equal(again.status, 304);
+  assert.equal(again.headers.get("cache-control"), "no-cache");
+});
+
+test("hashed bundles are immutable and install files revalidate", async () => {
+  const bundles = [...index.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(
+    ([, path]) => path,
+  );
+  assert.ok(bundles.some((path) => path.endsWith(".js")));
+  assert.ok(bundles.some((path) => path.endsWith(".css")));
+  for (const path of bundles) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(
+      response.headers.get("cache-control"),
+      "public, max-age=31536000, immutable",
+      path,
+    );
+    assert.match(
+      response.headers.get("content-type") ?? "",
+      path.endsWith(".js") ? /javascript/ : /^text\/css/,
+    );
+    expectSafetyHeaders(response);
+    await response.arrayBuffer();
+  }
+
+  for (const [path, type] of [
+    ["/sw.js", /javascript/],
+    ["/manifest.webmanifest", /^application\/manifest\+json/],
+    ["/icons/icon-192.png", /^image\/png/],
+  ]) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("cache-control"), "no-cache", path);
+    assert.match(response.headers.get("content-type") ?? "", type, path);
+    expectSafetyHeaders(response);
+    await response.arrayBuffer();
+  }
+});
+
+test("asset errors return a file error page with a dedicated cache rule", async () => {
+  const errorPage = await get("/404.html");
+  assert.equal(errorPage.status, 404);
+  assert.equal(errorPage.headers.get("cache-control"), "no-store");
+  const errorHtml = await errorPage.text();
+  assert.match(errorHtml, /File unavailable/);
+
+  for (const path of [
+    "/assets",
+    "/assets/",
+    "/assets/missing-check.js",
+    "/icons",
+    "/icons/",
+    "/icons/missing-check.png",
+  ]) {
+    const response = await get(path);
+    assert.equal(response.status, 404, path);
+    expectSafetyHeaders(response);
+    assert.equal(await response.text(), errorHtml, path);
+  }
+});

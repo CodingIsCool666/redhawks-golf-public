@@ -65,6 +65,7 @@ npm run typecheck
 npm run test
 npm run test:rules
 npm run test:integration
+npm run test:hosting
 npm run build
 npx playwright install chromium webkit
 npm run test:e2e
