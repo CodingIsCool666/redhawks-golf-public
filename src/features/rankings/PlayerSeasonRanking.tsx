@@ -83,6 +83,11 @@ function RankingSnapshot({
   const { sharing, entries, publishedAt } = ranking;
   const { policy } = sharing;
   const mine = entries.find((entry) => entry.playerId === uid);
+  const rank = mine?.rank ?? null;
+  const tied =
+    sharing.visibility === "team" &&
+    rank !== null &&
+    entries.some((entry) => entry.playerId !== uid && entry.rank === rank);
   const meanLabel =
     policy.metric === "grossMean" ? "Gross mean" : "Normalized mean";
   const formatTime = new Intl.DateTimeFormat("en-US", {
@@ -97,7 +102,9 @@ function RankingSnapshot({
       {mine ? (
         <div className="player-ranking-score">
           <div>
-            <p className="player-ranking-label">Your rank</p>
+            <p className="player-ranking-label">
+              {tied ? "Your rank (tied)" : "Your rank"}
+            </p>
             <p
               className={
                 mine.provisional
@@ -105,7 +112,7 @@ function RankingSnapshot({
                   : "player-ranking-number"
               }
             >
-              {mine.provisional ? "Provisional" : mine.rank}
+              {mine.provisional ? "Provisional" : rank}
             </p>
           </div>
           <div>

@@ -230,6 +230,8 @@ The proposed policy uses the latest 10 coach-confirmed 18-hole tournament and qu
 
 The local review fixture uses a one-round minimum to exercise the workflow. Two fictional players each had an official 76 and shared first at a normalized mean of 2.0. A player-entered 74 remained attached as a scorecard. An unrated round and a pending result appeared in the coach's coverage review. The coach makes the tournament selection using the standings and the rest of the team's performance record.
 
+The fictional Cloud rehearsal used the proposed five-round minimum. For the coach's review, use a fictional posted sheet with two 76s and a no-show. Have the coach select the entrants, check the played tee and rating category, and confirm the sheet. In **Ranking preview**, compare the expected tie with the standings and review the team and personal audiences. Record how the coach's actual sheets represent no-shows, withdrawals and disqualifications and where the workflow took extra effort.
+
 G3 awaits the coach's decision on the eligible events, score metric, round window, minimum and ties. G2 and G4 remain open for the school-approved sharing scope and the coach's validation of actual tee ratings.
 
 ### Pilot review on 2026-12-07

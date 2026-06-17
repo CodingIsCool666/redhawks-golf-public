@@ -111,6 +111,9 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
     await expect(player).toHaveURL(/\/player\/team$/);
     const ranking = player.getByRole("region", { name: "Season ranking" });
     await expect(ranking).toContainText("1 of 1 eligible rounds used");
+    await expect(
+      ranking.getByText("Your rank (tied)", { exact: true }),
+    ).toBeVisible();
     await expect(ranking).toContainText("18-hole qualifier results");
     await expect(ranking.locator("time")).toHaveCount(2);
     const disclosure = ranking.getByText("Team standings", { exact: true });
@@ -166,6 +169,10 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
     await expect(ranking).toContainText(
       "Your ranking is visible to you and your coaches.",
     );
+    await expect(ranking.getByText("Your rank", { exact: true })).toBeVisible();
+    await expect(
+      ranking.getByText("Your rank (tied)", { exact: true }),
+    ).toHaveCount(0);
     await expect(ranking.getByRole("table")).toHaveCount(0);
     await expect(
       ranking.getByText("Sample Entrant", { exact: true }),
