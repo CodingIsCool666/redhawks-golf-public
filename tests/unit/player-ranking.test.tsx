@@ -77,6 +77,7 @@ it("shows published rank, scoring policy and selected round count with the team 
   openRanking(shared("team", [ranked, teammate]));
   const region = screen.getByRole("region", { name: "Season ranking" });
   await within(region).findByText("5 of 7 eligible rounds used");
+  expect(within(region).getByText("Your rank", { exact: true })).toBeVisible();
   expect(within(region).getByText("2.3", { selector: "p" })).toBeVisible();
   expect(within(region).getByText(/18-hole qualifier results/)).toBeVisible();
   expect(
@@ -168,7 +169,10 @@ function pendingRanking() {
 }
 
 it("removes the previous audience from the page during a fresh standings check", async () => {
-  const current = shared("team", [ranked, teammate]);
+  const current = shared("team", [
+    ranked,
+    { ...teammate, rank: ranked.rank, metricTenths: ranked.metricTenths },
+  ]);
   const pending = pendingRanking();
   const reader = {
     loadPlayerRanking: vi
@@ -179,6 +183,7 @@ it("removes the previous audience from the page during a fresh standings check",
   const queryClient = new QueryClient();
   openRanking(current, reader, queryClient);
   expect(await screen.findByText("Team standings")).toBeVisible();
+  expect(screen.getByText("Your rank (tied)")).toBeVisible();
   expect(screen.getByText("Sample Teammate")).toBeInTheDocument();
 
   act(() => {
@@ -186,11 +191,14 @@ it("removes the previous audience from the page during a fresh standings check",
   });
   expect(await screen.findByText("Checking standings…")).toBeVisible();
   expect(screen.queryByText("Sample Teammate")).toBeNull();
+  expect(screen.queryByText("Your rank (tied)")).toBeNull();
 
   await act(async () => pending.respond(shared("ownOnly", [ranked])));
   expect(
     await screen.findByText("Your ranking is visible to you and your coaches."),
   ).toBeVisible();
+  expect(screen.getByText("Your rank", { exact: true })).toBeVisible();
+  expect(screen.queryByText("Your rank (tied)")).toBeNull();
   expect(screen.queryByText("Team standings")).toBeNull();
 });
 
