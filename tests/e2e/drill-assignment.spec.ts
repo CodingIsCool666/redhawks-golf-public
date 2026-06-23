@@ -283,17 +283,31 @@ test("a player logs a measured session, corrects it and removes it from history"
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   if (phone) await page.setViewportSize({ width: 320, height: 670 });
-  await page.goto("/player/practice");
+  await page.goto("/player/home");
   await page.getByLabel("Email", { exact: true }).fill("player@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  const openPractice = page.getByRole("link", { name: "Open practice" });
+  await expect(openPractice).toBeVisible();
+  await openPractice.click();
   await expect(
     page.getByRole("heading", { name: "Practice", exact: true }),
   ).toBeVisible();
   const inbox = page.getByRole("region", { name: "My assignments" });
+  const coachAssignments = inbox.getByRole("region", {
+    name: "From your coach",
+  });
+  const assignedDrill = coachAssignments.getByRole("link", {
+    name: new RegExp(title),
+  });
+  await expect(assignedDrill).toBeVisible();
   await expect(
-    inbox.getByRole("link", {
-      name: new RegExp(`${title}.*2 sessions.*Active`),
+    assignedDrill.getByText("Sessions", { exact: true }),
+  ).toBeVisible();
+  await expect(assignedDrill.getByText("2", { exact: true })).toBeVisible();
+  await expect(
+    assignedDrill.getByText(phone ? "23 strokes or fewer" : "17 of 20", {
+      exact: true,
     }),
   ).toBeVisible();
   expect(
@@ -305,9 +319,7 @@ test("a player logs a measured session, corrects it and removes it from history"
     path: testInfo.outputPath("player-practice-inbox.png"),
     fullPage: true,
   });
-  await inbox
-    .getByRole("link", { name: new RegExp(`${title}.*2 sessions.*Active`) })
-    .click();
+  await assignedDrill.click();
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
   ).toBeFocused();
@@ -577,7 +589,28 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     });
     await sessionDates.focus();
     await sessionDates.press("Enter");
+    await expect(sessionDates).toBeFocused();
     await expect(sessionDates).toHaveAttribute("aria-expanded", "true");
+    const focus = await sessionDates.evaluate((button) => {
+      const playerName = button.closest("th")?.querySelector("strong");
+      if (!playerName) throw new Error("The action must follow a player name.");
+      const style = getComputedStyle(button);
+      const bounds = button.getBoundingClientRect();
+      const outlineReach =
+        Number.parseFloat(style.outlineWidth) +
+        Number.parseFloat(style.outlineOffset);
+      return {
+        outline: style.outlineStyle,
+        clearance:
+          bounds.top - outlineReach - playerName.getBoundingClientRect().bottom,
+        width: bounds.width,
+        height: bounds.height,
+      };
+    });
+    expect(focus.outline).toBe("solid");
+    expect(focus.clearance).toBeGreaterThanOrEqual(2);
+    expect(focus.width).toBeGreaterThanOrEqual(44);
+    expect(focus.height).toBeGreaterThanOrEqual(44);
     await expect(
       roster
         .getByRole("list", { name: "Session dates and scores" })

@@ -5,13 +5,12 @@ import {
 } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import type { DrillCursor, DrillLibrary } from "../../application/golf/drills";
 import { demoTeamId } from "../../application/identity/repository";
 import type { DrillVersion } from "../../domain/golf/drill";
 import { DrillDetail } from "./DrillDetail";
 import { DrillEditor } from "./DrillEditor";
-import { assignmentsPath } from "./assignmentPaths";
+import { CoachPracticeNav } from "./CoachPracticeNav";
 import { drillCategoryLabels } from "./drillPresentation";
 import "./drillLibrary.css";
 
@@ -105,9 +104,6 @@ export function CoachDrillLibrary({
           Drill library
         </h1>
         <div className="drill-actions">
-          <Link className="text-link" to={assignmentsPath}>
-            Assignments
-          </Link>
           <button
             className="button button-primary"
             ref={add}
@@ -124,6 +120,7 @@ export function CoachDrillLibrary({
           </button>
         </div>
       </header>
+      <CoachPracticeNav />
       {message && (
         <p className="access-result drill-status" role="status">
           {message}

@@ -1,5 +1,6 @@
 .drill-page-heading {
   align-items: center;
+  margin-bottom: 12px;
 }
 
 .drill-workbench {
@@ -20,9 +21,11 @@
 }
 
 .drill-directory-list {
-  padding: 4px 12px;
-  border-block: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 42%, var(--canvas));
+  padding: 0;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
 .drill-directory-list li + li,
@@ -37,7 +40,7 @@
   gap: 12px;
   width: 100%;
   min-height: 62px;
-  padding: 9px 11px;
+  padding: 10px 14px;
   text-align: start;
   overflow-wrap: anywhere;
   border-inline-start: 2px solid transparent;
@@ -46,6 +49,10 @@
 .drill-choice strong,
 .drill-choice small {
   display: block;
+}
+
+.drill-choice:focus-visible {
+  outline-offset: -4px;
 }
 
 .drill-choice strong {
@@ -68,20 +75,20 @@
 
 @media (hover: hover) {
   .drill-choice:hover {
-    background: var(--surface);
+    background: var(--canvas);
   }
 }
 
 .drill-choice[aria-current="true"] {
   color: var(--brand);
-  background: var(--surface);
+  background: var(--brand-soft);
   border-inline-start-color: var(--brand);
 }
 
 @media (min-width: 721px) {
   .drill-choice[data-previewed="true"] {
     color: var(--brand);
-    background: var(--surface);
+    background: var(--brand-soft);
     border-inline-start-color: var(--brand);
   }
 }
@@ -379,6 +386,7 @@
 
   .drill-library[data-open="true"] .drill-directory,
   .drill-library[data-open="true"] .drill-page-heading .drill-actions,
+  .drill-library[data-open="true"] .practice-view-nav,
   .drill-library[data-open="false"] .drill-open {
     display: none;
   }

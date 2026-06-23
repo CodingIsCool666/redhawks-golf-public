@@ -8,6 +8,101 @@
   border-bottom: 1px solid var(--line);
 }
 
+.player-home-heading {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.home-practice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+  margin-block: 22px 28px;
+  overflow: clip;
+  border-radius: 12px;
+  background: #351c23;
+  color: white;
+}
+
+.home-practice-content {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+  padding: clamp(19px, 4vw, 46px);
+}
+
+.home-practice-content h2 {
+  font-size: clamp(1.7rem, 4.8vw, 2.8rem);
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.home-practice-content p {
+  color: #edd5d9;
+  font-size: clamp(0.87rem, 2vw, 1rem);
+  line-height: 1.35;
+}
+
+.home-practice .home-practice-action {
+  min-width: 0;
+  margin-top: 10px;
+  background: #fff7ee;
+  color: #351c23;
+  white-space: normal;
+  text-align: start;
+}
+
+.home-practice-action:hover {
+  background: #f6e3d7;
+}
+
+.home-practice-action:focus-visible {
+  outline-color: #f3cc9f;
+}
+
+.home-practice-picture {
+  position: relative;
+  background: #424a31;
+}
+
+.home-practice-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 63% 24%;
+}
+
+@media (min-width: 800px) {
+  .home-practice {
+    min-height: 248px;
+  }
+}
+
+@media (max-width: 440px) {
+  .home-practice {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 37%);
+  }
+
+  .home-practice .home-practice-action {
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 0.83rem;
+  }
+}
+
+@media (max-width: 300px) {
+  .home-practice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-practice-picture {
+    display: none;
+  }
+}
+
 .local-only-banner {
   padding: 10px 12px;
   margin-bottom: 16px;
@@ -54,6 +149,32 @@
   list-style: none;
   margin-top: 12px;
   border-top: 1px solid var(--line);
+}
+
+.saved-round-list {
+  margin-bottom: 12px;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.saved-round-list .draft-row {
+  padding-inline: clamp(14px, 3vw, 20px);
+}
+
+.saved-round-list li:last-child .draft-row {
+  border-block-end: 0;
+}
+
+.saved-round-list .draft-row:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) {
+  .saved-round-list .draft-row:hover {
+    background: var(--score-tint);
+  }
 }
 
 .draft-row {
@@ -849,6 +970,7 @@
   padding: clamp(15px, 3vw, 24px);
   border: 1px solid var(--line);
   border-inline-start: 3px solid var(--brand);
+  border-radius: 12px;
   background: var(--surface);
 }
 

@@ -1,0 +1,47 @@
+.coach-practice-context {
+  color: var(--brand);
+}
+
+.practice-view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-block-end: clamp(20px, 3.6vw, 30px);
+  border-block-end: 1px solid var(--line);
+}
+
+.practice-view-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 47px;
+  padding: 8px clamp(8px, 2.5vw, 18px);
+  border-block-end: 2px solid transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.practice-view-nav a[aria-current="page"] {
+  border-block-end-color: var(--brand);
+  color: var(--brand);
+  font-weight: 720;
+}
+
+@media (hover: hover) {
+  .practice-view-nav a:hover {
+    color: var(--brand);
+  }
+}
+
+@media (max-width: 520px) {
+  .practice-view-nav {
+    gap: 0 4px;
+  }
+
+  .practice-view-nav a {
+    flex: 1 1 auto;
+    padding-inline: 5px;
+  }
+}
