@@ -67,25 +67,27 @@ export function PracticeHistory({
       {history.isSuccess && played.length === 0 && malformed === 0 && (
         <p className="entry-hint">No practice rounds saved this season.</p>
       )}
-      <ul className="practice-list">
-        {played.map((round) => (
-          <li key={round.id}>
-            <Link to={"/player/rounds/" + round.id} className="draft-row">
-              <div>
-                <strong>{round.courseSnapshot.courseName}</strong>
-                <span>
-                  {round.courseSnapshot.length} holes ·{" "}
-                  <GolfDate value={round.playedOn} />
-                </span>
-              </div>
-              <div className="history-score">
-                <strong>{round.result.grossScore}</strong>
-                <ArrowRight size={16} aria-hidden="true" />
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {played.length > 0 && (
+        <ul className="practice-list saved-round-list">
+          {played.map((round) => (
+            <li key={round.id}>
+              <Link to={"/player/rounds/" + round.id} className="draft-row">
+                <div>
+                  <strong>{round.courseSnapshot.courseName}</strong>
+                  <span>
+                    {round.courseSnapshot.length} holes ·{" "}
+                    <GolfDate value={round.playedOn} />
+                  </span>
+                </div>
+                <div className="history-score">
+                  <strong>{round.result.grossScore}</strong>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {history.hasNextPage && (
         <button
           className="button button-secondary"

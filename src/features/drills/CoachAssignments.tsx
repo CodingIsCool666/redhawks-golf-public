@@ -19,6 +19,7 @@ import type { DrillResults } from "../../application/golf/drillResults";
 import type { DrillLibrary } from "../../application/golf/drills";
 import { demoTeamId } from "../../application/identity/repository";
 import { assignmentIdSchema } from "../../domain/golf/drillAssignment";
+import { CoachPracticeNav } from "./CoachPracticeNav";
 import type {
   AssignmentPreparation,
   DrillAssignment,
@@ -117,19 +118,19 @@ function AssignmentList({
   useEffect(() => heading.current?.focus(), []);
   return (
     <>
-      <Link className="back-link" to={drillLibraryPath}>
-        <ArrowLeft size={16} aria-hidden="true" /> Drill library
-      </Link>
-      <header className="page-heading assignment-heading">
+      <header className="page-heading assignment-heading drill-page-heading">
         <div>
           {access.data?.season && (
-            <p className="page-context">{access.data.season.name}</p>
+            <p className="page-context coach-practice-context">
+              {access.data.season.name}
+            </p>
           )}
           <h1 ref={heading} tabIndex={-1}>
             Assignments
           </h1>
         </div>
       </header>
+      <CoachPracticeNav />
       {preparation.isPending && (
         <p role="status">Checking for unfinished preparation…</p>
       )}
@@ -533,6 +534,22 @@ function AssignmentDetail({
               </dd>
             </div>
           </dl>
+          <CoachAssignmentProgress
+            assignment={assignment}
+            uid={uid}
+            identity={identity}
+            repository={repository}
+            results={results}
+            through={
+              access.isSuccess
+                ? localGolfDate(new Date(), access.data.team.timezone)
+                : null
+            }
+            canManage={Boolean(canManage && !selection)}
+            reviewCancellation={(playerId, playerName, from) =>
+              review({ playerId, playerName }, from)
+            }
+          />
           {selection ? (
             <section
               className="assignment-review drill-archive-confirmation"
@@ -600,22 +617,6 @@ function AssignmentDetail({
               </div>
             )
           )}
-          <CoachAssignmentProgress
-            assignment={assignment}
-            uid={uid}
-            identity={identity}
-            repository={repository}
-            results={results}
-            through={
-              access.isSuccess
-                ? localGolfDate(new Date(), access.data.team.timezone)
-                : null
-            }
-            canManage={Boolean(canManage && !selection)}
-            reviewCancellation={(playerId, playerName, from) =>
-              review({ playerId, playerName }, from)
-            }
-          />
           <details className="assignment-protocol">
             <summary>
               Assigned protocol

@@ -15,6 +15,7 @@ import type { DrillResults } from "../../application/golf/drillResults";
 import type { SeasonExportService } from "../../application/golf/seasonExport";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
+import practiceGreen from "../../assets/practice-green.webp";
 import { localGolfDate } from "../../domain/golf/values";
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { AssignedRounds } from "./AssignedRounds";
@@ -163,14 +164,14 @@ export function PracticeRoutes({
           path="home"
           element={
             <>
-              <header className="practice-heading">
+              <header className="practice-heading player-home-heading">
                 <div>
                   {active && (
                     <p className="practice-overline">{active.season.name}</p>
                   )}
                   <h1>My team</h1>
                 </div>
-                {active && <LogRoundLink />}
+                {active && <LogRoundLink secondary />}
               </header>
               {!localOnly && access.isPending && (
                 <p role="status">Loading your team…</p>
@@ -198,6 +199,26 @@ export function PracticeRoutes({
                 </section>
               )}
               <DraftList uid={uid} drafts={drafts} />
+              {active && !access.isError && (
+                <section
+                  className="home-practice"
+                  aria-labelledby="home-practice-title"
+                >
+                  <div className="home-practice-content">
+                    <h2 id="home-practice-title">Practice</h2>
+                    <p>Coach assignments and drills</p>
+                    <Link
+                      className="button home-practice-action"
+                      to={playerPracticePath}
+                    >
+                      Open practice <ArrowRight size={18} aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <div className="home-practice-picture">
+                    <img src={practiceGreen} width="1104" height="736" alt="" />
+                  </div>
+                </section>
+              )}
               {active && (
                 <PlayerSeasonRanking
                   key={routeKey}
@@ -389,9 +410,14 @@ export function PracticeRoutes({
   );
 }
 
-function LogRoundLink() {
+function LogRoundLink({ secondary = false }: { secondary?: boolean }) {
   return (
-    <Link className="button button-primary" to="/player/rounds/new">
+    <Link
+      className={
+        secondary ? "button button-secondary" : "button button-primary"
+      }
+      to="/player/rounds/new"
+    >
       <Plus size={17} aria-hidden="true" />
       Log a round
     </Link>

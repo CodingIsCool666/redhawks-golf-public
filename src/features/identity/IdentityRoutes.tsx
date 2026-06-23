@@ -477,11 +477,11 @@ function AuthorizedWorkspace({
             >
               Performance
             </NavLink>
-            <NavLink to="/coach/events" className="nav-link">
-              Events
-            </NavLink>
             <NavLink to="/coach/practice" className="nav-link">
               Practice
+            </NavLink>
+            <NavLink to="/coach/events" className="nav-link">
+              Events
             </NavLink>
             <NavLink to="/coach/members" className="nav-link">
               Team access
@@ -500,6 +500,9 @@ function AuthorizedWorkspace({
               <House size={18} aria-hidden="true" />
               Home
             </NavLink>
+            <NavLink to={playerPracticePath} className="nav-link">
+              <Target size={18} aria-hidden="true" /> Practice
+            </NavLink>
             <NavLink to="/player/rounds" className="nav-link">
               <ClipboardList size={18} aria-hidden="true" />
               Rounds
@@ -507,9 +510,6 @@ function AuthorizedWorkspace({
             <NavLink to="/player/stats" className="nav-link">
               <ChartNoAxesColumnIncreasing size={18} aria-hidden="true" />
               Stats
-            </NavLink>
-            <NavLink to={playerPracticePath} className="nav-link">
-              <Target size={18} aria-hidden="true" /> Practice
             </NavLink>
             <NavLink to="/player/team" className="nav-link">
               <UsersRound size={18} aria-hidden="true" />

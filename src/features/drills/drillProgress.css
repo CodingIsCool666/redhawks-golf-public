@@ -220,7 +220,8 @@
 .drill-roster-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
+  gap: 8px 12px;
+  margin-block-start: 8px;
 }
 
 .drill-roster-actions .text-link,
@@ -309,6 +310,6 @@
   }
 
   .drill-roster-actions {
-    gap: 0 6px;
+    column-gap: 6px;
   }
 }

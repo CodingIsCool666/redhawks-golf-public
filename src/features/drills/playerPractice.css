@@ -1,33 +1,154 @@
-.player-practice-tabs {
+.practice-hub-heading {
   display: flex;
-  align-items: stretch;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px clamp(10px, 3vw, 24px);
-  margin-block: 0 16px;
-  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 15px;
 }
 
-.player-practice-tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  border-bottom: 2px solid transparent;
-  padding-inline: 3px;
+.practice-hub-heading p {
   color: var(--muted);
-  font-size: 0.87rem;
-  font-weight: 650;
+  font-size: 0.91rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.player-practice-tabs a[aria-current="page"] {
+.player-practice-view {
+  display: grid;
+  gap: 22px;
+}
+
+.player-practice-view > section > h2 {
+  margin-bottom: 10px;
+  font-size: 1.17rem;
+  letter-spacing: -0.023em;
+}
+
+.practice-assignment-grid,
+.practice-skill-grid {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+}
+
+.practice-skill-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+}
+
+.practice-assignment-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.practice-assignment-card {
+  display: block;
+  padding: clamp(14px, 3vw, 21px);
+  border: 1px solid var(--line);
+  border-block-start: 3px solid var(--brand);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.practice-assignment-card-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-assignment-card-title h3 {
+  font-size: clamp(1.06rem, 3.6vw, 1.35rem);
+  font-weight: 730;
+  letter-spacing: -0.024em;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.practice-assignment-arrow {
   color: var(--brand);
-  border-bottom-color: var(--brand);
+}
+
+.practice-assignment-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 13px 0 0;
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: var(--canvas);
+}
+
+.practice-assignment-facts > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.practice-assignment-facts dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.practice-assignment-facts dd {
+  margin-top: 2px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.practice-skill-icon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.practice-skill-group {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.practice-skill-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px clamp(10px, 2.8vw, 19px);
+  font-size: 1.04rem;
+}
+
+.practice-skill-group .player-practice-list {
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0 0 11px 11px;
+}
+
+.practice-skill-group .player-practice-list a {
+  min-height: 51px;
+}
+
+@media (hover: hover) {
+  .practice-assignment-card:hover {
+    background: #fffaf8;
+  }
 }
 
 .player-practice-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block: 1px solid var(--line);
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--surface);
 }
 
@@ -45,6 +166,10 @@
 
 .player-practice-list a:hover {
   background: var(--score-tint);
+}
+
+.player-practice-list a:focus-visible {
+  outline-offset: -4px;
 }
 
 .player-practice-list a > span:first-child {
@@ -86,12 +211,25 @@
 }
 
 .player-practice-empty {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  padding: 18px 15px;
-  border-block: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: clamp(17px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--surface);
+}
+
+.player-practice-empty p,
+.player-practice-feedback {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.player-practice-empty p {
+  margin-top: 4px;
 }
 
 .player-drill-heading {
@@ -237,6 +375,12 @@
 @media (max-width: 650px) {
   body:has(.player-session-editor) .workspace-subnav.player-navigation {
     display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .practice-hub-heading {
+    display: grid;
   }
 }
 

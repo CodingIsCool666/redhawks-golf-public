@@ -1,8 +1,18 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  CircleDot,
+  Crosshair,
+  Flag,
+  Map,
+  Target,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
 import type { DrillResultCursor } from "../../application/golf/drillResults";
+import { drillCategorySchema } from "../../domain/golf/drill";
 import type {
   AssignmentMember,
   DrillAssignment,
@@ -11,6 +21,7 @@ import { GolfDate } from "../practice/ScorecardSummary";
 import {
   assignmentDate,
   assignmentStatusLabels,
+  formatDrillTarget,
 } from "./assignmentPresentation";
 import { drillCategoryLabels, sessionScore } from "./drillPresentation";
 import {
@@ -24,6 +35,15 @@ import {
   playerSessionPath,
 } from "./playerDrillPaths";
 
+const skillIcons = {
+  putting: CircleDot,
+  shortGame: Flag,
+  approach: Crosshair,
+  driving: ArrowUpRight,
+  courseManagement: Map,
+  other: Target,
+};
+
 function ListFeedback({
   query,
   name,
@@ -32,6 +52,7 @@ function ListFeedback({
   query: {
     isPending: boolean;
     isError: boolean;
+    fetchStatus: "fetching" | "paused" | "idle";
     hasNextPage: boolean;
     isFetchingNextPage: boolean;
     refetch: () => Promise<unknown>;
@@ -42,7 +63,13 @@ function ListFeedback({
 }) {
   return (
     <>
-      {query.isPending && <p role="status">Loading {name}…</p>}
+      {query.isPending && (
+        <p className="player-practice-feedback" role="status">
+          {query.fetchStatus === "paused"
+            ? `Reconnect to load ${name}.`
+            : `Loading ${name}…`}
+        </p>
+      )}
       {query.isError && (
         <div className="drill-query-note">
           <p role="alert">Your {name} couldn’t be loaded.</p>
@@ -61,14 +88,60 @@ function ListFeedback({
       )}
       {query.hasNextPage && (
         <button
-          className="text-link"
+          className="button button-secondary"
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
-          Load more {name}
+          {query.isFetchingNextPage ? `Loading ${name}…` : `Load more ${name}`}
         </button>
       )}
     </>
+  );
+}
+
+function ActiveAssignment({ assignment }: { assignment: DrillAssignment }) {
+  const Icon = skillIcons[assignment.protocol.category];
+  const hasTarget =
+    assignment.targetStrokes !== null || assignment.targetSuccesses !== null;
+  return (
+    <Link
+      className="practice-assignment-card"
+      to={playerAssignmentPath(assignment.id)}
+    >
+      <div className="practice-assignment-card-title">
+        <span className="practice-skill-icon">
+          <Icon size={21} aria-hidden="true" />
+        </span>
+        <h3>{assignment.title}</h3>
+        <ArrowRight
+          className="practice-assignment-arrow"
+          size={20}
+          aria-hidden="true"
+        />
+      </div>
+      <dl className="practice-assignment-facts">
+        <div>
+          <dt>Sessions</dt>
+          <dd>{assignment.requiredSessions}</dd>
+        </div>
+        {assignment.dueOn && (
+          <div>
+            <dt>Due</dt>
+            <dd>
+              <time dateTime={assignment.dueOn}>
+                {assignmentDate(assignment.dueOn)}
+              </time>
+            </dd>
+          </div>
+        )}
+        {hasTarget && (
+          <div>
+            <dt>Target per session</dt>
+            <dd>{formatDrillTarget(assignment, assignment.protocol)}</dd>
+          </div>
+        )}
+      </dl>
+    </Link>
   );
 }
 
@@ -109,25 +182,55 @@ export function PlayerAssignmentInbox({
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     refetchOnMount: "always",
   });
-  const rows = feed.data?.pages.flatMap((page) => page.records) ?? [];
+  const rows = (feed.data?.pages.flatMap((page) => page.records) ?? []).map(
+    ({ assignment, link }) => ({
+      assignment,
+      status:
+        link.status === "cancelled"
+          ? ("cancelled" as const)
+          : assignment.status,
+    }),
+  );
+  const active = rows.filter(({ status }) => status === "active");
+  const past = rows.filter(({ status }) => status !== "active");
   const invalid =
     feed.data?.pages.some((page) => page.invalidCount > 0) ?? false;
+  const noActive =
+    feed.isSuccess && !feed.hasNextPage && !active.length && !invalid;
   return (
-    <section aria-label="My assignments">
-      {feed.isSuccess && !rows.length && !invalid && (
+    <section className="player-practice-view" aria-label="My assignments">
+      {active.length > 0 && (
+        <section aria-labelledby="active-practice-heading">
+          <h2 id="active-practice-heading">From your coach</h2>
+          <ul className="practice-assignment-grid">
+            {active.map(({ assignment }) => (
+              <li key={assignment.id}>
+                <ActiveAssignment assignment={assignment} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {noActive && (
         <div className="player-practice-empty">
-          <h2>No assignments this season</h2>
-          <Link className="button button-secondary" to={playerDrillLibraryPath}>
-            Browse drills
+          <div>
+            <h2>
+              {past.length
+                ? "No active assignments"
+                : "No assignments this season"}
+            </h2>
+            <p>Pick a drill for your next practice session.</p>
+          </div>
+          <Link className="button button-primary" to={playerDrillLibraryPath}>
+            Browse drills <ArrowRight size={17} aria-hidden="true" />
           </Link>
         </div>
       )}
-      {rows.length > 0 && (
-        <ul className="player-practice-list">
-          {rows.map(({ assignment, link }) => {
-            const status =
-              link.status === "cancelled" ? "cancelled" : assignment.status;
-            return (
+      {past.length > 0 && (
+        <section aria-labelledby="past-practice-heading">
+          <h2 id="past-practice-heading">Past assignments</h2>
+          <ul className="player-practice-list">
+            {past.map(({ assignment, status }) => (
               <li key={assignment.id}>
                 <Link to={playerAssignmentPath(assignment.id)}>
                   <span>
@@ -154,9 +257,9 @@ export function PlayerAssignmentInbox({
                   <ChevronRight size={17} aria-hidden="true" />
                 </Link>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </section>
       )}
       <ListFeedback query={feed} name="assignments" invalid={invalid} />
     </section>
@@ -179,24 +282,40 @@ export function PlayerDrillDirectory({
   const invalid =
     feed.data?.pages.some((page) => page.invalidCount > 0) ?? false;
   return (
-    <section aria-label="Drill library">
-      {feed.isSuccess && !rows.length && !invalid && (
+    <section className="player-practice-view" aria-label="Drill library">
+      {feed.isSuccess && !feed.hasNextPage && !rows.length && !invalid && (
         <p className="player-practice-empty">No drills are available.</p>
       )}
       {rows.length > 0 && (
-        <ul className="player-practice-list">
-          {rows.map((drill) => (
-            <li key={drill.id}>
-              <Link to={playerDrillPath(drill.id)}>
-                <span>
-                  <strong>{drill.title}</strong>
-                  <small>{drillCategoryLabels[drill.category]}</small>
-                </span>
-                <ChevronRight size={17} aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="practice-skill-grid">
+          {drillCategorySchema.options.map((category) => {
+            const drills = rows.filter((drill) => drill.category === category);
+            if (drills.length === 0) return null;
+            const Icon = skillIcons[category];
+            return (
+              <section className="practice-skill-group" key={category}>
+                <h2 className="practice-skill-heading">
+                  <span className="practice-skill-icon">
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                  {drillCategoryLabels[category]}
+                </h2>
+                <ul className="player-practice-list">
+                  {drills.map((drill) => (
+                    <li key={drill.id}>
+                      <Link to={playerDrillPath(drill.id)}>
+                        <span>
+                          <strong>{drill.title}</strong>
+                        </span>
+                        <ChevronRight size={17} aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       )}
       <ListFeedback query={feed} name="drills" invalid={invalid} />
     </section>
@@ -220,8 +339,8 @@ export function PlayerDrillSessions({
   const invalid =
     feed.data?.pages.some((page) => page.invalidCount > 0) ?? false;
   return (
-    <section aria-label="My sessions">
-      {feed.isSuccess && !rows.length && !invalid && (
+    <section className="player-practice-view" aria-label="My sessions">
+      {feed.isSuccess && !feed.hasNextPage && !rows.length && !invalid && (
         <p className="player-practice-empty">
           No drill sessions saved this season.
         </p>

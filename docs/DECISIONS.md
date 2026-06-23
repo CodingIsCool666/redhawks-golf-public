@@ -240,5 +240,9 @@ The owner approved local implementation and supplied the Texas outline and L art
 
 The current UIL manual and golf FAQ address permitted device use under Rule 4.3a. The FAQ and postseason page describe the first breach differently. Confirm the applicable tournament and school rules with the coach and event committee. Redhawks Golf uses after-round entry for official scorecards. Its eligibility check uses the played date, so the coach communicates when players may open the app during a competition day. [2026–27 UIL Golf Manual](https://www.uiltexas.org/golf/manual) · [UIL golf FAQ](https://www.uiltexas.org/golf/faq) · [UIL postseason equipment guidance](https://www.uiltexas.org/golf/manual/golf-post-season-information)
 
+### Practice design on 2026-12-09
+
+The owner prioritized Practice after reviewing a sample golf app and speaking with the coach. Give Practice a direct link from Home and a prominent navigation position. Put player assignments and their terms first, group the drill library by skill, and put progress above assignment management actions for coaches. The practice-green photograph is generated artwork bundled with the app. It carries no student or course records. The design uses the existing Rules, query scopes and drill policies.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

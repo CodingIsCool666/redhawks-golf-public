@@ -24,6 +24,7 @@ import {
 import type { PlayerPracticeServices } from "./playerDrillWorkspace";
 import "./assignmentWorkspace.css";
 import "./drillLibrary.css";
+import "./practiceNavigation.css";
 import "./playerPractice.css";
 
 export function PlayerDrills(services: PlayerPracticeServices) {
@@ -85,13 +86,11 @@ function PracticeBrowse({
     state.removed === true;
   return (
     <>
-      <header className="practice-heading">
-        <div>
-          <p className="practice-overline">{season}</p>
-          <h1>Practice</h1>
-        </div>
+      <header className="practice-hub-heading">
+        <h1>Practice</h1>
+        <p>{season}</p>
       </header>
-      <nav className="player-practice-tabs" aria-label="Practice views">
+      <nav className="practice-view-nav" aria-label="Practice views">
         <NavLink to={playerPracticePath} end>
           Assignments
         </NavLink>
