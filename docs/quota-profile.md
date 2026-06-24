@@ -28,6 +28,8 @@ For a busy day, assume two visits per player that each load the first practice p
 
 The current Firestore free allowance is 50,000 reads, 20,000 writes and 20,000 deletes per day, 1 GiB stored and 10 GiB outbound per month. Firebase Hosting separately provides 10 GB of content storage and 10 GB of transfer per month. Spark Auth allows 1,000 address verification emails and 150 password reset emails per day. Confirm these limits and measure actual usage against the engineering spec’s pilot thresholds before expanding the roster. [Firestore quotas](https://firebase.google.com/docs/firestore/quotas) · [Hosting quotas](https://firebase.google.com/docs/hosting/usage-quotas-pricing) · [Authentication limits](https://firebase.google.com/docs/auth/limits)
 
+The Home overview reuses the practice and tournament scoring history queries. Its upcoming card requests one 25-slot player page and verifies at most three individual upcoming slots with their event and round documents. Its Practice card reads the published release, one 25-link player page and up to three assignment documents. These two previews add at most 63 returned documents on a cold visit before Rules and index reads or retries. The earlier measured fixture predates the two previews. Include them in actual pilot measurements.
+
 ## Storage and indexes
 
 The fixture estimates to 4.37 MiB of documents and 14.78 MiB of index entries. The `rounds.result` exemption accounts for about 5.37 MiB of index savings on this fixture. The estimate sums Firestore name, field, document and index sizes from the fixture with the checked-in exemptions. It covers the seeded season records. [Firestore storage calculations](https://firebase.google.com/docs/firestore/storage-size)

@@ -244,5 +244,9 @@ The current UIL manual and golf FAQ address permitted device use under Rule 4.3a
 
 The owner prioritized Practice after reviewing a sample golf app and speaking with the coach. Give Practice a direct link from Home and a prominent navigation position. Put player assignments and their terms first, group the drill library by skill, and put progress above assignment management actions for coaches. The practice-green photograph is generated artwork bundled with the app. It carries no student or course records. The design uses the existing Rules, query scopes and drill policies.
 
+### Player Home design on 2026-12-10
+
+The owner asked each tab to provide the same kind of useful context they saw in the reference. Home gives players a practice assignment when available, their next assigned round, recent practice scores, and season scoring and standings. Practice is the main shortcut and round logging stays in the header. Rounds brings their own history together, Stats owns the progress measures, and Team shows only what the coach has published to that player. The new previews use the same repositories, sport policies and audiences. No data migration is needed.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

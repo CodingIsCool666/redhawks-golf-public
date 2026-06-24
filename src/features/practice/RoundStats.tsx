@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import type {
   EventRepository,
   OfficialRoundRepository,
@@ -7,9 +6,7 @@ import type {
 } from "../../application/golf/repositories";
 import { golfMetrics } from "../../domain/golf/metrics";
 import { recentGolfDates } from "../../domain/golf/values";
-import { usePracticeHistory } from "./PracticeHistory";
 import { ScoringMeasures } from "./ScoringMeasures";
-import { GolfDate } from "./ScorecardSummary";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 
@@ -243,41 +240,5 @@ function LengthFilter({
         18 holes
       </button>
     </div>
-  );
-}
-
-export function LatestPractice({
-  uid,
-  seasonId,
-  rounds,
-}: {
-  uid: string;
-  seasonId: string;
-  rounds: PracticeRepository;
-}) {
-  const history = usePracticeHistory(uid, seasonId, rounds);
-  const latest = history.data?.pages.flatMap((page) => page.records)[0];
-  if (!latest) return null;
-  return (
-    <section
-      className="latest-practice"
-      aria-labelledby="latest-practice-title"
-    >
-      <div>
-        <p id="latest-practice-title" className="practice-overline">
-          Latest practice round
-        </p>
-        <Link to={"/player/rounds/" + latest.id}>
-          {latest.courseSnapshot.courseName}
-        </Link>
-        <p>
-          <GolfDate value={latest.playedOn} /> · {latest.courseSnapshot.length}{" "}
-          holes
-        </p>
-      </div>
-      <strong aria-label={latest.result.grossScore + " strokes"}>
-        {latest.result.grossScore}
-      </strong>
-    </section>
   );
 }

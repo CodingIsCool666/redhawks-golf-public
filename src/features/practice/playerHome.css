@@ -1,0 +1,282 @@
+.practice-heading.player-home-heading {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.player-home-overview {
+  display: grid;
+  gap: clamp(16px, 2.5vw, 24px);
+  margin-block-start: 22px;
+}
+
+.player-home-columns {
+  display: grid;
+  gap: inherit;
+}
+
+.home-practice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  overflow: clip;
+  border-radius: 12px;
+  background: #351c23;
+  color: white;
+}
+
+.home-practice-content {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+  padding: clamp(18px, 3vw, 32px);
+}
+
+.home-practice-content h2 {
+  font-size: clamp(1.62rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.home-practice-content p {
+  color: #edd5d9;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.home-practice-content .home-practice-drill {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #fff7ee;
+  font-size: 0.94rem;
+  font-weight: 670;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home-practice-content time {
+  white-space: nowrap;
+}
+
+.home-practice .home-practice-action {
+  min-width: 0;
+  margin-top: 7px;
+  background: #fff7ee;
+  color: #351c23;
+  white-space: normal;
+  text-align: start;
+}
+
+.home-practice .home-practice-action:hover {
+  background: #f6e3d7;
+}
+
+.home-practice-action:focus-visible {
+  outline-color: #f3cc9f;
+}
+
+.home-practice-picture {
+  position: relative;
+  background: #424a31;
+}
+
+.home-practice-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 63% 24%;
+}
+
+.home-card {
+  min-width: 0;
+  padding: clamp(15px, 3vw, 23px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.home-card h2 {
+  font-size: 1.12rem;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+}
+
+.home-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.home-card .text-link {
+  min-height: 44px;
+}
+
+.home-upcoming {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+}
+
+.home-next-round {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(9px, 2vw, 14px);
+  width: 100%;
+  min-height: 62px;
+  padding-block: 5px;
+}
+
+.home-round-date {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-width: 49px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  line-height: 1.1;
+}
+
+.home-round-date span {
+  font-size: 0.76rem;
+  font-weight: 680;
+}
+
+.home-round-date strong {
+  font-size: 1.48rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-event-name {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.home-event-name strong {
+  font-size: 1.01rem;
+  line-height: 1.25;
+}
+
+.home-event-name small,
+.home-score-list small,
+.home-tournament-average small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.home-next-round svg {
+  color: var(--brand);
+}
+
+.home-score-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-score-list li {
+  border-block-start: 1px solid var(--line);
+}
+
+.home-score-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 60px;
+  padding: 9px 4px;
+}
+
+.home-score-list a > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-score,
+.home-tournament-average strong {
+  color: var(--brand);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.home-tournament-average {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  margin-block: 5px 2px;
+}
+
+.home-tournament-average span {
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.home-tournament-average small {
+  display: block;
+}
+
+.home-season-ranking {
+  margin-block-start: 16px;
+  padding-block-start: 15px;
+  border-block-start: 1px solid var(--line);
+}
+
+.home-season-ranking .player-ranking {
+  margin: 0;
+}
+
+@media (hover: hover) {
+  .home-score-list a:hover,
+  .home-next-round:hover {
+    color: var(--brand);
+  }
+}
+
+@media (min-width: 758px) {
+  .player-home-columns {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+
+  .home-practice {
+    min-height: 218px;
+  }
+}
+
+@media (max-width: 440px) {
+  .home-practice {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  }
+
+  .home-practice .home-practice-action {
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 0.83rem;
+  }
+}
+
+@media (max-width: 300px) {
+  .home-practice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-practice-picture {
+    display: none;
+  }
+}
