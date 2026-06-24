@@ -230,13 +230,35 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await page.goto("/player/rounds");
+  await page.clock.setFixedTime(new Date(playedDate + "T18:00:00Z"));
+  await page.goto("/player/home");
   await page.getByLabel("Email", { exact: true }).fill("player@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  const nextRound = page.getByRole("region", { name: "Next assigned round" });
+  const upcoming = nextRound.getByRole("link", { name: new RegExp(renamed) });
+  await expect(upcoming).toBeVisible();
+  await expect(upcoming).toContainText(course);
+  await expect(upcoming.locator("time")).toHaveAttribute(
+    "datetime",
+    playedDate,
+  );
+  const upcomingPath = await upcoming.getAttribute("href");
+  const practice = page.getByRole("region", { name: "Recent practice scores" });
+  await expect(practice.getByRole("listitem")).toHaveCount(3);
+  await expect(practice.getByText(/9 holes/).first()).toBeVisible();
+  await expect(practice.getByText(/18 holes/).first()).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("player-home-next-round.png"),
+    fullPage: true,
+  });
+  await page.clock.setFixedTime(new Date("2026-12-01T18:00:00Z"));
+  await nextRound.getByRole("link", { name: "All rounds" }).click();
   const assigned = page.getByRole("region", { name: "Assigned rounds" });
   const own = assigned.getByRole("link", { name: new RegExp(course) });
   await expect(own).toHaveCount(1);
+  expect(upcomingPath).not.toBeNull();
+  expect(await own.getAttribute("href")).toBe(upcomingPath);
   await own.click();
   const result = page.getByRole("region", { name: "Official result" });
   await expect(result.getByText("Awaiting coach result")).toBeVisible();
@@ -387,6 +409,11 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await typeFilter.selectOption("tournament");
   await page.getByRole("button", { name: "9 holes", exact: true }).click();
   await expect(page.getByText("No 9-hole rounds in this view.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  const homeScoring = page.getByRole("region", { name: "18-hole tournaments" });
+  await expect(homeScoring.getByText(/^(79|80)\.0$/)).toBeVisible();
+  await expect(homeScoring.getByText(/^[12] confirmed rounds?$/)).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

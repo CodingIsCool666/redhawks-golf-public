@@ -15,13 +15,13 @@ import type { DrillResults } from "../../application/golf/drillResults";
 import type { SeasonExportService } from "../../application/golf/seasonExport";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
-import practiceGreen from "../../assets/practice-green.webp";
 import { localGolfDate } from "../../domain/golf/values";
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { AssignedRounds } from "./AssignedRounds";
 import { DraftScore } from "./DraftScore";
+import { PlayerHomeOverview } from "./PlayerHomeOverview";
 import { PracticeHistory } from "./PracticeHistory";
-import { LatestPractice, RoundStats } from "./RoundStats";
+import { RoundStats } from "./RoundStats";
 import { RoundSetup } from "./RoundSetup";
 import { GolfDate } from "./ScorecardSummary";
 import { practiceDrafts } from "./practiceDrafts";
@@ -200,39 +200,16 @@ export function PracticeRoutes({
               )}
               <DraftList uid={uid} drafts={drafts} />
               {active && !access.isError && (
-                <section
-                  className="home-practice"
-                  aria-labelledby="home-practice-title"
-                >
-                  <div className="home-practice-content">
-                    <h2 id="home-practice-title">Practice</h2>
-                    <p>Coach assignments and drills</p>
-                    <Link
-                      className="button home-practice-action"
-                      to={playerPracticePath}
-                    >
-                      Open practice <ArrowRight size={18} aria-hidden="true" />
-                    </Link>
-                  </div>
-                  <div className="home-practice-picture">
-                    <img src={practiceGreen} width="1104" height="736" alt="" />
-                  </div>
-                </section>
-              )}
-              {active && (
-                <PlayerSeasonRanking
-                  key={routeKey}
+                <PlayerHomeOverview
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}
-                  reader={ranking}
-                />
-              )}
-              {active && (
-                <LatestPractice
-                  uid={uid}
-                  seasonId={active.seasonId}
-                  rounds={practice}
+                  assignments={assignments}
+                  events={events}
+                  official={official}
+                  practice={practice}
+                  ranking={ranking}
+                  routeKey={routeKey}
                 />
               )}
             </>

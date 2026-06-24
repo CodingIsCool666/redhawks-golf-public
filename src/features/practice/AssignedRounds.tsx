@@ -79,7 +79,7 @@ export function AssignedRounds({
         </p>
       )}
       {rows.length > 0 && (
-        <ul className="practice-list">
+        <ul className="practice-list saved-round-list">
           {rows.map((slot) => (
             <li key={slot.id}>
               <Link

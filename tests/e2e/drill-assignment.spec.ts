@@ -289,6 +289,11 @@ test("a player logs a measured session, corrects it and removes it from history"
   await page.getByRole("button", { name: "Sign in" }).click();
   const openPractice = page.getByRole("link", { name: "Open practice" });
   await expect(openPractice).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Practice", exact: true })
+      .getByText(title, { exact: true }),
+  ).toBeVisible();
   await openPractice.click();
   await expect(
     page.getByRole("heading", { name: "Practice", exact: true }),

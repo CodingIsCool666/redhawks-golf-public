@@ -26,6 +26,7 @@ import {
 import { drillCategoryLabels, sessionScore } from "./drillPresentation";
 import {
   practiceQueryScope,
+  readReleasedAssignment,
   type PlayerPracticeServices,
 } from "./playerDrillWorkspace";
 import {
@@ -160,19 +161,15 @@ export function PlayerAssignmentInbox({
       for (let index = 0; index < links.records.length; index += 5) {
         const batch = links.records.slice(index, index + 5);
         const saved = await Promise.allSettled(
-          batch.map((link) => assignments.getAssignment(link.assignmentId)),
+          batch.map((link) =>
+            readReleasedAssignment(assignments, link, seasonId),
+          ),
         );
         batch.forEach((link, item) => {
           const result = saved[item];
           const assignment =
             result?.status === "fulfilled" ? result.value : null;
-          if (
-            !assignment ||
-            assignment.versionId !== link.versionId ||
-            assignment.releaseNumber !== link.releaseNumber ||
-            assignment.seasonId !== seasonId
-          )
-            invalidCount += 1;
+          if (!assignment) invalidCount += 1;
           else records.push({ assignment, link });
         });
       }
