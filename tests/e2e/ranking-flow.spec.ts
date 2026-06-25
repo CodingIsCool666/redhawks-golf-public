@@ -114,16 +114,20 @@ test("E04 ranks coach-confirmed cards and shows only the published audience", as
     await expect(
       ranking.getByText("Your rank (tied)", { exact: true }),
     ).toBeVisible();
-    await expect(ranking).toContainText("18-hole qualifier results");
     await expect(ranking.locator("time")).toHaveCount(2);
-    const disclosure = ranking.getByText("Team standings", { exact: true });
-    await disclosure.focus();
-    await disclosure.press("Enter");
     const board = ranking.getByRole("table", {
       name: "Current published team standings",
     });
+    await expect(board).toBeVisible();
     await expectTie(board, "Sample Entrant");
     await expectTie(board, "Sample Player You");
+    const disclosure = ranking.getByText("Ranking rules", { exact: true });
+    await disclosure.focus();
+    await disclosure.press("Enter");
+    await expect(disclosure).toBeFocused();
+    await expect(ranking.getByText(/18-hole qualifier results/)).toBeVisible();
+    await disclosure.press("Enter");
+    await expect(board).toBeVisible();
     await player.screenshot({ path: testInfo.outputPath("e04-team-rank.png") });
     if (testInfo.project.name === "ranking-webkit") {
       await player.setViewportSize({ width: 320, height: 620 });

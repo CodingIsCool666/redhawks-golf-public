@@ -1,3 +1,49 @@
+.practice-heading.player-team-heading {
+  padding-bottom: 0;
+  border-bottom: 0;
+  margin-block-end: 18px;
+}
+
+.player-team-overview {
+  display: grid;
+  gap: clamp(16px, 2.4vw, 23px);
+  align-items: start;
+}
+
+.player-team-season {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 3vw, 21px);
+  padding: clamp(15px, 3vw, 24px);
+  border-radius: 12px;
+  background: #351c23;
+  color: #fff7ee;
+  overflow-wrap: anywhere;
+}
+
+.player-team-season img {
+  width: clamp(49px, 13vw, 64px);
+  height: auto;
+  border-radius: 9px;
+}
+
+.player-team-season h2 {
+  margin-block: 2px 4px;
+  font-size: clamp(1.25rem, 4.5vw, 1.78rem);
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+}
+
+.player-team-season p {
+  color: #edd5d9;
+  font-size: 0.87rem;
+}
+
+.player-team-season-dates time {
+  display: inline-block;
+}
+
 .player-ranking {
   margin-block: 22px;
 }
@@ -6,6 +52,18 @@
   margin-block-end: 8px;
   font-size: 1.15rem;
   font-weight: 690;
+}
+
+.team-ranking {
+  margin: 0;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.team-ranking h2 {
+  margin-block-end: 12px;
 }
 
 .player-ranking-score {
@@ -59,21 +117,49 @@
 }
 
 .player-ranking-standings {
-  margin-block-start: 12px;
-  border-block: 1px solid var(--line);
+  margin-block-start: 19px;
 }
 
-.player-ranking-standings summary {
+.player-ranking-standings h3 {
+  margin-block-end: 8px;
+  font-size: 1.02rem;
+  font-weight: 710;
+}
+
+.player-ranking-policy {
+  margin-block-start: 13px;
+  border-block-start: 1px solid var(--line);
+}
+
+.player-ranking-policy summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
-  padding: 10px 8px;
+  padding: 9px 0;
   color: var(--ink);
   cursor: pointer;
   font-weight: 670;
+  list-style: none;
 }
 
-.player-ranking-standings summary:focus-visible {
+.player-ranking-policy summary::-webkit-details-marker {
+  display: none;
+}
+
+.player-ranking-policy summary:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
+}
+
+.player-ranking-policy[open] summary svg {
+  rotate: 180deg;
+}
+
+.player-ranking-policy > div {
+  display: grid;
+  gap: 4px;
 }
 
 .player-ranking-standings table {
@@ -94,11 +180,16 @@
 
 .player-ranking-standings thead {
   color: var(--muted);
+  background: var(--canvas);
   font-size: 0.85rem;
 }
 
 .player-ranking-standings tbody tr {
   border-top: 1px solid var(--line);
+}
+
+.player-ranking-standings tr[data-current="true"] {
+  background: var(--brand-soft);
 }
 
 .player-ranking-standings th[scope="row"] {
@@ -111,7 +202,7 @@
 }
 
 .player-rank-column {
-  width: clamp(42px, 8vw, 64px);
+  width: clamp(39px, 8vw, 64px);
 }
 
 .player-mean-column {
@@ -120,4 +211,39 @@
 
 .player-rounds-column {
   width: clamp(65px, 15vw, 112px);
+}
+
+@media (min-width: 900px) {
+  .player-team-overview {
+    grid-template-columns: minmax(250px, 0.85fr) minmax(0, 1.7fr);
+  }
+}
+
+@media (max-width: 280px) {
+  .player-team-season {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-ranking .player-ranking-score {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+
+  .team-ranking .player-ranking-score > div + div {
+    padding-inline-start: 0;
+    padding-block-start: 10px;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+
+  .player-ranking-standings :is(th, td) {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .player-rank-column,
+  .player-mean-column,
+  .player-rounds-column {
+    width: 20%;
+  }
 }

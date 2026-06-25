@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import type {
   EventRepository,
   OfficialRoundRepository,
@@ -36,6 +36,7 @@ export function RoundStats({
   initialPeriod?: ScoringPeriod;
 }) {
   const [kind, setKind] = useState<ScoringKind>(initialKind);
+  const kindControl = useRef<HTMLSelectElement>(null);
   const [length, setLength] = useState<9 | 18>(initialLength);
   const [period, setPeriod] = useState<ScoringPeriod>(initialPeriod);
   const dateWindow =
@@ -68,6 +69,7 @@ export function RoundStats({
     <section className="stats-workspace" aria-label="Round stats">
       <ScoringFilters
         kind={kind}
+        kindControl={kindControl}
         setKind={setKind}
         length={length}
         setLength={setLength}
@@ -94,7 +96,26 @@ export function RoundStats({
             invalidCount={history.invalidCount}
             excludedDetail={metrics.excludedDetail}
           />
-          <ScoringMeasures metrics={metrics} length={length} />
+          {metrics.roundCount === 0 ? (
+            <div className="stats-empty">
+              <p role="status">No {length}-hole rounds in this view.</p>
+              {kind !== "practice" && !history.hasNextPage && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => {
+                    setKind("practice");
+                    kindControl.current?.focus();
+                  }}
+                >
+                  View practice stats{" "}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <ScoringMeasures metrics={metrics} length={length} />
+          )}
         </>
       )}
       {history.hasNextPage && (
@@ -116,12 +137,14 @@ export function RoundStats({
 
 export function ScoringFilters({
   kind,
+  kindControl,
   setKind,
   length,
   setLength,
   periodFilter,
 }: {
   kind: ScoringKind;
+  kindControl?: Ref<HTMLSelectElement>;
   setKind: (kind: ScoringKind) => void;
   length: 9 | 18;
   setLength: (length: 9 | 18) => void;
@@ -141,6 +164,7 @@ export function ScoringFilters({
         <label className="scoring-kind">
           Round type
           <select
+            ref={kindControl}
             value={kind}
             onChange={(change) => {
               const chosen = change.target.value;
@@ -242,3 +266,4 @@ function LengthFilter({
     </div>
   );
 }
+import { ArrowRight } from "lucide-react";

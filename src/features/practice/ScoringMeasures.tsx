@@ -21,37 +21,34 @@ export function ScoringMeasures({
   metrics: RoundMetrics;
   length: 9 | 18;
 }) {
-  if (metrics.roundCount === 0)
-    return (
-      <p className="practice-empty" role="status">
-        No {length}-hole rounds in this view.
-      </p>
-    );
   const best = metrics.bestRounds[0];
   return (
     <>
-      <dl className="stats-ledger" aria-label="Scoring summary">
-        <div>
-          <dt>Scoring average</dt>
-          <dd>{formatMetric(metrics.scoringAverage)}</dd>
-        </div>
-        <div>
-          <dt>Best score</dt>
-          <dd>
-            {best?.gross ?? "—"}
-            {best && (
-              <span className="stats-ledger-detail">
-                <GolfDate value={best.date} />
-                <span>{best.courseName}</span>
-              </span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Rounds played</dt>
-          <dd>{metrics.roundCount}</dd>
-        </div>
-      </dl>
+      <div className="stats-priority">
+        <dl className="stats-ledger" aria-label="Scoring summary">
+          <div>
+            <dt>Scoring average</dt>
+            <dd>{formatMetric(metrics.scoringAverage)}</dd>
+          </div>
+          <div>
+            <dt>Best score</dt>
+            <dd>
+              {best?.gross ?? "—"}
+              {best && (
+                <span className="stats-ledger-detail">
+                  <GolfDate value={best.date} />
+                  <span>{best.courseName}</span>
+                </span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Rounds played</dt>
+            <dd>{metrics.roundCount}</dd>
+          </div>
+        </dl>
+        <ShortGameStats metrics={metrics} />
+      </div>
       <p className="sr-only" role="status">
         Showing {metrics.roundCount} {length}-hole{" "}
         {metrics.roundCount === 1 ? "round" : "rounds"}
@@ -100,13 +97,12 @@ export function ScoringMeasures({
             </p>
           )}
         </section>
-        <ScoreDistribution distribution={metrics.distribution} />
-      </div>
-      <div className="stats-detail">
-        <GameStats metrics={metrics} />
         <RecentScores points={metrics.trend} />
       </div>
-      <ShortGameStats metrics={metrics} />
+      <div className="stats-detail">
+        <ScoreDistribution distribution={metrics.distribution} />
+        <GameStats metrics={metrics} />
+      </div>
     </>
   );
 }

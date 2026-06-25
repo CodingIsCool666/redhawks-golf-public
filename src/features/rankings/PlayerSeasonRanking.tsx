@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 import type {
   PlayerRanking,
@@ -36,7 +37,12 @@ export function PlayerSeasonRanking({
     gcTime: 0,
   });
   return (
-    <section className="player-ranking" aria-labelledby="season-ranking-title">
+    <section
+      className={
+        showStandings ? "player-ranking team-ranking" : "player-ranking"
+      }
+      aria-labelledby="season-ranking-title"
+    >
       <h2 id="season-ranking-title">Season ranking</h2>
       {ranking.isPending || ranking.fetchStatus !== "idle" ? (
         <p className="entry-hint" role="status">
@@ -159,8 +165,70 @@ function RankingSnapshot({
             </p>
           )}
         </div>
-        {showStandings && (
-          <>
+        {showStandings && sharing.visibility === "ownOnly" && (
+          <p>Your ranking is visible to you and your coaches.</p>
+        )}
+      </div>
+      {showStandings && sharing.visibility === "team" && (
+        <section
+          className="player-ranking-standings"
+          aria-labelledby="team-standings-title"
+        >
+          <h3 id="team-standings-title">Team standings</h3>
+          {entries.length === 0 ? (
+            <p className="entry-hint">
+              No players are included in this publication.
+            </p>
+          ) : (
+            <table>
+              <caption className="sr-only">
+                Current published team standings
+              </caption>
+              <colgroup>
+                <col className="player-rank-column" />
+                <col />
+                <col className="player-mean-column" />
+                <col className="player-rounds-column" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Mean</th>
+                  <th scope="col">Rounds used</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry) => (
+                  <tr
+                    key={entry.playerId}
+                    data-current={entry.playerId === uid || undefined}
+                  >
+                    <td>{entry.rank ?? "—"}</td>
+                    <th scope="row">
+                      {entry.displayName}{" "}
+                      {entry.playerId === uid && (
+                        <span className="entry-hint">You</span>
+                      )}
+                      {entry.provisional && (
+                        <span className="entry-hint">Provisional</span>
+                      )}
+                    </th>
+                    <td>{displayMean(entry)}</td>
+                    <td>{entry.roundsUsed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+      {showStandings && (
+        <details className="player-ranking-policy">
+          <summary>
+            Ranking rules <ChevronDown size={17} aria-hidden="true" />
+          </summary>
+          <div className="entry-hint">
             <p>
               18-hole {policy.eligibleKinds.join(" and ")} results · Latest{" "}
               {policy.windowSize} · {policy.minimumRounds} to rank
@@ -170,52 +238,7 @@ function RankingSnapshot({
                 ? "Normalized mean uses the played tee’s rating and slope."
                 : "Gross mean averages strokes on the course and tees played."}
             </p>
-            {sharing.visibility === "ownOnly" && (
-              <p>Your ranking is visible to you and your coaches.</p>
-            )}
-          </>
-        )}
-      </div>
-      {showStandings && sharing.visibility === "team" && (
-        <details className="player-ranking-standings">
-          <summary>Team standings</summary>
-          <table>
-            <caption className="sr-only">
-              Current published team standings
-            </caption>
-            <colgroup>
-              <col className="player-rank-column" />
-              <col />
-              <col className="player-mean-column" />
-              <col className="player-rounds-column" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">Rank</th>
-                <th scope="col">Player</th>
-                <th scope="col">Mean</th>
-                <th scope="col">Rounds used</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => (
-                <tr key={entry.playerId}>
-                  <td>{entry.rank ?? "—"}</td>
-                  <th scope="row">
-                    {entry.displayName}{" "}
-                    {entry.playerId === uid && (
-                      <span className="entry-hint">You</span>
-                    )}
-                    {entry.provisional && (
-                      <span className="entry-hint">Provisional</span>
-                    )}
-                  </th>
-                  <td>{displayMean(entry)}</td>
-                  <td>{entry.roundsUsed}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          </div>
         </details>
       )}
     </>

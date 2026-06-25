@@ -245,9 +245,14 @@ export function PracticeRoutes({
           path="stats"
           element={
             <>
-              <header className="practice-heading">
-                <h1>My stats</h1>
-                {active && <LogRoundLink />}
+              <header className="practice-heading player-stats-heading">
+                <div>
+                  {active && (
+                    <p className="practice-overline">{active.season.name}</p>
+                  )}
+                  <h1>My stats</h1>
+                </div>
+                {active && <LogRoundLink secondary />}
               </header>
               {active && (
                 <RoundStats
@@ -285,23 +290,41 @@ export function PracticeRoutes({
           path="team"
           element={
             <>
-              <header className="practice-heading">
-                <div>
-                  {active && (
-                    <p className="practice-overline">{active.season.name}</p>
-                  )}
-                  <h1>Team</h1>
-                </div>
+              <header className="practice-heading player-team-heading">
+                <h1>Team</h1>
               </header>
-              {active && (
-                <PlayerSeasonRanking
-                  key={routeKey}
-                  uid={uid}
-                  seasonId={active.seasonId}
-                  timeZone={active.team.timezone}
-                  reader={ranking}
-                  showStandings
-                />
+              {active && !access.isError && (
+                <div className="player-team-overview">
+                  <section
+                    className="player-team-season"
+                    aria-labelledby="player-team-season-title"
+                  >
+                    <img
+                      src="/icons/icon-192.png"
+                      width="64"
+                      height="64"
+                      alt=""
+                    />
+                    <div>
+                      <p>{active.team.name}</p>
+                      <h2 id="player-team-season-title">
+                        {active.season.name}
+                      </h2>
+                      <p className="player-team-season-dates">
+                        <GolfDate value={active.season.startsOn} /> to{" "}
+                        <GolfDate value={active.season.endsOn} />
+                      </p>
+                    </div>
+                  </section>
+                  <PlayerSeasonRanking
+                    key={routeKey}
+                    uid={uid}
+                    seasonId={active.seasonId}
+                    timeZone={active.team.timezone}
+                    reader={ranking}
+                    showStandings
+                  />
+                </div>
               )}
               {!localOnly && access.isPending && (
                 <p role="status">Loading your team…</p>
