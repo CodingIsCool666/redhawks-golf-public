@@ -79,16 +79,12 @@ it("shows published rank, scoring policy and selected round count with the team 
   await within(region).findByText("5 of 7 eligible rounds used");
   expect(within(region).getByText("Your rank", { exact: true })).toBeVisible();
   expect(within(region).getByText("2.3", { selector: "p" })).toBeVisible();
-  expect(within(region).getByText(/18-hole qualifier results/)).toBeVisible();
   expect(
     region.querySelector('time[datetime="2026-11-19T18:00:00.000Z"]'),
   ).toBeVisible();
   expect(
     region.querySelector('time[datetime="2026-11-19T19:00:00.000Z"]'),
   ).toBeVisible();
-  const summary = within(region).getByText("Team standings");
-  expect(summary.closest("details")).not.toHaveAttribute("open");
-  fireEvent.click(summary);
   const table = within(region).getByRole("table", {
     name: "Current published team standings",
   });
@@ -98,6 +94,11 @@ it("shows published rank, scoring policy and selected round count with the team 
   expect(
     within(table).getByRole("rowheader", { name: "Sample Teammate" }),
   ).toBeVisible();
+  const summary = within(region).getByText("Ranking rules");
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(summary);
+  expect(summary.closest("details")).toHaveAttribute("open");
+  expect(within(region).getByText(/18-hole qualifier results/)).toBeVisible();
 });
 
 it("explains a private provisional standing without a team disclosure", async () => {

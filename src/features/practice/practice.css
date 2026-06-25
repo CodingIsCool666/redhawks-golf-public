@@ -523,6 +523,32 @@
   color: var(--muted);
 }
 
+.practice-heading.player-stats-heading {
+  padding-bottom: 0;
+  border-bottom: 0;
+  margin-block-end: 18px;
+}
+
+.stats-workspace {
+  display: grid;
+  gap: clamp(14px, 2.6vw, 22px);
+}
+
+.stats-workspace .scoring-filters,
+.stats-empty {
+  padding: clamp(12px, 2.4vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.stats-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  color: var(--muted);
+}
+
 .stats-toolbar,
 .stats-load-more,
 .coach-page-actions {
@@ -540,6 +566,10 @@
   align-items: end;
   row-gap: 8px;
   padding-block: 6px 14px;
+}
+
+.stats-workspace .scoring-filters .stats-toolbar {
+  padding: 0;
 }
 
 .stats-toolbar-period {
@@ -582,13 +612,17 @@
 }
 
 .stats-partial-note {
-  margin-bottom: 12px;
+  margin: 0;
 }
 
 .scoring-notes {
   margin: 0 0 12px;
   padding-inline-start: 18px;
   list-style: disc;
+}
+
+.stats-workspace .scoring-notes {
+  margin: 0;
 }
 
 .length-filter {
@@ -614,10 +648,18 @@
   background: var(--ink);
 }
 
+.stats-priority {
+  display: grid;
+  gap: clamp(14px, 2.6vw, 22px);
+  align-items: start;
+}
+
 .stats-ledger {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block: 1px solid var(--line);
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--surface);
   font-variant-numeric: tabular-nums;
 }
@@ -632,6 +674,14 @@
 
 .stats-ledger > div + div {
   border-inline-start: 1px solid var(--line);
+}
+
+.stats-ledger > div:first-child {
+  background: var(--brand-soft);
+}
+
+.stats-ledger > div:first-child dd {
+  color: var(--brand);
 }
 
 .stats-ledger dt {
@@ -662,9 +712,8 @@
 .stats-overview {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(250px, 1fr);
-  margin-block: 22px 28px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--surface);
 }
 
@@ -673,7 +722,7 @@
   padding: clamp(14px, 2.3vw, 24px);
 }
 
-.stats-distribution {
+.stats-overview > section + section {
   border-inline-start: 1px solid var(--line);
 }
 
@@ -685,7 +734,7 @@
 }
 
 .stats-overview h2 {
-  margin-bottom: 3px;
+  margin-bottom: 7px;
 }
 
 .stats-plot {
@@ -773,8 +822,16 @@
 .stats-detail {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 26px clamp(24px, 5vw, 48px);
-  margin-block: 26px;
+  gap: clamp(14px, 2.6vw, 22px);
+}
+
+.stats-detail > section,
+.stats-short-game {
+  min-width: 0;
+  padding: clamp(14px, 2.3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
 .stats-detail h2,
@@ -782,9 +839,13 @@
   margin-bottom: 12px;
 }
 
-.stats-short-game {
-  min-width: 0;
-  margin-block: 27px;
+.short-game-overview dt {
+  font-weight: 640;
+}
+
+.short-game-overview strong {
+  color: var(--brand);
+  font-size: 1.18rem;
 }
 
 .short-game-trend {
@@ -863,6 +924,16 @@
 
   .short-game-overview dd {
     text-align: start;
+  }
+}
+
+@media (min-width: 1050px) {
+  .stats-priority {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+
+  .short-game-overview dt {
+    min-block-size: 2.6em;
   }
 }
 
@@ -1020,7 +1091,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .stats-distribution {
+  .stats-overview > section + section {
     border-inline-start: 0;
     border-block-start: 1px solid var(--line);
   }
@@ -1080,6 +1151,14 @@
     align-self: center;
   }
 
+  .stats-workspace .stats-toolbar-period {
+    grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  }
+
+  .stats-workspace .stats-toolbar-period :is(.length-filter, .scoring-source) {
+    grid-column: 1 / -1;
+  }
+
   .stats-ledger dt {
     min-height: 3em;
   }
@@ -1090,6 +1169,32 @@
     display: none;
   }
 }
+
+@media (max-width: 280px) {
+  .stats-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-ledger > div:first-child {
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .stats-ledger > div + div {
+    border-block-start: 1px solid var(--line);
+  }
+
+  .stats-ledger > div:nth-child(2) {
+    border-inline-start: 0;
+  }
+
+  .stats-ledger dt {
+    min-height: 0;
+  }
+}
+
 .official-history-row .official-history-status {
   display: inline-flex;
   align-items: center;

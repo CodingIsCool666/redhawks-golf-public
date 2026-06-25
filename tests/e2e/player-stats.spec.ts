@@ -130,9 +130,15 @@ test("player stats filter every measure and expose chart values in a table", asy
   await roundType.selectOption("qualifier");
   await expect(page.getByText("No 9-hole rounds in this view.")).toBeVisible();
   await expect(summary).toHaveCount(0);
+  const practice = page.getByRole("button", { name: "View practice stats" });
+  await practice.focus();
+  await practice.press("Enter");
+  await expect(roundType).toBeFocused();
+  await expect(roundType).toHaveValue("practice");
+  await expect(period).toHaveValue("30");
+  await expect(summary.getByText("39.0", { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 206, height: 780 });
-  await roundType.selectOption("practice");
   await page.getByRole("button", { name: "18 holes", exact: true }).click();
   await expect(summary.getByText("79.0", { exact: true })).toBeVisible();
   expect(

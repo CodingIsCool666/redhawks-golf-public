@@ -248,5 +248,9 @@ The owner prioritized Practice after reviewing a sample golf app and speaking wi
 
 The owner asked each tab to provide the same kind of useful context they saw in the reference. Home gives players a practice assignment when available, their next assigned round, recent practice scores, and season scoring and standings. Practice is the main shortcut and round logging stays in the header. Rounds brings their own history together, Stats owns the progress measures, and Team shows only what the coach has published to that player. The new previews use the same repositories, sport policies and audiences. No data migration is needed.
 
+### Team and Stats design on 2026-12-10
+
+Team shows the active season dates beside the team-visible standings, with a stacked layout on a phone. The player's row and any tie are easy to find, with ranking rules available separately. Stats prioritizes the scoring summary and the coach's three short-game measures with their recorded samples. It pairs the scoring trend with its round values and offers an explicit practice shortcut when the selected official view is empty. The filters, calculations and publication checks use the existing contracts.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
