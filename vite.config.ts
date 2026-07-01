@@ -1,9 +1,10 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { readFirebaseEnvironment } from "./src/infrastructure/firebase/firebaseEnvironment.ts";
 
-export default defineConfig({
+const config = {
   plugins: [
     react(),
     tailwindcss(),
@@ -46,4 +47,22 @@ export default defineConfig({
   ],
   server: { host: "127.0.0.1", strictPort: true },
   preview: { host: "127.0.0.1", strictPort: true },
+};
+
+export default defineConfig(({ mode, command }) => {
+  if (mode !== "hosted") return config;
+
+  if (
+    command === "build" &&
+    !readFirebaseEnvironment(
+      mode,
+      loadEnv(mode, process.cwd(), "VITE_FIREBASE_"),
+    )
+  ) {
+    throw new Error(
+      "Hosted Firebase configuration is missing or invalid. Check .env.hosted.local against .env.example.",
+    );
+  }
+
+  return { ...config, build: { outDir: ".artifacts/hosted" } };
 });

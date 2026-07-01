@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite --mode emulator",
     "build": "vite build --mode emulator",
+    "build:hosted": "vite build --mode hosted",
     "preview": "vite preview --strictPort",
     "lint": "eslint .",
     "format": "prettier --write .",

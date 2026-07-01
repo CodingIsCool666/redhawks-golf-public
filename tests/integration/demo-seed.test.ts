@@ -20,7 +20,7 @@ import {
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { createAuthService } from "../../src/infrastructure/firebase/authService";
-import { initializeDemoClient } from "../../src/infrastructure/firebase/demoClient";
+import { initializeDemoClient } from "../../src/infrastructure/firebase/firebaseClient";
 import { createDrillLibrary } from "../../src/infrastructure/firebase/drillLibrary";
 
 it("seeds repeatable verified accounts and preserves revised fictional drills", async () => {

@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { deleteApp } from "firebase/app";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { publishDrillAssignment } from "../../src/application/golf/assignments";
-import { initializeDemoClient } from "../../src/infrastructure/firebase/demoClient";
+import { initializeDemoClient } from "../../src/infrastructure/firebase/firebaseClient";
 import { createDrillAssignments } from "../../src/infrastructure/firebase/drillAssignments";
 
 async function signIn(

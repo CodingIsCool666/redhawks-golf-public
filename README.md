@@ -30,9 +30,9 @@ npm run dev
 ```
 
 Open the address printed by Vite. The sample screens are available at
-`/preview/player/home`. Firebase clients initialize only for the loopback emulators and the reserved
-`demo-redhawks-golf` project. The scripts load `.env.emulator`; configuration
-with a different project or mode fails at startup.
+`/preview/player/home`. The local scripts load `.env.emulator` and use the
+reserved `demo-redhawks-golf` project. Startup checks the project and mode
+before connecting to the emulators.
 
 To sign in and exercise team access, start the emulators:
 
@@ -77,6 +77,21 @@ Use a trusted HTTPS origin to verify installation on a physical iPhone.
 
 The lockfile pins a patched gRPC dependency under Firebase's Firestore package
 for emulator-side Node tests. Review the override when upgrading Firebase.
+
+## Build for an approved Firebase project
+
+Use `.env.example` to prepare an ignored `.env.hosted.local`. Set the mode to
+`hosted` and copy the public project ID, API key, App ID and Auth domain from
+the same Firebase Web app. Set `VITE_FIREBASE_APP_ORIGIN` to the exact allowed
+origin, without a trailing slash. For the fictional Cloud rehearsal, use
+`http://127.0.0.1:4185` and run these commands.
+
+```sh
+npm run build:hosted
+npm run preview -- --mode hosted --port 4185
+```
+
+The build writes `.artifacts/hosted`.
 
 ## Project contract
 
