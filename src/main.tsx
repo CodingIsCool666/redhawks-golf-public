@@ -7,7 +7,7 @@ import { AppErrorBoundary, StartupError } from "./app/AppErrorBoundary";
 import { AppUpdates } from "./app/AppUpdateNotice";
 import { reloadAfterServiceWorkerUpdate } from "./app/serviceWorkerUpdate";
 import { isAppleHomeScreenApp } from "./infrastructure/browser/displayMode";
-import { parseDemoEnvironment } from "./infrastructure/firebase/demoEnvironment";
+import { readFirebaseEnvironment } from "./infrastructure/firebase/firebaseEnvironment";
 import "./styles/app.css";
 
 function ServiceWorkerUpdates({ children }: { children: ReactNode }) {
@@ -34,18 +34,18 @@ document.documentElement.toggleAttribute(
 );
 
 const root = createRoot(mount);
-const config = parseDemoEnvironment(import.meta.env);
+const config = readFirebaseEnvironment(import.meta.env.MODE, import.meta.env);
 
-if (config.success) {
+if (config) {
   root.render(
     <main className="standalone-status" aria-busy="true">
       <img src="/icons/icon-192.png" width="48" height="48" alt="" />
       <p role="status">Opening Redhawks Golf</p>
     </main>,
   );
-  void import("./infrastructure/firebase/demoClient")
-    .then(({ initializeDemoServices }) => {
-      const services = initializeDemoServices(config.data);
+  void import("./infrastructure/firebase/firebaseClient")
+    .then(({ initializeFirebaseServices }) => {
+      const services = initializeFirebaseServices(config);
       root.render(
         <StrictMode>
           <AppErrorBoundary>
