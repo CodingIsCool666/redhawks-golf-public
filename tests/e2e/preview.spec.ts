@@ -131,11 +131,21 @@ test("the offline shell precaches only same-origin static assets", async ({
       /^\/(?:assets\/|icons\/|index\.html$|manifest\.webmanifest$)/.test(path),
     ),
   ).toBe(true);
+  const practicePhoto = cachedPaths.find((path) =>
+    /^\/assets\/practice-green-[\w-]+\.webp$/.test(path),
+  );
+  if (!practicePhoto)
+    throw new Error("The Home photo is missing from the offline cache.");
 
   await context.setOffline(true);
   await page.reload();
   await expect(
     page.getByRole("table", { name: "Strokes by hole" }),
   ).toBeVisible();
+  const photoType = await page.evaluate(async (path) => {
+    const response = await fetch(path);
+    return response.ok ? response.headers.get("content-type") : null;
+  }, practicePhoto);
+  expect(photoType).toBe("image/webp");
   await expect(page.goto("/assets/missing-offline-check.js")).rejects.toThrow();
 });

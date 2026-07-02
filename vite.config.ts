@@ -31,7 +31,7 @@ const config = {
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{css,html,js,png,webmanifest}"],
+        globPatterns: ["**/*.{css,html,js,png,webp,webmanifest}"],
         globIgnores: ["**/404.html"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [
