@@ -648,7 +648,7 @@ Install optional dependencies only when needed. Use current documented Tailwind 
 
 Use `npm run build:hosted` for a reviewed Firebase project. It validates the public Web app config and writes an isolated static artifact to `.artifacts/hosted`. The browser checks the configured origin before initializing Firebase. The standard local and CI build uses the emulator project and writes `dist`. Both builds use the same app routes and data adapters. See ADR-066.
 
-Hosting revalidates the root and deep links, the install files, and other stable URLs. Serve hashed `/assets/` files with the immutable cache policy. Missing assets and icons use the Hosting 404 page. The service worker excludes the same static paths from its navigation fallback. Check the shell, service worker and missing-asset response headers on the approved HTTPS origin. See ADR-065.
+Hosting revalidates the root and deep links, the install files, and other stable URLs. Serve hashed `/assets/` files with the immutable cache policy. Missing assets and icons use the Hosting 404 page. The service worker excludes the same static paths from its navigation fallback. The install cache includes the bundled Home photo. Check the shell, service worker and missing-asset response headers on the approved HTTPS origin. See ADR-065.
 
 - Approved privacy/ownership, ranking visibility, coach policy and actual device restrictions; no student data before approval.
 - Spark verified, no billing account, correct project and region, Auth authorized domains, password policy, verified emails, production rules deny by default, indexes deployed, coach bootstrap via approved IAM.
