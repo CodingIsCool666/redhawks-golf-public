@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   NavLink,
   Navigate,
@@ -28,6 +28,8 @@ import "./practiceNavigation.css";
 import "./playerPractice.css";
 
 export function PlayerDrills(services: PlayerPracticeServices) {
+  const [librarySearch, setLibrarySearch] = useState("");
+
   return (
     <Routes>
       <Route
@@ -42,7 +44,11 @@ export function PlayerDrills(services: PlayerPracticeServices) {
         path="library"
         element={
           <PracticeBrowse season={services.season.name}>
-            <PlayerDrillDirectory {...services} />
+            <PlayerDrillDirectory
+              {...services}
+              search={librarySearch}
+              onSearchChange={setLibrarySearch}
+            />
           </PracticeBrowse>
         }
       />
