@@ -400,6 +400,44 @@ test("a player logs a measured session, corrects it and removes it from history"
     0,
   );
   await page.getByRole("link", { name: "Drill library", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search drills" });
+  await search.fill("missing imaginary drill");
+  await expect(page.getByText("No drills match your search.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear drill search" }).click();
+  await expect(search).toBeFocused();
+  await search.fill("PUTTING");
+  await expect(page.getByRole("heading", { name: "Putting" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Short game" })).toHaveCount(
+    0,
+  );
+  await search.fill("LaG Ladder");
+  await expect(
+    page.getByText("1 matching drill", { exact: true }),
+  ).toBeVisible();
+  if (phone) {
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("The phone fixture requires a viewport.");
+    await page.setViewportSize({ width: 206, height: 680 });
+    const enlargedText = await page.addStyleTag({
+      content: ":root { font-size: 125%; }",
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(0);
+    await enlargedText.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+    await page.setViewportSize(viewport);
+  }
+  await page.getByRole("link", { name: /Lag putting ladder/ }).click();
+  await page.getByRole("link", { name: "Drill library", exact: true }).click();
+  await expect(search).toHaveValue("LaG Ladder");
   await page.getByRole("link", { name: /Lag putting ladder/ }).click();
   await page.getByRole("button", { name: "Log session", exact: true }).click();
   await page.getByLabel("Successes out of 15").fill("11");
