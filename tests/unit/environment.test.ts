@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getDevicePreviewEndpoint,
+  getFirebasePreviewEndpoint,
   parseDemoEnvironment,
   readFirebaseEnvironment,
 } from "../../src/infrastructure/firebase/firebaseEnvironment";
@@ -81,6 +82,16 @@ describe("hosted environment", () => {
       );
     },
   );
+
+  it("checks the exact origin before either route can start", () => {
+    const origin = "http://127.0.0.1:4185";
+    const environment = { ...hosted, VITE_FIREBASE_APP_ORIGIN: origin };
+    expect(getFirebasePreviewEndpoint(environment, origin)).toBeNull();
+    expect(() =>
+      getFirebasePreviewEndpoint(environment, "http://127.0.0.1:4186"),
+    ).toThrow();
+    expect(() => getFirebasePreviewEndpoint(environment, undefined)).toThrow();
+  });
 
   it("requires the build mode and Firebase mode to match", () => {
     expect(readFirebaseEnvironment("emulator", hosted)).toBeNull();
