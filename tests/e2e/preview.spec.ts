@@ -1,5 +1,35 @@
 import { expect, test } from "@playwright/test";
 
+test.describe("first-route downloads", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("the sample and Sign in load with the team bundle unavailable", async ({
+    page,
+  }) => {
+    const authBundle = /\/assets\/firebaseAuthClient-[\w-]+\.js$/;
+    const teamBundle = /\/assets\/firebaseClient-[\w-]+\.js$/;
+    const downloads: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (authBundle.test(pathname) || teamBundle.test(pathname))
+        downloads.push(pathname);
+    });
+    await page.route(authBundle, (route) => route.abort());
+    await page.route(teamBundle, (route) => route.abort());
+
+    await page.goto("/preview");
+    await expect(
+      page.getByRole("heading", { name: "My practice" }),
+    ).toBeVisible();
+    expect(downloads).toEqual([]);
+
+    await page.unroute(authBundle);
+    await page.getByRole("link", { name: "Sign in", exact: true }).click();
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+    expect(downloads).toEqual([expect.stringMatching(authBundle)]);
+  });
+});
+
 test("player can open the featured scorecard and return to round history", async ({
   page,
   isMobile,

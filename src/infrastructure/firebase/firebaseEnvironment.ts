@@ -91,3 +91,16 @@ export function getDevicePreviewEndpoint(
   }
   return { origin, host: new URL(origin).host };
 }
+
+export function getFirebasePreviewEndpoint(
+  config: FirebaseEnvironment,
+  pageOrigin: string | undefined,
+) {
+  if (config.VITE_FIREBASE_MODE === "emulator") {
+    return getDevicePreviewEndpoint(config, pageOrigin);
+  }
+  if (config.VITE_FIREBASE_APP_ORIGIN !== pageOrigin) {
+    throw new Error("Open Redhawks Golf at its configured address.");
+  }
+  return null;
+}

@@ -7,7 +7,7 @@ import {
   Target,
   UsersRound,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, use, useEffect, useState } from "react";
 import {
   Link,
   Navigate,
@@ -56,6 +56,19 @@ import { useIdentityRecord } from "./useIdentityRecord";
 type SessionState =
   | { status: "loading" | "unavailable" }
   | { status: "ready"; session: AuthSession | null };
+
+export type TeamRepositories = {
+  repository: IdentityRepository;
+  courses: CourseLibrary;
+  drills: DrillLibrary;
+  assignments: DrillAssignments;
+  drillResults: DrillResults;
+  practice: PracticeRepository;
+  events: EventRepository;
+  official: OfficialRoundRepository;
+  ranking: RankingPublicationStore;
+  seasonExport: SeasonExportService;
+};
 const PracticeRoutes = lazy(async () => ({
   default: (await import("../practice/PracticeRoutes")).PracticeRoutes,
 }));
@@ -112,28 +125,10 @@ function isMemberPath(path: unknown): path is string {
 
 export function IdentityRoutes({
   auth,
-  repository,
-  courses,
-  drills,
-  assignments,
-  drillResults,
-  practice,
-  events,
-  official,
-  ranking,
-  seasonExport,
+  loadTeamRepositories,
 }: {
   auth: AuthService;
-  repository: IdentityRepository;
-  courses: CourseLibrary;
-  drills: DrillLibrary;
-  assignments: DrillAssignments;
-  drillResults: DrillResults;
-  practice: PracticeRepository;
-  events: EventRepository;
-  official: OfficialRoundRepository;
-  ranking: RankingPublicationStore;
-  seasonExport: SeasonExportService;
+  loadTeamRepositories: () => Promise<TeamRepositories>;
 }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -213,54 +208,39 @@ export function IdentityRoutes({
     );
   }
   return (
-    <VerifiedAccess
-      key={state.session.uid}
-      uid={state.session.uid}
-      returnTo={returnTo}
-      repository={repository}
-      auth={auth}
-      courses={courses}
-      drills={drills}
-      assignments={assignments}
-      drillResults={drillResults}
-      practice={practice}
-      events={events}
-      official={official}
-      ranking={ranking}
-      seasonExport={seasonExport}
-    />
+    <Suspense fallback={<CheckingTeamAccess />}>
+      <VerifiedAccess
+        key={state.session.uid}
+        uid={state.session.uid}
+        returnTo={returnTo}
+        auth={auth}
+        loadTeamRepositories={loadTeamRepositories}
+      />
+    </Suspense>
+  );
+}
+
+function CheckingTeamAccess() {
+  return (
+    <IdentityFrame title="Checking team access">
+      <p role="status">Loading…</p>
+    </IdentityFrame>
   );
 }
 
 function VerifiedAccess({
   uid,
   returnTo,
-  repository,
   auth,
-  courses,
-  drills,
-  assignments,
-  drillResults,
-  practice,
-  events,
-  official,
-  ranking,
-  seasonExport,
+  loadTeamRepositories,
 }: {
   uid: string;
   returnTo: string | undefined;
-  repository: IdentityRepository;
   auth: AuthService;
-  courses: CourseLibrary;
-  drills: DrillLibrary;
-  assignments: DrillAssignments;
-  drillResults: DrillResults;
-  practice: PracticeRepository;
-  events: EventRepository;
-  official: OfficialRoundRepository;
-  ranking: RankingPublicationStore;
-  seasonExport: SeasonExportService;
+  loadTeamRepositories: () => Promise<TeamRepositories>;
 }) {
+  const repositories = use(loadTeamRepositories());
+  const { repository } = repositories;
   const { state, lastReady, hasConfirmation, retry } = useIdentityRecord(
     uid,
     repository.watchMember,
@@ -303,30 +283,16 @@ function VerifiedAccess({
   if (member) {
     return (
       <AuthorizedWorkspace
+        {...repositories}
         key={member.role}
         member={member}
         returnTo={returnTo}
-        repository={repository}
         auth={auth}
-        courses={courses}
-        drills={drills}
-        assignments={assignments}
-        drillResults={drillResults}
-        practice={practice}
-        events={events}
-        official={official}
-        ranking={ranking}
-        seasonExport={seasonExport}
         localOnly={localOnly}
       />
     );
   }
-  if (state.status === "loading")
-    return (
-      <IdentityFrame title="Checking team access">
-        <p role="status">Loading…</p>
-      </IdentityFrame>
-    );
+  if (state.status === "loading") return <CheckingTeamAccess />;
   if (state.status === "unavailable") {
     if (findOfflineDraft && deviceDrafts === "checking")
       return (

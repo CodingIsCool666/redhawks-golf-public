@@ -201,6 +201,12 @@ Practice edits reuse their field diff to validate a changed course snapshot and 
 
 The default build and the checked-in Hosting emulator still use `dist`. The hosted artifact goes to the ignored `.artifacts/hosted` directory. Both builds use the existing team path, role checks, memory-only Firestore cache and local draft store. The hosted SDK uses the same transport settings as the Cloud rehearsal. The change requires no data migration or Rules change. Roll back to the previous approved static artifact if startup regresses. Selecting the real project, authorizing its origin and deploying its artifact remain subject to the release gates. [Firebase web configuration](https://firebase.google.com/docs/web/learn-more) · [Vite modes](https://vite.dev/guide/env-and-mode)
 
+### Startup by route
+
+**ADR-067, 2026-12-11.** A clean mobile-emulation load fetched about 340 KB of compressed JavaScript before Sign in or the fictional sample appeared. Both routes waited for Firebase Auth, Firestore and the team repositories. Check the selected origin before opening either route. Prepare the fictional sample from its local fixtures. Prepare Auth for account routes and initialize the team repositories when the existing verified-session branch first needs them. Reuse the same repository initialization for the lifetime of the page.
+
+Register the service worker once the first route's modules are ready. Its install cache continues to include the bundles needed by offline drafts. The emulator endpoints, Auth persistence, membership checks, Firestore cache and draft contracts stay in place. This change requires no data migration or Rules update. Rollback uses the previous static artifact. [React Suspense](https://react.dev/reference/react/Suspense)
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
