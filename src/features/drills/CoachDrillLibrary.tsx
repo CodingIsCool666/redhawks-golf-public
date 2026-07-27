@@ -4,10 +4,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import type { DrillCursor, DrillLibrary } from "../../application/golf/drills";
 import { demoTeamId } from "../../application/identity/repository";
 import type { DrillVersion } from "../../domain/golf/drill";
+import { coachPlayerPath } from "../practice/coachPlayerPaths";
+import { getAssignmentPlayerId } from "./assignmentPaths";
 import { DrillDetail } from "./DrillDetail";
 import { DrillEditor } from "./DrillEditor";
 import { CoachPracticeNav } from "./CoachPracticeNav";
@@ -27,6 +30,8 @@ export function CoachDrillLibrary({
   uid: string;
   library: DrillLibrary;
 }) {
+  const assignmentPlayerId = getAssignmentPlayerId(useLocation().state);
+  const visibility = assignmentPlayerId ? "active" : "all";
   const scope = ["drill-library", demoTeamId, uid];
   const client = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
@@ -36,9 +41,12 @@ export function CoachDrillLibrary({
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (assignmentPlayerId) title.current?.focus();
+  }, [assignmentPlayerId]);
   const directory = useInfiniteQuery({
-    queryKey: [...scope, "directory"],
-    queryFn: ({ pageParam }) => library.listDrills("all", pageParam),
+    queryKey: [...scope, "directory", visibility],
+    queryFn: ({ pageParam }) => library.listDrills(visibility, pageParam),
     initialPageParam: null as DrillCursor<string> | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     refetchOnMount: "always",
@@ -99,13 +107,25 @@ export function CoachDrillLibrary({
 
   return (
     <div className="drill-library" data-open={selected !== null}>
+      {assignmentPlayerId && (
+        <Link
+          className="back-link"
+          to={coachPlayerPath(assignmentPlayerId, true)}
+        >
+          <ArrowLeft size={17} aria-hidden="true" /> Player practice
+        </Link>
+      )}
       <header className="page-heading drill-page-heading">
         <h1 ref={title} tabIndex={-1}>
-          Drill library
+          {assignmentPlayerId ? "Choose a drill" : "Drill library"}
         </h1>
         <div className="drill-actions">
           <button
-            className="button button-primary"
+            className={
+              assignmentPlayerId
+                ? "button button-secondary"
+                : "button button-primary"
+            }
             ref={add}
             onClick={() => {
               setMessage("");
@@ -146,7 +166,11 @@ export function CoachDrillLibrary({
             </p>
           )}
           {directory.isSuccess && rows.length === 0 && (
-            <p className="drill-directory-empty">No drills have been added.</p>
+            <p className="drill-directory-empty">
+              {assignmentPlayerId
+                ? "No active drills are available."
+                : "No drills have been added."}
+            </p>
           )}
           {rows.length > 0 && (
             <ul className="drill-directory-list">
@@ -226,6 +250,7 @@ export function CoachDrillLibrary({
               drill={drill}
               library={library}
               heading={detailHeading}
+              assignmentPlayerId={assignmentPlayerId}
               revise={(previous) => {
                 setMessage("");
                 setEditor({

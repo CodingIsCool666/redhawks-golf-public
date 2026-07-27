@@ -1,13 +1,15 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Plus,
   RefreshCw,
 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
+import type { DrillResults } from "../../application/golf/drillResults";
 import type {
   EventRepository,
   OfficialRoundRepository,
@@ -17,13 +19,21 @@ import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { equalPlayerMean, golfMetrics } from "../../domain/golf/metrics";
 import type { ActiveRound } from "../../domain/golf/round";
-import { recentGolfDates } from "../../domain/golf/values";
+import { documentIdSchema, recentGolfDates } from "../../domain/golf/values";
+import { drillLibraryPath } from "../drills/assignmentPaths";
+import { CoachPlayerPractice } from "./CoachPlayerPractice";
+import {
+  coachPlayerPath,
+  coachPlayerPracticeRoute,
+  coachPlayersPath,
+} from "./coachPlayerPaths";
 import { ScoringFilters, ScoringNotes, RoundStats } from "./RoundStats";
 import type { ScoringPeriod } from "./RoundStats";
 import { formatMetric, shortGameLabels } from "./measureDisplay";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 import { GolfDate } from "./ScorecardSummary";
+import "../drills/practiceNavigation.css";
 import "./practice.css";
 
 const comparisons = {
@@ -90,19 +100,24 @@ export function CoachPerformance({
   rounds,
   official,
   events,
+  drillResults,
 }: {
   uid: string;
   identity: IdentityRepository;
   rounds: PracticeRepository;
   official: OfficialRoundRepository;
   events: EventRepository;
+  drillResults: DrillResults;
 }) {
+  const navigate = useNavigate();
+  const { playerId } = useParams();
+  const showPractice = useMatch(coachPlayerPracticeRoute) !== null;
+  const parsedPlayerId = documentIdSchema.safeParse(playerId);
   const [kind, setKind] = useState<ScoringKind>("tournament");
   const [length, setLength] = useState<9 | 18>(18);
   const [period, setPeriod] = useState<ScoringPeriod>("season");
   const [comparison, setComparison] = useState<Comparison>("scoringAverage");
   const [ascending, setAscending] = useState(true);
-  const [focusedId, setFocusedId] = useState<string | null>(null);
   const returnFocus = useRef<string | null>(null);
   const focusProfile = useCallback((heading: HTMLHeadingElement | null) => {
     heading?.focus();
@@ -114,9 +129,17 @@ export function CoachPerformance({
   });
   const roster = useInfiniteQuery({
     queryKey: [...scope, "roster"],
+    enabled: playerId === undefined,
     queryFn: ({ pageParam }) => identity.listRoster(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const profile = useQuery({
+    queryKey: [...scope, "roster-entry", playerId],
+    queryFn: parsedPlayerId.success
+      ? () => identity.getRosterEntry(parsedPlayerId.data)
+      : skipToken,
+    refetchOnMount: "always",
   });
   const seasonId = access.data?.team.activeSeasonId ?? null;
   const timeZone = access.data?.team.timezone;
@@ -126,7 +149,7 @@ export function CoachPerformance({
       : recentGolfDates(new Date(), timeZone, period);
   const scores = useScoringHistory({
     uid,
-    seasonId,
+    seasonId: playerId === undefined ? seasonId : null,
     kind,
     length,
     dateWindow,
@@ -135,11 +158,123 @@ export function CoachPerformance({
     official,
     events,
   });
+
+  if (playerId !== undefined) {
+    const player = profile.data;
+    const season = access.data?.season;
+    const error = access.isError || profile.isError;
+    const waiting =
+      parsedPlayerId.success && (access.isPending || profile.isPending);
+
+    return (
+      <>
+        <button
+          type="button"
+          className="entry-back"
+          onClick={() => {
+            const fromComparison = returnFocus.current === playerId;
+            returnFocus.current = playerId;
+            if (fromComparison) void navigate(-1);
+            else void navigate(coachPlayersPath, { replace: true });
+          }}
+        >
+          <ArrowLeft size={17} aria-hidden="true" /> All players
+        </button>
+        <header className="practice-heading coach-profile-heading">
+          <div>
+            {season && <p className="practice-overline">{season.name}</p>}
+            <h1 tabIndex={-1} ref={focusProfile}>
+              {!error && player?.active ? player.displayName : "Player profile"}
+            </h1>
+          </div>
+          {!error && player?.active && seasonId && season && (
+            <Link
+              className="button button-primary"
+              to={drillLibraryPath}
+              state={{ assignmentPlayerId: player.uid }}
+            >
+              <Plus size={17} aria-hidden="true" /> Assign drill
+            </Link>
+          )}
+        </header>
+        {error ? (
+          <p role="alert">
+            Player profile couldn’t be loaded.{" "}
+            <button
+              className="text-link"
+              onClick={() => {
+                if (access.isError) void access.refetch();
+                if (profile.isError) void profile.refetch();
+              }}
+            >
+              Try again
+            </button>
+          </p>
+        ) : waiting ? (
+          <p role="status">
+            {access.fetchStatus === "paused" || profile.fetchStatus === "paused"
+              ? "Reconnect to load the player profile."
+              : "Loading player profile…"}
+          </p>
+        ) : !player?.active ? (
+          <p className="practice-empty">
+            This player isn’t on the active roster.
+          </p>
+        ) : !seasonId || !timeZone || !season ? (
+          <p className="practice-empty">There’s no active season.</p>
+        ) : (
+          <>
+            <nav
+              className="practice-view-nav"
+              aria-label="Player profile views"
+            >
+              <Link
+                replace
+                to={coachPlayerPath(player.uid)}
+                aria-current={!showPractice ? "page" : undefined}
+              >
+                Round stats
+              </Link>
+              <Link
+                replace
+                to={coachPlayerPath(player.uid, true)}
+                aria-current={showPractice ? "page" : undefined}
+              >
+                Practice
+              </Link>
+            </nav>
+            <RoundStats
+              key={player.uid}
+              uid={uid}
+              seasonId={seasonId}
+              timeZone={timeZone}
+              playerId={player.uid}
+              rounds={rounds}
+              official={official}
+              events={events}
+              initialKind={kind}
+              initialLength={length}
+              initialPeriod={period}
+              visible={!showPractice}
+            />
+            {showPractice && (
+              <CoachPlayerPractice
+                uid={uid}
+                playerId={player.uid}
+                seasonId={seasonId}
+                results={drillResults}
+              />
+            )}
+          </>
+        )}
+      </>
+    );
+  }
+
   const players =
     roster.data?.pages
       .flatMap((page) => page.entries)
       .filter((player) => player.active) ?? [];
-  const focused = players.find((player) => player.uid === focusedId);
   const filters = { seasonId: seasonId ?? "", length, ...dateWindow };
   const selection =
     kind === "practice"
@@ -183,39 +318,6 @@ export function CoachPerformance({
     void roster.refetch();
     if (seasonId) scores.refresh();
   }
-
-  if (focused && seasonId && timeZone)
-    return (
-      <>
-        <button
-          type="button"
-          className="entry-back"
-          onClick={() => {
-            returnFocus.current = focused.uid;
-            setFocusedId(null);
-          }}
-        >
-          <ArrowLeft size={17} aria-hidden="true" /> All players
-        </button>
-        <header className="practice-heading">
-          <h1 tabIndex={-1} ref={focusProfile}>
-            {focused.displayName}
-          </h1>
-        </header>
-        <RoundStats
-          uid={uid}
-          seasonId={seasonId}
-          timeZone={timeZone}
-          playerId={focused.uid}
-          rounds={rounds}
-          official={official}
-          events={events}
-          initialKind={kind}
-          initialLength={length}
-          initialPeriod={period}
-        />
-      </>
-    );
 
   return (
     <>
@@ -368,7 +470,10 @@ export function CoachPerformance({
                                   button.focus();
                                 }
                               }}
-                              onClick={() => setFocusedId(player.uid)}
+                              onClick={() => {
+                                returnFocus.current = player.uid;
+                                void navigate(coachPlayerPath(player.uid));
+                              }}
                             >
                               {player.displayName}
                             </button>

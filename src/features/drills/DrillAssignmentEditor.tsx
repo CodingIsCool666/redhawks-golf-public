@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { publishDrillAssignment } from "../../application/golf/assignments";
 import type { DrillAssignments } from "../../application/golf/assignments";
 import type { DrillLibrary } from "../../application/golf/drills";
@@ -22,6 +22,7 @@ import {
   assignmentPath,
   assignmentsPath,
   drillLibraryPath,
+  getAssignmentPlayerId,
 } from "./assignmentPaths";
 import {
   assignmentWriteError,
@@ -47,10 +48,11 @@ export function DrillAssignmentEditor({
   library: DrillLibrary;
 }) {
   const { identity, repository, uid } = services;
+  const assignmentPlayerId = getAssignmentPlayerId(useLocation().state);
   const scope = ["drill-assignments", demoTeamId, uid];
   const client = useQueryClient();
   const details = useQuery({
-    queryKey: [...scope, "editor", id],
+    queryKey: [...scope, "editor", id, assignmentPlayerId],
     queryFn: async () => {
       const [context, roster, drill, pending] = await Promise.all([
         client.fetchQuery({
@@ -83,9 +85,21 @@ export function DrillAssignmentEditor({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const ready = details.data;
+  const waiting =
+    details.isPending ||
+    (assignmentPlayerId !== null &&
+      details.isSuccess &&
+      !details.isFetchedAfterMount);
+  const initialPlayer = ready?.roster.find(
+    (entry) => entry.uid === assignmentPlayerId,
+  );
   return (
     <>
-      <Link className="back-link" to={drillLibraryPath}>
+      <Link
+        className="back-link"
+        to={drillLibraryPath}
+        state={assignmentPlayerId ? { assignmentPlayerId } : undefined}
+      >
         <ArrowLeft size={16} aria-hidden="true" /> Drill library
       </Link>
       <header className="page-heading assignment-heading">
@@ -93,7 +107,13 @@ export function DrillAssignmentEditor({
           Assign drill
         </h1>
       </header>
-      {details.isPending && <p role="status">Loading the drill and roster…</p>}
+      {waiting && (
+        <p role="status">
+          {details.fetchStatus === "paused"
+            ? "Reconnect to load the drill and roster."
+            : "Loading the drill and roster…"}
+        </p>
+      )}
       {details.isError && (
         <div className="drill-query-note">
           <p role="alert">The drill and roster couldn’t be loaded.</p>
@@ -102,7 +122,8 @@ export function DrillAssignmentEditor({
           </button>
         </div>
       )}
-      {details.isSuccess &&
+      {!waiting &&
+        details.isSuccess &&
         ready &&
         (ready.pending ? (
           <section className="assignment-empty">
@@ -126,15 +147,23 @@ export function DrillAssignmentEditor({
             </Link>
           </section>
         ) : (
-          <AssignmentForm
-            {...services}
-            key={ready.target.versionId}
-            drill={ready.target}
-            roster={ready.roster}
-            season={ready.season}
-            seasonId={ready.team.activeSeasonId}
-            timeZone={ready.team.timezone}
-          />
+          <>
+            {assignmentPlayerId && !initialPlayer && (
+              <p role="status">
+                That player is no longer on the active roster.
+              </p>
+            )}
+            <AssignmentForm
+              {...services}
+              key={`${ready.target.versionId}:${assignmentPlayerId ?? ""}`}
+              drill={ready.target}
+              roster={ready.roster}
+              season={ready.season}
+              seasonId={ready.team.activeSeasonId}
+              timeZone={ready.team.timezone}
+              initialPlayerId={initialPlayer?.uid ?? null}
+            />
+          </>
         ))}
     </>
   );
@@ -148,18 +177,20 @@ function AssignmentForm({
   season,
   seasonId,
   timeZone,
+  initialPlayerId,
 }: CoachAssignmentServices & {
   drill: SelectedDrill;
   roster: RosterEntry[];
   season: Season;
   seasonId: string;
   timeZone: string;
+  initialPlayerId: string | null;
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [id] = useState(() => crypto.randomUUID());
   const [selected, setSelected] = useState<ReadonlySet<string>>(
-    () => new Set(),
+    () => new Set(initialPlayerId ? [initialPlayerId] : []),
   );
   const [error, setError] = useState("");
   const [invalidDue, setInvalidDue] = useState(false);

@@ -23,6 +23,7 @@ export function RoundStats({
   initialKind = "tournament",
   initialLength = 18,
   initialPeriod = "season",
+  visible = true,
 }: {
   uid: string;
   seasonId: string;
@@ -34,6 +35,7 @@ export function RoundStats({
   initialKind?: ScoringKind;
   initialLength?: 9 | 18;
   initialPeriod?: ScoringPeriod;
+  visible?: boolean;
 }) {
   const [kind, setKind] = useState<ScoringKind>(initialKind);
   const kindControl = useRef<HTMLSelectElement>(null);
@@ -45,7 +47,7 @@ export function RoundStats({
       : recentGolfDates(new Date(), timeZone, period);
   const history = useScoringHistory({
     uid,
-    seasonId,
+    seasonId: visible ? seasonId : null,
     playerId,
     kind,
     length,
@@ -54,6 +56,7 @@ export function RoundStats({
     official,
     events,
   });
+  if (!visible) return null;
   const filters = { seasonId, length, ...dateWindow };
   const metrics = golfMetrics(
     history.records,

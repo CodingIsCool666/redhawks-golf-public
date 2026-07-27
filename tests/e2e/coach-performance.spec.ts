@@ -108,8 +108,19 @@ test("coach compares player-weighted averages and opens filtered profiles", asyn
   await expect(
     page.getByLabel("Scoring summary").getByText("79.0", { exact: true }),
   ).toBeVisible();
+  const views = page.getByRole("navigation", { name: "Player profile views" });
+  await period.selectOption("90");
+  await views.getByRole("link", { name: "Practice", exact: true }).click();
+  await expect(page).toHaveURL(/\/coach\/players\/[^/]+\/practice$/);
+  await expect(
+    page.getByRole("heading", { name: "Practice history" }),
+  ).toBeVisible();
+  await expect(period).toHaveCount(0);
+  await views.getByRole("link", { name: "Round stats" }).click();
+  await expect(period).toHaveValue("90");
   await page.getByRole("button", { name: "All players", exact: true }).click();
   await expect(player).toBeFocused();
+  await expect(period).toHaveValue("30");
   await expect(comparison).toHaveValue("gir");
 
   await comparison.selectOption("scoringAverage");

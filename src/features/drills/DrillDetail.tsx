@@ -150,6 +150,7 @@ export function DrillDetail({
   drill,
   library,
   heading,
+  assignmentPlayerId,
   revise,
   archived,
 }: {
@@ -157,6 +158,7 @@ export function DrillDetail({
   drill: DrillEntry;
   library: DrillLibrary;
   heading: RefObject<HTMLHeadingElement | null>;
+  assignmentPlayerId: string | null;
   revise: (version: DrillVersion) => void;
   archived: () => Promise<void>;
 }) {
@@ -235,6 +237,9 @@ export function DrillDetail({
                 <Link
                   className="button button-primary"
                   to={assignDrillPath(drill.id)}
+                  state={
+                    assignmentPlayerId ? { assignmentPlayerId } : undefined
+                  }
                 >
                   Assign drill
                 </Link>
