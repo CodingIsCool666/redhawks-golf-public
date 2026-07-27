@@ -39,6 +39,12 @@ import {
   playerPracticePath,
 } from "../drills/playerDrillPaths";
 import { isCoachEventPath } from "../events/eventPaths";
+import {
+  coachPlayerRoute,
+  coachPlayerPracticeRoute,
+  coachPlayersPath,
+  isCoachPlayerPath,
+} from "../practice/coachPlayerPaths";
 import type {
   AuthService,
   AuthSession,
@@ -119,6 +125,7 @@ function isMemberPath(path: unknown): path is string {
             .success)) ||
       isCoachEventPath(path) ||
       isCoachAssignmentPath(path) ||
+      isCoachPlayerPath(path) ||
       isPlayerDrillPath(path))
   );
 }
@@ -394,6 +401,21 @@ function AuthorizedWorkspace({
     );
   }
 
+  const performance = isCoach ? (
+    <Suspense fallback={<p role="status">Opening player performance…</p>}>
+      <CoachPerformance
+        uid={member.uid}
+        identity={repository}
+        rounds={practice}
+        official={official}
+        events={events}
+        drillResults={drillResults}
+      />
+    </Suspense>
+  ) : (
+    denied()
+  );
+
   return (
     <QueryClientProvider client={queryClient}>
       <a href="#main-content" className="skip-link">
@@ -435,14 +457,19 @@ function AuthorizedWorkspace({
             className="workspace-subnav coach-navigation"
             aria-label="Coach workspace"
           >
-            <NavLink
+            <Link
               to="/coach/overview"
-              className={
-                pathname === "/coach/rankings" ? "nav-link active" : "nav-link"
+              className="nav-link"
+              aria-current={
+                pathname === "/coach/overview" ||
+                pathname === "/coach/rankings" ||
+                isCoachPlayerPath(pathname)
+                  ? "page"
+                  : undefined
               }
             >
               Performance
-            </NavLink>
+            </Link>
             <NavLink to="/coach/practice" className="nav-link">
               Practice
             </NavLink>
@@ -556,26 +583,10 @@ function AuthorizedWorkspace({
               )
             }
           />
-          <Route
-            path="/coach/overview"
-            element={
-              isCoach ? (
-                <Suspense
-                  fallback={<p role="status">Opening player performance…</p>}
-                >
-                  <CoachPerformance
-                    uid={member.uid}
-                    identity={repository}
-                    rounds={practice}
-                    official={official}
-                    events={events}
-                  />
-                </Suspense>
-              ) : (
-                denied()
-              )
-            }
-          />
+          <Route path="/coach/overview" element={performance} />
+          <Route path={coachPlayersPath} element={performance} />
+          <Route path={coachPlayerRoute} element={performance} />
+          <Route path={coachPlayerPracticeRoute} element={performance} />
           <Route
             path="/coach/rankings"
             element={

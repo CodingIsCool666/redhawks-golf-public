@@ -628,12 +628,19 @@ it("keeps drill sessions owner-only and measures them against the exact permitte
   expect(loaded.records).toEqual(
     expect.arrayContaining([assignedResult, original]),
   );
-  const coachProgress = await createDrillResults(
-    coachDb,
-    resultTeam,
-  ).readProgress(terms.seasonId, { assignmentId });
+  const coachResults = createDrillResults(coachDb, resultTeam);
+  const coachProgress = await coachResults.readProgress(terms.seasonId, {
+    assignmentId,
+  });
   expect(coachProgress.records).toEqual([assignedResult]);
   const peerResults = createDrillResults(peerDb, resultTeam);
+  expect(
+    (await coachResults.listPlayerResults(player, terms.seasonId, null))
+      .records,
+  ).toEqual([assignedResult, original]);
+  await assertFails(
+    peerResults.listPlayerResults(player, terms.seasonId, null),
+  );
   await assertFails(peerResults.readProgress(terms.seasonId, playerProgress));
   await assertFails(peerResults.readProgress(terms.seasonId, { assignmentId }));
   await assertFails(results.readProgress(terms.seasonId, { assignmentId }));

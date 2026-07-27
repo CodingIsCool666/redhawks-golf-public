@@ -126,7 +126,7 @@ Name is exactly **Redhawks Golf**, including manifest and application title. Slu
 
 ### 3.2 Routes and screen requirements
 
-Routes: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/join`, `/pending`, `/access-revoked`, `/player/home`, `/player/rounds`, `/player/rounds/new`, `/player/rounds/:roundId`, `/player/rounds/:roundId/edit`, `/player/stats`, `/player/team`, `/player/practice`, `/player/practice/:drillId`, `/player/settings`, `/coach/overview`, `/coach/players`, `/coach/players/:playerId`, `/coach/events`, `/coach/events/:eventId`, `/coach/rounds/:roundId`, `/coach/rankings`, `/coach/practice`, `/coach/assignments/:assignmentId`, `/coach/courses`, `/coach/seasons`, `/coach/members`, `/coach/settings`. Root routes after session initialization; preserve requested safe path only if permitted. Route guards are UX, not security. No open redirect from email or URL parameters.
+Routes: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/join`, `/pending`, `/access-revoked`, `/player/home`, `/player/rounds`, `/player/rounds/new`, `/player/rounds/:roundId`, `/player/rounds/:roundId/edit`, `/player/stats`, `/player/team`, `/player/practice`, `/player/practice/:drillId`, `/player/settings`, `/coach/overview`, `/coach/players`, `/coach/players/:playerId`, `/coach/players/:playerId/practice`, `/coach/events`, `/coach/events/:eventId`, `/coach/rounds/:roundId`, `/coach/rankings`, `/coach/practice`, `/coach/assignments/:assignmentId`, `/coach/courses`, `/coach/seasons`, `/coach/members`, `/coach/settings`. Root routes after session initialization; preserve requested safe path only if permitted. Route guards are UX, not security. No open redirect from email or URL parameters.
 
 | Screen | Required contents/actions | Empty/error behavior |
 |---|---|---|
@@ -154,6 +154,8 @@ Saved scorecards show total strokes and the relation to par when available above
 Signed-in Home provides a Practice shortcut with a recently released active assignment when available, the player's next assigned round, recent saved practice scores with hole counts, a confirmed 18-hole tournament average and the authorized season rank. The upcoming card checks the player's date in the team timezone and checks that the assigned event and round are open. It links to the full Rounds list when the first page or related records cannot establish the next date. The practice preview checks up to three active links from its first page. The tournament summary uses the same coverage and cancellation rules as Stats and labels a partial average as loaded results. Home links to the full scoring trend in Stats and standings in Team.
 
 Team shows the active season dates and displays the standings table whenever the active publication is visible to the whole team. The personal row is identified in the table. Ranking rules are available in a disclosure and the computed and published times stay visible. The personal Stats page places recorded short-game measures beside or directly below its scoring summary. Recent scores share a section with the scoring trend. From an empty official view, players can switch to practice stats and retain the selected period and hole count.
+
+From Performance, a coach can open an active player's round stats at `/coach/players/:playerId` or switch to their Practice history at `/coach/players/:playerId/practice`. The comparison and profile keep their respective filters while the coach switches views. Practice reads bounded pages of valid sessions for that player and the active season. Each row shows the drill, date, score and whether the session was assigned or voluntary. The profile's Assign drill action opens the active library. The existing assignment form preselects the player after checking the current roster and lets the coach review dates, target and recipients before publishing.
 
 ## 4. Identity, membership and privacy
 
@@ -564,7 +566,7 @@ Initial composite query candidates (verify against actual SDK query and emulator
 | tees | course active templates | courseId ASC, active ASC |
 | assignments | coach season | seasonId ASC, releaseNumber DESC |
 | assignmentMembers | own released season links | playerId ASC, seasonId ASC, releaseNumber DESC |
-| drillResults | own active records by season | playerId ASC, seasonId ASC, recordState ASC, performedOn DESC |
+| drillResults | active session history by player and season | playerId ASC, seasonId ASC, recordState ASC, performedOn DESC |
 | drillResults | coach assignment progress | assignmentId ASC, seasonId ASC, recordState ASC, document ID ASC |
 | drillResults | personal protocol history | playerId ASC, seasonId ASC, recordState ASC, versionId ASC, document ID ASC |
 | drillResults | personal same-day warning | playerId ASC, seasonId ASC, recordState ASC, versionId ASC, performedOn ASC |

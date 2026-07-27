@@ -23,3 +23,7 @@ This review covers the owner’s seven Creek Golf screenshots. It records the vi
 The reference makes skill discovery fast. Redhawks groups the drills by skill and lets players open the protocol from the same view. The library searches the titles and skill labels it has loaded and offers another page when available. A player who returns from a drill can continue with the same search. A future quick-drill filter would need reliable duration coverage for the current protocols and a bounded way to look it up.
 
 Real course and equipment photos provide the golf context. The photos are bundled locally for use offline. Practice still opens on the coach’s assignments, where players can check the due date, required sessions and target. [Photo credits](PHOTO_CREDITS.md)
+
+## Coach player profile
+
+The reference’s Team view identifies a player in a short row and gives the season its own view. Redhawks connects each row in the coach's comparison to two views of that player. Round stats keeps the selected scoring filters. Practice aligns measured scores beside the drill and date, and the coach can go straight from the profile to choosing a drill for that player.

@@ -530,12 +530,40 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     await expect(
       page.getByRole("status").filter({ hasText: "Version 2 saved." }),
     ).toBeVisible();
+    await page.getByRole("link", { name: "Performance", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Sample Player", exact: true })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Player profile views" })
+      .getByRole("link", { name: "Practice", exact: true })
+      .click();
+    const coachPracticePath = new URL(page.url()).pathname;
+    const practiceHistory = page.getByRole("region", {
+      name: "Practice history",
+    });
+    const sessionsForDrill = practiceHistory
+      .getByRole("listitem")
+      .filter({ hasText: title });
+    await expect(sessionsForDrill).toHaveCount(1);
+    await expect(sessionsForDrill.first()).toContainText("Voluntary");
+    await expect(sessionsForDrill.first()).toContainText("8 of 8");
     await page.getByRole("link", { name: "Assign drill", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Choose a drill" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(title) }).click();
+    await page.getByRole("link", { name: "Assign drill", exact: true }).click();
+    await expect(
+      page.getByRole("checkbox", { name: /Sample Player/ }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: /Sample Entrant/ }),
+    ).not.toBeChecked();
     await page.getByLabel("Required sessions").fill("2");
     await page.getByLabel("Start date").fill("2026-11-01");
     await page.getByLabel("Due date (optional)").fill(due);
     await page.getByLabel("Target successes").fill("8");
-    await page.getByRole("checkbox", { name: /Sample Player/ }).check();
     await page.getByRole("button", { name: "Publish assignment" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Assignment published." }),
@@ -701,6 +729,26 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     await expect(
       peer.getByRole("heading", { name: "Coach access required" }),
     ).toBeVisible();
+    await peer.goto(coachPracticePath);
+    await expect(
+      peer.getByRole("heading", { name: "Coach access required" }),
+    ).toBeVisible();
+    await expect(
+      peer.getByRole("region", { name: "Practice history" }),
+    ).toHaveCount(0);
+
+    await page.bringToFront();
+    await page.goto(coachPracticePath);
+    await expect(sessionsForDrill).toHaveCount(4);
+    await expect(sessionsForDrill.first()).toContainText("Assigned");
+    await expect(sessionsForDrill.first()).toContainText("4 of 10");
+    await expect(
+      sessionsForDrill.filter({ hasText: "Voluntary" }),
+    ).toContainText("8 of 8");
+    await page.screenshot({
+      path: testInfo.outputPath("coach-player-practice.png"),
+      fullPage: true,
+    });
   } finally {
     await playerContext.close();
     await peerContext.close();

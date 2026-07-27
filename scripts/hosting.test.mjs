@@ -36,6 +36,7 @@ test("root and pasted coach and player links revalidate the app shell", async ()
     "/",
     "/index.html",
     "/coach/members",
+    "/coach/players/sample-player/practice",
     "/player/stats",
     "/unknown-route",
   ]) {

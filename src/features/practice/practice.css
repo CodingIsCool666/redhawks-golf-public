@@ -8,6 +8,72 @@
   border-bottom: 1px solid var(--line);
 }
 
+.coach-profile-heading {
+  column-gap: 12px;
+  padding-block-end: 18px;
+  border-block-end: 0;
+}
+
+.coach-profile-heading h1:focus {
+  outline: none;
+}
+
+.coach-profile-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coach-session-history {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.coach-session-list {
+  width: 100%;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.coach-session-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 12px clamp(12px, 3vw, 20px);
+}
+
+.coach-session-list li + li {
+  border-block-start: 1px solid var(--line);
+}
+
+.coach-session-list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coach-session-list p {
+  margin-block-start: 3px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.coach-session-score {
+  flex: none;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 280px) {
+  .coach-session-list li {
+    flex-wrap: wrap;
+  }
+}
+
 .local-only-banner {
   padding: 10px 12px;
   margin-bottom: 16px;
