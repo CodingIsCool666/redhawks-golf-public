@@ -6,6 +6,7 @@ import type {
   PracticeRepository,
 } from "../../application/golf/repositories";
 import { officialScoringStatus } from "../../domain/golf/event";
+import type { GolfEvent, GolfEventRound } from "../../domain/golf/event";
 import type { ActiveRound, OfficialRound } from "../../domain/golf/round";
 import type { recentGolfDates } from "../../domain/golf/values";
 import { eventsKey } from "../events/eventQueryKeys";
@@ -13,6 +14,11 @@ import { usePracticeHistory } from "./PracticeHistory";
 import { officialRoundKey } from "./practiceQueryKeys";
 
 export type ScoringKind = ActiveRound["kind"];
+export type PendingResultRound = {
+  event: GolfEvent;
+  round: GolfEventRound;
+  count: number;
+};
 
 export function useScoringHistory({
   uid,
@@ -20,6 +26,7 @@ export function useScoringHistory({
   kind,
   length,
   dateWindow,
+  reviewWindow,
   playerId,
   practice,
   official,
@@ -30,6 +37,7 @@ export function useScoringHistory({
   kind: ScoringKind;
   length: 9 | 18;
   dateWindow?: ReturnType<typeof recentGolfDates>;
+  reviewWindow?: { from: string; through: string };
   playerId: string | null;
   practice: PracticeRepository;
   official: OfficialRoundRepository;
@@ -95,17 +103,30 @@ export function useScoringHistory({
   const details = { pending: 0, nonCompleted: 0, cancelled: 0, unavailable: 0 };
   const eligibleEventRoundIds = new Set<string>();
   const completed: OfficialRound[] = [];
+  const pendingRounds = new Map<string, PendingResultRound>();
   for (const slot of officialSlots) {
-    const status = officialScoringStatus(
-      slot,
-      parentById.get(slot.eventId),
-      roundById.get(slot.eventRoundId),
-    );
+    const event = parentById.get(slot.eventId);
+    const round = roundById.get(slot.eventRoundId);
+    const status = officialScoringStatus(slot, event, round);
     if (status === "completed") {
       completed.push(slot);
       eligibleEventRoundIds.add(slot.eventRoundId);
-    } else {
-      details[status] += 1;
+      continue;
+    }
+    details[status] += 1;
+    if (
+      reviewWindow &&
+      status === "pending" &&
+      slot.resultRevision === 0 &&
+      event?.status === "open" &&
+      round?.status === "open" &&
+      slot.playedOn === round.playedOn &&
+      slot.playedOn >= reviewWindow.from &&
+      slot.playedOn <= reviewWindow.through
+    ) {
+      const pending = pendingRounds.get(round.id);
+      if (pending) pending.count += 1;
+      else pendingRounds.set(round.id, { event, round, count: 1 });
     }
   }
   const current = kind === "practice" ? practiceScores : officialScores;
@@ -116,6 +137,7 @@ export function useScoringHistory({
   return {
     records,
     details,
+    pendingRounds: [...pendingRounds.values()],
     eligibleEventRoundIds,
     invalidCount:
       current.data?.pages.reduce((sum, page) => sum + page.invalidCount, 0) ??

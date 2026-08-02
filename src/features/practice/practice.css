@@ -68,6 +68,109 @@
   font-variant-numeric: tabular-nums;
 }
 
+.coach-event-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-block: 18px;
+}
+
+.coach-event-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.coach-event-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: 51px;
+  padding-block: 4px;
+  padding-inline: clamp(12px, 2vw, 18px);
+}
+
+.coach-event-panel-header h2 {
+  font-size: 1rem;
+  text-wrap: balance;
+}
+
+.coach-event-panel-header .text-link,
+.coach-event-panel-header p {
+  font-size: 0.83rem;
+}
+
+.coach-event-panel-header p {
+  color: var(--muted);
+}
+
+.coach-event-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 68px;
+  padding: 11px clamp(12px, 2vw, 18px);
+  border-block-start: 1px solid var(--line);
+  border-radius: 0 0 11px 11px;
+}
+
+.coach-event-row:hover {
+  background: var(--score-tint);
+}
+
+.coach-event-row:focus-visible {
+  outline-offset: -4px;
+}
+
+.coach-event-row-copy {
+  display: grid;
+  flex: 1 1 160px;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.coach-event-row-copy span,
+.coach-event-note {
+  color: var(--muted);
+  font-size: 0.865rem;
+}
+
+.coach-event-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.coach-event-note,
+.coach-event-more summary {
+  padding: 11px clamp(12px, 2vw, 18px);
+  border-block-start: 1px solid var(--line);
+}
+
+.coach-event-more summary {
+  min-height: 44px;
+  color: var(--brand);
+  font-size: 0.865rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.coach-event-more summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -4px;
+}
+
 @media (max-width: 280px) {
   .coach-session-list li {
     flex-wrap: wrap;

@@ -116,6 +116,22 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(
     page.getByRole("heading", { name: renamed, exact: true }),
   ).toBeVisible();
+  await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
+  await page.getByRole("link", { name: "Performance", exact: true }).click();
+  const nextOnCoachHome = page.getByRole("region", { name: "Next round" });
+  const upcomingCoachRound = nextOnCoachHome.getByRole("link", {
+    name: new RegExp(renamed),
+  });
+  await expect(upcomingCoachRound).toContainText("Round 2 · 9 holes");
+  await expect(upcomingCoachRound.locator("time")).toHaveAttribute(
+    "datetime",
+    "2026-11-30",
+  );
+  await upcomingCoachRound.click();
+  await expect(
+    page.getByRole("heading", { name: "Round 2 entries" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: renamed, exact: true }).click();
   await page.getByRole("button", { name: "Close event" }).click();
   const confirm = page.getByRole("button", { name: "Confirm close" });
   await confirm.click();
@@ -295,10 +311,27 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await page.goto(coachEntriesPath);
+  await page.goto("/coach/overview");
   await page.getByLabel("Email", { exact: true }).fill("coach@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  const coachResults = page.getByRole("region", { name: "Results to confirm" });
+  const pendingLink = coachResults.getByRole("link", {
+    name: new RegExp(renamed),
+  });
+  await expect(pendingLink).toHaveAttribute("href", coachEntriesPath);
+  await expect(pendingLink).toContainText("2 pending");
+  await page.getByRole("button", { name: "9 holes", exact: true }).click();
+  await expect(
+    coachResults.getByText("No results to confirm in this view."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "18 holes", exact: true }).click();
+  await expect(pendingLink).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("results-to-confirm.png"),
+    fullPage: true,
+  });
+  await pendingLink.click();
   await page.getByRole("button", { name: "Enter results" }).click();
   await page
     .getByRole("combobox", { name: "Outcome for Sample Player" })
@@ -348,6 +381,11 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   const entryAndConfirmationMs = Math.round(
     entryMs + performance.now() - reviewStartedAt,
   );
+  await page.getByRole("link", { name: "Performance", exact: true }).click();
+  await expect(
+    coachResults.getByText("No results to confirm in this view."),
+  ).toBeVisible();
+  await page.goBack();
   await page.reload();
   await expect(slots.getByRole("listitem")).toHaveCount(2);
   await expect(slots.getByText("Score confirmed · 79")).toHaveCount(1);
