@@ -1,4 +1,9 @@
-import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowLeft,
@@ -19,8 +24,14 @@ import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { equalPlayerMean, golfMetrics } from "../../domain/golf/metrics";
 import type { ActiveRound } from "../../domain/golf/round";
-import { documentIdSchema, recentGolfDates } from "../../domain/golf/values";
+import {
+  documentIdSchema,
+  localGolfDate,
+  recentGolfDates,
+} from "../../domain/golf/values";
 import { drillLibraryPath } from "../drills/assignmentPaths";
+import { upcomingRoundsKey } from "../events/eventQueryKeys";
+import { CoachEventOverview } from "./CoachEventOverview";
 import { CoachPlayerPractice } from "./CoachPlayerPractice";
 import {
   coachPlayerPath,
@@ -109,6 +120,7 @@ export function CoachPerformance({
   events: EventRepository;
   drillResults: DrillResults;
 }) {
+  const client = useQueryClient();
   const navigate = useNavigate();
   const { playerId } = useParams();
   const showPractice = useMatch(coachPlayerPracticeRoute) !== null;
@@ -142,17 +154,27 @@ export function CoachPerformance({
     refetchOnMount: "always",
   });
   const seasonId = access.data?.team.activeSeasonId ?? null;
+  const activeSeason = access.data?.season;
   const timeZone = access.data?.team.timezone;
+  const now = new Date();
+  const today = timeZone ? localGolfDate(now, timeZone) : null;
   const dateWindow =
     period === "season" || !timeZone
       ? undefined
-      : recentGolfDates(new Date(), timeZone, period);
+      : recentGolfDates(now, timeZone, period);
   const scores = useScoringHistory({
     uid,
     seasonId: playerId === undefined ? seasonId : null,
     kind,
     length,
     dateWindow,
+    reviewWindow:
+      activeSeason?.status === "active" && today
+        ? {
+            from: activeSeason.startsOn,
+            through: today < activeSeason.endsOn ? today : activeSeason.endsOn,
+          }
+        : undefined,
     playerId: null,
     practice: rounds,
     official,
@@ -316,6 +338,7 @@ export function CoachPerformance({
   function refresh() {
     void access.refetch();
     void roster.refetch();
+    void client.invalidateQueries({ queryKey: upcomingRoundsKey(uid) });
     if (seasonId) scores.refresh();
   }
 
@@ -339,6 +362,26 @@ export function CoachPerformance({
           <span>Refresh</span>
         </button>
       </header>
+      {access.isSuccess &&
+        seasonId &&
+        activeSeason?.status === "active" &&
+        today && (
+          <CoachEventOverview
+            uid={uid}
+            events={events}
+            seasonId={seasonId}
+            from={today < activeSeason.startsOn ? activeSeason.startsOn : today}
+            through={activeSeason.endsOn}
+            review={
+              kind === "practice"
+                ? null
+                : {
+                    results: scores,
+                    selection: `${length}-hole ${kind}s${period === "season" ? "" : ` · Last ${period} days`}`,
+                  }
+            }
+          />
+        )}
       <ScoringFilters
         kind={kind}
         setKind={setKind}
@@ -374,6 +417,7 @@ export function CoachPerformance({
           details={scores.details}
           invalidCount={scores.invalidCount}
           excludedDetail={golfMetrics(scores.records, selection).excludedDetail}
+          includePending={false}
         />
       )}
       {scores.isReady &&
@@ -436,12 +480,13 @@ export function CoachPerformance({
                           type="button"
                           className="coach-sort-button"
                           onClick={() => setAscending((previous) => !previous)}
-                          aria-label={
-                            `Sort by ${compareLabel.toLowerCase()}, ` +
-                            (ascending ? "high to low" : "low to high")
-                          }
                         >
                           {column}
+                          <span className="sr-only">
+                            {" "}
+                            Sort by {compareLabel.toLowerCase()},{" "}
+                            {ascending ? "high to low" : "low to high"}
+                          </span>
                           <SortDirection size={15} aria-hidden="true" />
                         </button>
                       </th>

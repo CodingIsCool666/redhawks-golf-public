@@ -21,11 +21,12 @@ import type {
   GolfEventRound,
 } from "../../domain/golf/event";
 import { eventIdSchema, sameGolfPayload } from "../../domain/golf/values";
+import { officialRoundKey } from "../practice/practiceQueryKeys";
 import { GolfDate } from "../practice/ScorecardSummary";
 import { CoachCorrection } from "./CoachCorrection";
 import { CoachResultsForm } from "./CoachResultsForm";
 import { eventPath, eventsPath } from "./eventPaths";
-import { eventsKey } from "./eventQueryKeys";
+import { eventsKey, upcomingRoundsKey } from "./eventQueryKeys";
 import { TeeDescription } from "./EventForms";
 import { roundWriteMessage, saveRoundRows } from "./roundWrites";
 import "./roundEntries.css";
@@ -547,6 +548,10 @@ function SlotGrid({
         ),
       );
       await slots.refetch();
+      void client.invalidateQueries({
+        queryKey: officialRoundKey(uid),
+        refetchType: "none",
+      });
     },
   });
   if (slots.isPending || roster.isPending)
@@ -623,6 +628,14 @@ function SlotGrid({
         }
         refresh={async () => {
           await slots.refetch();
+          void client.invalidateQueries({
+            queryKey: officialRoundKey(uid),
+            refetchType: "none",
+          });
+          void client.invalidateQueries({
+            queryKey: upcomingRoundsKey(uid),
+            refetchType: "none",
+          });
         }}
         back={() => {
           setSelectedCorrection(null);
@@ -638,6 +651,10 @@ function SlotGrid({
         official={official}
         rows={pendingResults}
         loadSlots={async (playerIds) => {
+          void client.invalidateQueries({
+            queryKey: officialRoundKey(uid),
+            refetchType: "none",
+          });
           const saved = await events.getOfficialSlots(
             round,
             event.type,

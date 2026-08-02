@@ -27,3 +27,7 @@ Real course and equipment photos provide the golf context. The photos are bundle
 ## Coach player profile
 
 The reference’s Team view identifies a player in a short row and gives the season its own view. Redhawks connects each row in the coach's comparison to two views of that player. Round stats keeps the selected scoring filters. Practice aligns measured scores beside the drill and date, and the coach can go straight from the profile to choosing a drill for that player.
+
+## Coach event overview
+
+The reference Home gives the upcoming event and the most recent results their own short sections. Redhawks brings that hierarchy to Performance. Next round shows the event, date and course with a direct route to entries. Results to confirm groups the outstanding scores for the selected comparison and opens the correct score grid. The two sections sit above the comparison so the coach can see the immediate work on a phone.

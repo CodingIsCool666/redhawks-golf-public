@@ -1811,4 +1811,69 @@ it("orders same-day event rounds and checks exact tee versions and snapshots", a
   });
   await assertFails(batch.commit());
   expect((await events.getEvent(parentId))?.status).toBe("open");
+
+  const savedRound = (await getDocFromServer(current)).data();
+  if (!environment || !savedRound) throw new Error("Schedule fixture missing.");
+  const sameDay = Array.from(
+    { length: 26 },
+    (_, index) => "schedule-" + String(index).padStart(2, "0"),
+  );
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    const rounds = collection(adminDb, "teams", team, "eventRounds");
+    const dates = writeBatch(adminDb);
+    for (const id of sameDay) {
+      dates.set(doc(rounds, id), {
+        ...savedRound,
+        status: "open",
+        playedOn: "2026-11-25",
+      });
+    }
+    dates.set(doc(rounds, "schedule-next"), {
+      ...savedRound,
+      status: "open",
+      playedOn: "2026-11-27",
+    });
+    dates.set(doc(rounds, "schedule-past"), {
+      ...savedRound,
+      status: "open",
+      playedOn: "2026-11-24",
+    });
+    dates.set(doc(rounds, "schedule-unreadable"), {
+      ...savedRound,
+      sequence: 0,
+      playedOn: "2026-11-26",
+    });
+    await dates.commit();
+  });
+  const from = "2026-11-25";
+  const through = "2026-11-27";
+  const scheduled = await events.listScheduledRounds(from, through, null);
+  expect(scheduled.records.map(({ id }) => id)).toEqual(sameDay.slice(0, 25));
+  expect(scheduled.nextCursor).toEqual({ playedOn: from, id: "schedule-24" });
+  const remaining = await events.listScheduledRounds(
+    from,
+    through,
+    scheduled.nextCursor,
+  );
+  expect(remaining.records.map(({ id }) => id)).toEqual([
+    "schedule-25",
+    "schedule-next",
+  ]);
+  expect(remaining.invalidCount).toBe(1);
+  expect(remaining.nextCursor).toBeNull();
+  await assertFails(
+    createEventRepository(playerDb, team).listScheduledRounds(
+      from,
+      through,
+      null,
+    ),
+  );
+  await assertFails(
+    createEventRepository(dbFor(coach, false), team).listScheduledRounds(
+      from,
+      through,
+      null,
+    ),
+  );
 });

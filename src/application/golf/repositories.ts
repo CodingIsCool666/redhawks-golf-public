@@ -128,6 +128,11 @@ export interface EventRepository {
     eventId: string,
     cursor: EventRoundCursor | null,
   ): Promise<GolfPage<GolfEventRound, EventRoundCursor>>;
+  listScheduledRounds(
+    from: string,
+    through: string,
+    cursor: PracticeCursor | null,
+  ): Promise<GolfPage<GolfEventRound, PracticeCursor>>;
   saveEvent(
     uid: string,
     id: string,

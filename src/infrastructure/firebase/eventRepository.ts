@@ -34,6 +34,7 @@ import type { OfficialRound } from "../../domain/golf/round";
 import {
   documentIdSchema,
   eventIdSchema,
+  localDateSchema,
   officialRoundId,
   sameGolfPayload,
 } from "../../domain/golf/values";
@@ -257,6 +258,27 @@ export function createEventRepository(
       return record.exists()
         ? firestoreEventRound(record.id, record.data())
         : null;
+    },
+
+    listScheduledRounds(from, through, cursor) {
+      return readPage(
+        query(
+          rounds,
+          where("playedOn", ">=", localDateSchema.parse(from)),
+          where("playedOn", "<=", localDateSchema.parse(through)),
+          orderBy("playedOn"),
+          orderBy(documentId()),
+          limit(pageSize),
+          ...(cursor ? [startAfter(cursor.playedOn, cursor.id)] : []),
+        ),
+        firestoreEventRound,
+        (last) => {
+          const playedOn: unknown = last.get("playedOn");
+          return typeof playedOn === "string"
+            ? { playedOn, id: last.id }
+            : null;
+        },
+      );
     },
 
     listRounds(eventId, cursor) {

@@ -210,14 +210,17 @@ export function ScoringNotes({
   details,
   invalidCount,
   excludedDetail,
+  includePending = true,
 }: {
   details: ReturnType<typeof useScoringHistory>["details"];
   invalidCount: number;
   excludedDetail: ReturnType<typeof golfMetrics>["excludedDetail"];
+  includePending?: boolean;
 }) {
   const unavailable = invalidCount + details.unavailable;
   const notes = [
-    details.pending > 0 &&
+    includePending &&
+      details.pending > 0 &&
       `${details.pending} ${details.pending === 1 ? "result awaiting" : "results awaiting"} coach confirmation`,
     details.nonCompleted > 0 &&
       `${details.nonCompleted} non-completed ${details.nonCompleted === 1 ? "result" : "results"} excluded`,

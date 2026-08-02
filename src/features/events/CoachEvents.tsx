@@ -30,7 +30,7 @@ import { eventIdSchema, localGolfDate } from "../../domain/golf/values";
 import type { Season, Team } from "../../domain/identity/schemas";
 import { GolfDate } from "../practice/ScorecardSummary";
 import { eventPath, eventsPath, roundEntriesPath } from "./eventPaths";
-import { eventsKey } from "./eventQueryKeys";
+import { eventsKey, upcomingRoundsKey } from "./eventQueryKeys";
 import {
   EventForm,
   EventRoundForm,
@@ -481,6 +481,9 @@ function EventSetup({
                 void client.invalidateQueries({
                   queryKey: [...eventsKey(uid), "setup", id],
                   exact: true,
+                });
+                void client.invalidateQueries({
+                  queryKey: upcomingRoundsKey(uid),
                 });
                 finishRound();
               }}

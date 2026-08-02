@@ -207,6 +207,10 @@ The default build and the checked-in Hosting emulator still use `dist`. The host
 
 Register the service worker once the first route's modules are ready. Its install cache continues to include the bundles needed by offline drafts. The emulator endpoints, Auth persistence, membership checks, Firestore cache and draft contracts stay in place. This change requires no data migration or Rules update. Rollback uses the previous static artifact. [React Suspense](https://react.dev/reference/react/Suspense)
 
+### Coach schedule and result shortcuts
+
+**ADR-068, 2026-12-11.** Events are listed by creation time. On Performance, find the next open round in play-date order with a coach-only query bounded by the team date and the active season dates. Reuse the automatic date index and its document ID order. Check the season and parent event of each candidate and indicate when the schedule page is incomplete. For result shortcuts, group the pending slots already loaded by the selected comparison. Require an open event and round with a play date through today, and label partial coverage. These shortcuts lead to the existing entries and confirmation grid. The Firestore records, Rules and index configuration support the change as they stand. Rollback uses the prior app build. [Firestore index overview](https://firebase.google.com/docs/firestore/query-data/index-overview)
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.
