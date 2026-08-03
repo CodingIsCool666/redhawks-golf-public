@@ -91,7 +91,9 @@ npm run build:hosted
 npm run preview -- --mode hosted --port 4185
 ```
 
-The build writes `.artifacts/hosted`.
+The build writes `.artifacts/hosted` and its matching
+`.artifacts/hosted.firebase.json`. Keep them together when preparing a release.
+The configuration gives the build's hashed files long cache lifetimes.
 
 ## Project contract
 

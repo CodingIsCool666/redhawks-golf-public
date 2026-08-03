@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { extname } from "node:path";
 import { test } from "node:test";
 
 const hub = process.env.FIREBASE_EMULATOR_HUB ?? "";
@@ -61,12 +62,25 @@ test("an unchanged deep link can revalidate with its ETag", async () => {
 });
 
 test("hashed bundles are immutable and install files revalidate", async () => {
-  const bundles = [...index.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(
-    ([, path]) => path,
-  );
-  assert.ok(bundles.some((path) => path.endsWith(".js")));
-  assert.ok(bundles.some((path) => path.endsWith(".css")));
-  for (const path of bundles) {
+  const assets = (
+    await readdir(new URL("../dist/assets/", import.meta.url))
+  ).map((file) => `/assets/${file}`);
+  const types = new Map([
+    [".js", /javascript/],
+    [".css", /^text\/css/],
+    [".webp", /^image\/webp/],
+  ]);
+  for (const extension of types.keys()) {
+    assert.ok(
+      assets.some((path) => path.endsWith(extension)),
+      extension,
+    );
+  }
+  for (const [, path] of index.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
+    assert.ok(assets.includes(path), path);
+  }
+
+  for (const path of assets) {
     const response = await get(path);
     assert.equal(response.status, 200, path);
     assert.equal(
@@ -74,10 +88,8 @@ test("hashed bundles are immutable and install files revalidate", async () => {
       "public, max-age=31536000, immutable",
       path,
     );
-    assert.match(
-      response.headers.get("content-type") ?? "",
-      path.endsWith(".js") ? /javascript/ : /^text\/css/,
-    );
+    const type = types.get(extname(path));
+    if (type) assert.match(response.headers.get("content-type") ?? "", type);
     expectSafetyHeaders(response);
     await response.arrayBuffer();
   }
@@ -103,17 +115,28 @@ test("asset errors return a file error page with a dedicated cache rule", async 
   const errorHtml = await errorPage.text();
   assert.match(errorHtml, /File unavailable/);
 
-  for (const path of [
-    "/assets",
-    "/assets/",
-    "/assets/missing-check.js",
-    "/icons",
-    "/icons/",
-    "/icons/missing-check.png",
+  for (const [path, policy] of [
+    ["/assets", "no-store"],
+    ["/assets/", "no-store"],
+    ["/assets/missing-QwErTy12.js", "no-store"],
+    ["/icons", "no-cache"],
+    ["/icons/", "no-cache"],
+    ["/icons/missing-check.png", "no-cache"],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 404, path);
+    assert.equal(response.headers.get("cache-control"), policy, path);
     expectSafetyHeaders(response);
     assert.equal(await response.text(), errorHtml, path);
   }
+});
+
+test("the generated Hosting configuration stays out of the app payload", async () => {
+  for (const path of ["/firebase.json", "/dist.firebase.json"]) {
+    const response = await get(path);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html/);
+    assert.equal(await response.text(), index);
+  }
+  const worker = await get("/sw.js");
+  assert.doesNotMatch(await worker.text(), /firebase\.json/);
 });
