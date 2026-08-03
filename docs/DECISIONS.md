@@ -211,6 +211,12 @@ Register the service worker once the first route's modules are ready. Its instal
 
 **ADR-068, 2026-12-11.** Events are listed by creation time. On Performance, find the next open round in play-date order with a coach-only query bounded by the team date and the active season dates. Reuse the automatic date index and its document ID order. Check the season and parent event of each candidate and indicate when the schedule page is incomplete. For result shortcuts, group the pending slots already loaded by the selected comparison. Require an open event and round with a play date through today, and label partial coverage. These shortcuts lead to the existing entries and confirmation grid. The Firestore records, Rules and index configuration support the change as they stand. Rollback uses the prior app build. [Firestore index overview](https://firebase.google.com/docs/firestore/query-data/index-overview)
 
+### Hosting headers by build
+
+**ADR-069, 2026-12-11.** The local Hosting emulator gave a missing bundle the same year-long cache lifetime as a valid bundle. A client could retain that response if a later release or rollback put the file back. Give asset paths a `no-store` default. Each build emits a Hosting configuration with an immutable rule for each hashed asset it contains. Revalidating every asset would also avoid retaining the error but would make repeat visits check unchanged files. Keep the shell and install files on revalidation and keep the 404 and service worker routing from ADR-065.
+
+Keep the Hosting configuration beside its static directory when testing, publishing, or restoring a version. The file lives outside the served directory. This replaces the directory-wide immutable rule. Stored records and drafts require no migration. Check the headers and retry behavior locally, then confirm the headers on the approved HTTPS origin at release. [Firebase Hosting header matching](https://firebase.google.com/docs/hosting/full-config#headers)
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

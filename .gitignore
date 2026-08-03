@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist.firebase.json
 .artifacts/
 coverage/
 playwright-report/
