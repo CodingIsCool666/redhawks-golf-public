@@ -264,7 +264,7 @@ The current UIL manual and golf FAQ address permitted device use under Rule 4.3a
 
 ### Practice design on 2026-12-09
 
-The owner prioritized Practice after reviewing a sample golf app and speaking with the coach. Give Practice a direct link from Home and a prominent navigation position. Put player assignments and their terms first, group the drill library by skill, and put progress above assignment management actions for coaches. The practice-green photograph is generated artwork bundled with the app. It carries no student or course records. The design uses the existing Rules, query scopes and drill policies.
+The owner prioritized Practice after reviewing a sample golf app and speaking with the coach. Give Practice a direct link from Home and a prominent navigation position. Put player assignments and their terms first, group the drill library by skill, and put progress above assignment management actions for coaches. The first preview used a generated practice-green image. On December 11, the owner's request for real photography led to a new Home photo and photos for the skill groups. The design uses the existing Rules, query scopes and drill policies. [Photo credits](PHOTO_CREDITS.md)
 
 ### Player Home design on 2026-12-10
 

@@ -99,4 +99,6 @@ The configuration gives the build's hashed files long cache lifetimes.
 
 - [Engineering and product spec](docs/ENGINEERING_SPEC.md)
 - [Decisions and approvals](docs/DECISIONS.md)
+- [Design reference and feature notes](docs/DESIGN_REFERENCE.md)
+- [Coach and player pilot guide](docs/PILOT_GUIDE.md)
 - [Pilot approval review](docs/DECISIONS.md#pilot-review-on-2026-12-07)
