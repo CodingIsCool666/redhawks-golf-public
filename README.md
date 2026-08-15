@@ -17,7 +17,9 @@ The coach can withdraw a ranking or change who can see the next publication.
 **Settings** lets coaches review and start a new season while preserving the
 previous season’s records. Players can export their own history and coaches
 can export an approved season package.
-**View sample app** opens the original fictional preview without sign-in.
+**View sample app** opens the fictional preview without sign-in. Players can
+explore a coach assignment, search drills, and open sample sessions and
+scorecards. Coaches can switch to the sample roster and round history.
 
 ## Run locally
 

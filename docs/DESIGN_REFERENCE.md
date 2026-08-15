@@ -24,6 +24,8 @@ The reference makes skill discovery fast. Redhawks groups the drills by skill an
 
 Real course and equipment photos provide the golf context. The photos are bundled locally for use offline. Practice still opens on the coach’s assignments, where players can check the due date, required sessions and target. [Photo credits](PHOTO_CREDITS.md)
 
+The sign-in-free sample puts a fictional assignment on Home and opens the same Practice directory and assignment cards as the player app. A visitor can check the drill instructions and see a completed session next to its target before signing in. The sample still opens the full hole-by-hole scorecard for the featured practice round.
+
 ## Coach player profile
 
 The reference’s Team view identifies a player in a short row and gives the season its own view. Redhawks connects each row in the coach's comparison to two views of that player. Round stats keeps the selected scoring filters. Practice aligns measured scores beside the drill and date, and the coach can go straight from the profile to choosing a drill for that player.

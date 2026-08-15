@@ -18,9 +18,12 @@ test.describe("first-route downloads", () => {
     await page.route(teamBundle, (route) => route.abort());
 
     await page.goto("/preview");
-    await expect(
-      page.getByRole("heading", { name: "My practice" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My team" })).toBeVisible();
+    await page.getByRole("link", { name: "Open practice" }).click();
+    await page
+      .getByRole("link", { name: "Drill library", exact: true })
+      .click();
+    await expect(page.getByLabel("Search drills")).toBeVisible();
     expect(downloads).toEqual([]);
 
     await page.unroute(authBundle);
@@ -35,9 +38,7 @@ test("player can open the featured scorecard and return to round history", async
   isMobile,
 }) => {
   await page.goto("/preview");
-  await expect(
-    page.getByRole("heading", { name: "My practice" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My team" })).toBeVisible();
   const skipLink = page.getByRole("link", { name: "Skip to content" });
   if (isMobile) {
     await skipLink.focus();
@@ -63,6 +64,64 @@ test("player can open the featured scorecard and return to round history", async
     page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+});
+
+test("the sample connects coach assignments, drill search, and saved sessions", async ({
+  page,
+}) => {
+  await page.goto("/preview/player/home");
+  await page.getByRole("link", { name: "Open practice" }).click();
+  const tabs = page.getByRole("navigation", { name: "Practice views" });
+  await expect(tabs.getByRole("link", { name: "Assignments" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: /Up-and-down test/ }).click();
+  await expect(page.getByText("2 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("24 strokes or fewer")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Instructions and scoring" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log session" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("link", { name: "Sign in to log a session" }),
+  ).toHaveAttribute("href", "/login");
+
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
+  await tabs.getByRole("link", { name: "Drill library" }).click();
+  const search = page.getByLabel("Search drills");
+  await search.fill("Putting circle");
+  await expect(page.getByRole("status")).toHaveText("1 matching drill");
+  await page.getByRole("link", { name: "Three-foot putting circle" }).click();
+  await expect(page.getByText("18 of 20", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Drill library", exact: true }).click();
+  await expect(search).toHaveValue("Putting circle");
+  await search.fill("No such drill");
+  await expect(page.getByRole("status")).toHaveText(
+    "No drills match your search.",
+  );
+  await page.getByRole("button", { name: "Clear drill search" }).click();
+  await expect(search).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Driving corridor" }),
+  ).toBeVisible();
+
+  await tabs.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("link", { name: /23 strokes/ }).click();
+  await expect(page.getByText("Target met")).toBeVisible();
+  await page.getByRole("link", { name: "View assignment" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Up-and-down test" }),
+  ).toBeVisible();
+
+  await page.goto("/preview/player/practice/library/unknown");
+  await expect(
+    page.getByRole("heading", { name: "Drill unavailable" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to drill library" }).click();
+  await expect(search).toBeVisible();
 });
 
 test("coach preview links the roster and player practice history", async ({
@@ -100,6 +159,9 @@ test("layouts fit a narrow phone and handle missing routes", async ({
     "/preview/player/home",
     "/preview/coach/overview",
     "/preview/player/rounds/cedar-bluff-9",
+    "/preview/player/practice",
+    "/preview/player/practice/library",
+    "/preview/player/practice/assignments/sample-up-and-down",
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -182,5 +244,10 @@ test("the offline shell precaches only same-origin static assets", async ({
     practicePhotos,
   );
   expect(photoTypes).toEqual(["image/webp", "image/webp"]);
+  await page.goto("/preview/player/practice/library");
+  await page.getByRole("link", { name: "Three-foot putting circle" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Three-foot putting circle" }),
+  ).toBeVisible();
   await expect(page.goto("/assets/missing-offline-check.js")).rejects.toThrow();
 });

@@ -16,8 +16,12 @@ function renderRoute(path: string) {
 describe("preview routes", () => {
   it("opens the player home and identifies the sample data", () => {
     renderRoute("/");
-    expect(screen.getByRole("heading", { name: "My practice" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "My team" })).toBeVisible();
     expect(screen.getAllByText(/Sample data/)).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Open practice" })).toHaveAttribute(
+      "href",
+      "/preview/player/practice",
+    );
     expect(
       screen.getByRole("link", { name: "View scorecard" }),
     ).toHaveAttribute("href", "/preview/player/rounds/cedar-bluff-9");

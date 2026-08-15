@@ -379,7 +379,7 @@
   font-size: 0.9rem;
 }
 
-.player-drill-facts {
+.assignment-facts.player-drill-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
 }
 
@@ -522,7 +522,7 @@
 }
 
 @media (max-width: 400px) {
-  .player-drill-facts {
+  .assignment-facts.player-drill-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

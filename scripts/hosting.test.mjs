@@ -39,6 +39,7 @@ test("root and pasted coach and player links revalidate the app shell", async ()
     "/coach/members",
     "/coach/players/sample-player/practice",
     "/player/stats",
+    "/preview/player/practice/assignments/sample-up-and-down",
     "/unknown-route",
   ]) {
     const response = await get(path);
