@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { HomePracticeCard } from "../practice/HomePracticeCard";
 import { MissingPage } from "./MissingPage";
 import { PageHeading } from "./PageHeading";
 import {
@@ -11,6 +12,7 @@ import {
   sampleSeason,
 } from "./sampleData";
 import type { SampleRound } from "./sampleData";
+import { sampleAssignment, samplePracticePath } from "./samplePractice";
 
 export function RoundList({
   rounds,
@@ -67,59 +69,65 @@ export function PlayerHome() {
 
   return (
     <>
-      <PageHeading title="My practice" context={sampleSeason} />
-      <div className="player-grid">
-        <section
-          className="panel featured-round"
-          aria-labelledby="latest-round"
-        >
-          <div className="featured-top">
-            <div>
-              <p className="section-note">Latest practice round</p>
-              <h2 id="latest-round">{round.course}</h2>
-              <p className="muted featured-meta">
-                <time dateTime={round.playedOn}>
-                  {formatSampleDate(round.playedOn)}
-                </time>
-                <span aria-hidden="true"> · </span>
-                {round.segment}
-              </p>
+      <PageHeading title="My team" context={sampleSeason} />
+      <div className="player-home-overview">
+        <div className="player-home-columns">
+          <HomePracticeCard
+            assignment={sampleAssignment}
+            to={samplePracticePath}
+          />
+          <section
+            className="panel featured-round"
+            aria-labelledby="latest-round"
+          >
+            <div className="featured-top">
+              <div>
+                <p className="section-note">Latest practice round</p>
+                <h2 id="latest-round">{round.course}</h2>
+                <p className="muted featured-meta">
+                  <time dateTime={round.playedOn}>
+                    {formatSampleDate(round.playedOn)}
+                  </time>
+                  <span aria-hidden="true"> · </span>
+                  {round.segment}
+                </p>
+              </div>
+              <div className="featured-score">
+                <span className="featured-gross">{round.gross}</span>
+                <span className="sr-only"> strokes</span>
+                <span className="featured-to-par">
+                  {formatToPar(round.gross - round.par)} to par
+                </span>
+              </div>
             </div>
-            <div className="featured-score">
-              <span className="featured-gross">{round.gross}</span>
-              <span className="sr-only"> strokes</span>
-              <span className="featured-to-par">
-                {formatToPar(round.gross - round.par)} to par
+            <ol className="hole-strip" aria-label="Strokes by hole">
+              {round.holes.map((hole) => (
+                <li key={hole.number}>
+                  <span className="hole-strip-number" aria-hidden="true">
+                    {hole.number}
+                  </span>
+                  <span className="hole-strip-score" aria-hidden="true">
+                    {hole.strokes}
+                  </span>
+                  <span className="sr-only">
+                    Hole {hole.number}, {hole.strokes} strokes
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="featured-footer">
+              <span className="featured-spec">
+                {round.length} holes · Par {round.par}
               </span>
+              <Link
+                className="button button-primary"
+                to={"/preview/player/rounds/" + round.id}
+              >
+                View scorecard <ArrowRight size={17} aria-hidden="true" />
+              </Link>
             </div>
-          </div>
-          <ol className="hole-strip" aria-label="Strokes by hole">
-            {round.holes.map((hole) => (
-              <li key={hole.number}>
-                <span className="hole-strip-number" aria-hidden="true">
-                  {hole.number}
-                </span>
-                <span className="hole-strip-score" aria-hidden="true">
-                  {hole.strokes}
-                </span>
-                <span className="sr-only">
-                  Hole {hole.number}, {hole.strokes} strokes
-                </span>
-              </li>
-            ))}
-          </ol>
-          <div className="featured-footer">
-            <span className="featured-spec">
-              {round.length} holes · Par {round.par}
-            </span>
-            <Link
-              className="button button-primary"
-              to={"/preview/player/rounds/" + round.id}
-            >
-              View scorecard <ArrowRight size={17} aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
+          </section>
+        </div>
         <section className="panel" aria-labelledby="recent-rounds">
           <div className="panel-heading">
             <h2 id="recent-rounds">Recent rounds</h2>

@@ -1,32 +1,20 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useId, useRef } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ChevronRight,
-  CircleDot,
-  Crosshair,
-  Flag,
-  Map,
-  Search,
-  Target,
-  X,
-} from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
 import type { DrillResultCursor } from "../../application/golf/drillResults";
-import { drillCategorySchema } from "../../domain/golf/drill";
 import type {
   AssignmentMember,
   DrillAssignment,
 } from "../../domain/golf/drillAssignment";
 import { GolfDate } from "../practice/ScorecardSummary";
+import { DrillDirectory } from "./DrillDirectory";
+import { PracticeAssignmentCard } from "./PlayerPracticePresentation";
 import {
   assignmentDate,
   assignmentStatusLabels,
-  formatDrillTarget,
 } from "./assignmentPresentation";
-import { drillCategoryLabels, sessionScore } from "./drillPresentation";
+import { sessionScore } from "./drillPresentation";
 import {
   practiceQueryScope,
   readReleasedAssignment,
@@ -38,15 +26,6 @@ import {
   playerDrillPath,
   playerSessionPath,
 } from "./playerDrillPaths";
-
-const skillIcons = {
-  putting: CircleDot,
-  shortGame: Flag,
-  approach: Crosshair,
-  driving: ArrowUpRight,
-  courseManagement: Map,
-  other: Target,
-};
 
 function ListFeedback({
   query,
@@ -100,52 +79,6 @@ function ListFeedback({
         </button>
       )}
     </>
-  );
-}
-
-function ActiveAssignment({ assignment }: { assignment: DrillAssignment }) {
-  const Icon = skillIcons[assignment.protocol.category];
-  const hasTarget =
-    assignment.targetStrokes !== null || assignment.targetSuccesses !== null;
-  return (
-    <Link
-      className="practice-assignment-card"
-      to={playerAssignmentPath(assignment.id)}
-    >
-      <div className="practice-assignment-card-title">
-        <span className="practice-skill-icon">
-          <Icon size={21} aria-hidden="true" />
-        </span>
-        <h3>{assignment.title}</h3>
-        <ArrowRight
-          className="practice-assignment-arrow"
-          size={20}
-          aria-hidden="true"
-        />
-      </div>
-      <dl className="practice-assignment-facts">
-        <div>
-          <dt>Sessions</dt>
-          <dd>{assignment.requiredSessions}</dd>
-        </div>
-        {assignment.dueOn && (
-          <div>
-            <dt>Due</dt>
-            <dd>
-              <time dateTime={assignment.dueOn}>
-                {assignmentDate(assignment.dueOn)}
-              </time>
-            </dd>
-          </div>
-        )}
-        {hasTarget && (
-          <div>
-            <dt>Target per session</dt>
-            <dd>{formatDrillTarget(assignment, assignment.protocol)}</dd>
-          </div>
-        )}
-      </dl>
-    </Link>
   );
 }
 
@@ -205,7 +138,10 @@ export function PlayerAssignmentInbox({
           <ul className="practice-assignment-grid">
             {active.map(({ assignment }) => (
               <li key={assignment.id}>
-                <ActiveAssignment assignment={assignment} />
+                <PracticeAssignmentCard
+                  assignment={assignment}
+                  to={playerAssignmentPath(assignment.id)}
+                />
               </li>
             ))}
           </ul>
@@ -276,8 +212,6 @@ export function PlayerDrillDirectory({
   search: string;
   onSearchChange: (value: string) => void;
 }) {
-  const searchId = useId();
-  const searchField = useRef<HTMLInputElement>(null);
   const feed = useInfiniteQuery({
     queryKey: [...practiceQueryScope(uid, seasonId), "library"],
     queryFn: ({ pageParam }) => library.listDrills("active", pageParam),
@@ -285,107 +219,21 @@ export function PlayerDrillDirectory({
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     refetchOnMount: "always",
   });
-  const rows = feed.data?.pages.flatMap((page) => page.records) ?? [];
+  const rows = feed.data?.pages.flatMap((page) => page.records) ?? null;
   const invalid =
     feed.data?.pages.some((page) => page.invalidCount > 0) ?? false;
-  const terms = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const complete = feed.isSuccess && !feed.hasNextPage && !invalid;
-  const empty = complete && rows.length === 0;
-  const matches = terms.length
-    ? rows.filter(({ title, category }) => {
-        const text = `${title} ${drillCategoryLabels[category]}`.toLowerCase();
-        return terms.every((term) => text.includes(term));
-      })
-    : rows;
-
-  let searchStatus = "";
-  if (terms.length && feed.data && !empty) {
-    if (matches.length) {
-      const matchLabel =
-        matches.length === 1 ? "matching drill" : "matching drills";
-      searchStatus = `${matches.length} ${matchLabel}${complete ? "" : " loaded"}`;
-    } else {
-      searchStatus = complete
-        ? "No drills match your search."
-        : "No matches in the drills loaded so far.";
-    }
-  }
 
   return (
-    <section
-      className="player-practice-view practice-library"
-      aria-label="Drill library"
+    <DrillDirectory
+      drills={rows}
+      complete={complete}
+      search={search}
+      onSearchChange={onSearchChange}
+      drillPath={playerDrillPath}
     >
-      <div className="practice-library-search" role="search">
-        <label htmlFor={searchId}>Search drills</label>
-        <div className="practice-library-field">
-          <Search size={19} aria-hidden="true" />
-          <input
-            id={searchId}
-            ref={searchField}
-            type="search"
-            value={search}
-            placeholder="Drill name or skill"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => onSearchChange(event.currentTarget.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              aria-label="Clear drill search"
-              onClick={() => {
-                searchField.current?.focus();
-                onSearchChange("");
-              }}
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        <p className="practice-library-search-status" role="status">
-          {searchStatus}
-        </p>
-      </div>
-      {empty && (
-        <p className="player-practice-empty">No drills are available.</p>
-      )}
-      {matches.length > 0 && (
-        <div className="practice-skill-grid">
-          {drillCategorySchema.options.map((category) => {
-            const drills = matches.filter(
-              (drill) => drill.category === category,
-            );
-            if (drills.length === 0) return null;
-            return (
-              <section className="practice-skill-group" key={category}>
-                <header className="practice-skill-heading">
-                  <span
-                    className="practice-skill-photo"
-                    data-skill={category}
-                    aria-hidden="true"
-                  />
-                  <h2>{drillCategoryLabels[category]}</h2>
-                </header>
-                <ul className="player-practice-list">
-                  {drills.map((drill) => (
-                    <li key={drill.id}>
-                      <Link to={playerDrillPath(drill.id)}>
-                        <span>
-                          <strong>{drill.title}</strong>
-                        </span>
-                        <ChevronRight size={17} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
       <ListFeedback query={feed} name="drills" invalid={invalid} />
-    </section>
+    </DrillDirectory>
   );
 }
 

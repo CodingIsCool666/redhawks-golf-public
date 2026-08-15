@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import {
   CoachOverview,
@@ -12,6 +13,12 @@ import {
 } from "../features/preview/PlayerPreview";
 import { WorkspaceLayout } from "./WorkspaceLayout";
 
+const PracticePreview = lazy(() =>
+  import("../features/preview/PracticePreview").then(({ PracticePreview }) => ({
+    default: PracticePreview,
+  })),
+);
+
 export function PreviewApp() {
   return (
     <Routes>
@@ -19,6 +26,14 @@ export function PreviewApp() {
       <Route path="player" element={<WorkspaceLayout role="player" />}>
         <Route index element={<Navigate to="home" replace />} />
         <Route path="home" element={<PlayerHome />} />
+        <Route
+          path="practice/*"
+          element={
+            <Suspense fallback={<p role="status">Opening Practice…</p>}>
+              <PracticePreview />
+            </Suspense>
+          }
+        />
         <Route path="rounds" element={<PlayerRounds />} />
         <Route
           path="rounds/:roundId"

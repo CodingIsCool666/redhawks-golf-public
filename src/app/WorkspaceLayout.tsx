@@ -3,13 +3,16 @@ import {
   ClipboardList,
   House,
   LayoutDashboard,
+  Target,
   UsersRound,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { samplePracticePath } from "../features/preview/samplePractice";
 
 const playerLinks = [
   { label: "Home", to: "/preview/player/home", icon: House },
+  { label: "Practice", to: samplePracticePath, icon: Target },
   { label: "Rounds", to: "/preview/player/rounds", icon: ClipboardList },
 ];
 const coachLinks = [

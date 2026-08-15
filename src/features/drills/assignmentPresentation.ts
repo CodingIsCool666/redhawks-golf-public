@@ -25,7 +25,7 @@ export function assignmentDate(date: string) {
 
 export function formatDrillTarget(
   terms: Pick<AssignmentTerms, "targetSuccesses" | "targetStrokes">,
-  protocol: DrillVersion,
+  protocol: Pick<DrillVersion, "attemptsRequired">,
 ) {
   if (terms.targetSuccesses !== null)
     return `${terms.targetSuccesses} of ${protocol.attemptsRequired}`;

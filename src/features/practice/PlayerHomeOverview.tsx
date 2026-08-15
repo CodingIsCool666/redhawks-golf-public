@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { DrillAssignments } from "../../application/golf/assignments";
 import type { PlayerRankingReader } from "../../application/golf/playerRanking";
@@ -8,23 +8,21 @@ import type {
   OfficialRoundRepository,
   PracticeRepository,
 } from "../../application/golf/repositories";
-import practiceGreen from "../../assets/practice-green.webp";
 import { golfMetrics } from "../../domain/golf/metrics";
 import { localGolfDate } from "../../domain/golf/values";
-import { assignmentDate } from "../drills/assignmentPresentation";
 import { playerPracticePath } from "../drills/playerDrillPaths";
 import {
   practiceQueryScope,
   readReleasedAssignment,
 } from "../drills/playerDrillWorkspace";
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
+import { HomePracticeCard } from "./HomePracticeCard";
 import { usePracticeHistory } from "./PracticeHistory";
 import { GolfDate } from "./ScorecardSummary";
 import { formatMetric } from "./measureDisplay";
 import { officialRoundKey } from "./practiceQueryKeys";
 import { readUpcomingRound } from "./upcomingRound";
 import { useScoringHistory } from "./useScoringHistory";
-import "./playerHome.css";
 
 type SeasonContext = { uid: string; seasonId: string; timeZone: string };
 
@@ -110,42 +108,11 @@ function HomePractice({
     retry: false,
     refetchOnMount: "always",
   });
-  const assignment = preview.isSuccess ? preview.data : null;
-
   return (
-    <section className="home-practice" aria-labelledby="home-practice-title">
-      <div className="home-practice-content">
-        <h2 id="home-practice-title">Practice</h2>
-        {assignment && (
-          <p className="home-practice-drill">{assignment.title}</p>
-        )}
-        <p>
-          {assignment ? (
-            <>
-              {assignment.requiredSessions}{" "}
-              {assignment.requiredSessions === 1 ? "session" : "sessions"}
-              {assignment.dueOn && (
-                <>
-                  {" "}
-                  · Due{" "}
-                  <time dateTime={assignment.dueOn}>
-                    {assignmentDate(assignment.dueOn)}
-                  </time>
-                </>
-              )}
-            </>
-          ) : (
-            "Coach assignments and drills"
-          )}
-        </p>
-        <Link className="button home-practice-action" to={playerPracticePath}>
-          Open practice <ArrowRight size={18} aria-hidden="true" />
-        </Link>
-      </div>
-      <div className="home-practice-picture">
-        <img src={practiceGreen} width="1104" height="736" alt="" />
-      </div>
-    </section>
+    <HomePracticeCard
+      assignment={preview.isSuccess ? preview.data : null}
+      to={playerPracticePath}
+    />
   );
 }
 

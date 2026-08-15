@@ -328,13 +328,6 @@ h2 {
   margin: -12px 0 11px;
 }
 
-.player-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 16px;
-}
-
 .panel {
   min-width: 0;
   border: 1px solid var(--line);
@@ -1082,13 +1075,12 @@ h2 {
     font-size: 0.76rem;
   }
 
-  .page-heading {
-    margin-bottom: 20px;
+  .player-workspace .mobile-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .player-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 13px;
+  .page-heading {
+    margin-bottom: 20px;
   }
 
   .featured-round {
