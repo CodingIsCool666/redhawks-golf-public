@@ -360,6 +360,48 @@ export function createOfficialRoundRepository(
       });
     },
 
+    getCorrectionReceipt(roundId, resultRevision) {
+      const ref = roundRef(roundId);
+      const audit = doc(correctionsRef(roundId), correctionId(resultRevision));
+      return runTransaction(db, async (transaction) => {
+        const [current, record] = await Promise.all([
+          transaction.get(ref),
+          transaction.get(audit),
+        ]);
+        if (!current.exists() || !record.exists()) {
+          throw new GolfRepositoryError(
+            "invalid-record",
+            "The saved score or its correction is missing.",
+          );
+        }
+        const slot = firestoreRound(roundId, current.data());
+        const correction = firestoreCorrection(
+          audit.id,
+          roundId,
+          record.data(),
+        );
+        // A later correction may already have advanced the score.
+        if (
+          slot.recordState !== "active" ||
+          slot.kind === "practice" ||
+          slot.result.outcome === "pending" ||
+          slot.resultRevision < resultRevision ||
+          slot.lastCorrectionId !== correctionId(slot.resultRevision) ||
+          (slot.resultRevision === resultRevision &&
+            (slot.playedOn !== correction.newPlayedOn ||
+              !sameGolfPayload(slot.result, correction.newResult) ||
+              (correction.newSnapshot !== null &&
+                !sameGolfPayload(slot.courseSnapshot, correction.newSnapshot))))
+        ) {
+          throw new GolfRepositoryError(
+            "invalid-record",
+            "The saved score and correction don’t match.",
+          );
+        }
+        return { slot, correction };
+      });
+    },
+
     async listCorrections(roundId, beforeRevision) {
       const source = query(
         correctionsRef(roundId),

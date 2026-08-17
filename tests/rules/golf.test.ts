@@ -677,6 +677,18 @@ it("pairs official corrections with immutable audit records and preserves concur
       },
     ],
   });
+  expect(await repository.getCorrectionReceipt(roundId, 2)).toEqual({
+    slot: after,
+    correction: recorded.records[0],
+  });
+  await expect(
+    repository.getCorrectionReceipt(roundId, 3),
+  ).rejects.toMatchObject({
+    code: "invalid-record",
+  });
+  await expect(owner.getCorrectionReceipt(roundId, 2)).rejects.toMatchObject({
+    code: "permission-denied",
+  });
   await repository.correctResult(coach, roundId, correction);
   expect(await repository.listCorrections(roundId, null)).toEqual(recorded);
   await expect(
@@ -733,6 +745,14 @@ it("pairs official corrections with immutable audit records and preserves concur
     supplemental: { status: "invalid", detailRevision: 2 },
   });
   const amended = (await repository.listCorrections(roundId, null)).records[0];
+  expect(await repository.getCorrectionReceipt(roundId, 3)).toEqual({
+    slot: changed,
+    correction: amended,
+  });
+  expect(await repository.getCorrectionReceipt(roundId, 2)).toEqual({
+    slot: changed,
+    correction: recorded.records[0],
+  });
   expect(amended).toMatchObject({
     id: "r-3",
     oldPlayedOn: round.playedOn,

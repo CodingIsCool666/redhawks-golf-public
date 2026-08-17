@@ -217,6 +217,12 @@ Register the service worker once the first route's modules are ready. Its instal
 
 Keep the Hosting configuration beside its static directory when testing, publishing, or restoring a version. The file lives outside the served directory. This replaces the directory-wide immutable rule. Stored records and drafts require no migration. Check the headers and retry behavior locally, then confirm the headers on the approved HTTPS origin at release. [Firebase Hosting header matching](https://firebase.google.com/docs/hosting/full-config#headers)
 
+### Coach correction acknowledgement
+
+**ADR-070, 2026-12-11.** Firestore acknowledged a correction in WebKit while the page stayed on Saving correction during the score list and history refreshes. Show the acknowledgement as soon as the write completes. Read the exact canonical slot and the audit record for the accepted revision together in a transaction. Apply the returned slot to the existing score list and show the verified audit entry in the open correction history. If that read fails, offer to load the saved correction again. Wait for the returned score revision before offering another correction.
+
+The read uses the existing Firestore permissions and immutable audit record. Reuse the reconciliation pattern from ADR-054. The saved schema, atomic write, ranking source and historical data require no migration. Rollback uses the previous app build. [Firestore transactions](https://firebase.google.com/docs/firestore/manage-data/transactions)
+
 ## M0 workflow feedback
 
 On 2026-11-29 the owner reported that coaches want a quick read on how players are performing so they can choose tournament entrants. Coach summaries should make the source round, hole count, and coverage easy to see. The coach selects entrants. Players want their own stats to show what they can improve. Show the observed metric and its coverage before connecting it to a coach-approved practice focus.

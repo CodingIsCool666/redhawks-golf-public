@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type {
@@ -7,7 +7,10 @@ import type {
   OfficialRoundRepository,
 } from "../../application/golf/repositories";
 import { officialCorrectionInputSchema } from "../../domain/golf/correction";
-import type { OfficialCorrectionInput } from "../../domain/golf/correction";
+import type {
+  OfficialCorrection,
+  OfficialCorrectionInput,
+} from "../../domain/golf/correction";
 import type { OfficialRound } from "../../domain/golf/round";
 import { GolfDate } from "../practice/ScorecardSummary";
 import { readTeeSelection, TeeDescription, TeePicker } from "./EventForms";
@@ -30,7 +33,8 @@ export function CoachCorrection({
   today,
   editable,
   showPlayedSetup,
-  refresh,
+  onAcknowledged,
+  applySlot,
   back,
 }: {
   uid: string;
@@ -41,10 +45,12 @@ export function CoachCorrection({
   today: string;
   editable: boolean;
   showPlayedSetup: boolean;
-  refresh: () => Promise<void>;
-  back: () => void;
+  onAcknowledged: () => void;
+  applySlot: (slot: OfficialRound) => Promise<void>;
+  back: (needsReload: boolean) => void;
 }) {
   const [editing, setEditing] = useState<OfficialRound | null>(null);
+  const [verified, setVerified] = useState<OfficialCorrection[]>([]);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const history = useInfiniteQuery({
@@ -52,15 +58,44 @@ export function CoachCorrection({
     queryFn: ({ pageParam }) => official.listCorrections(slot.id, pageParam),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    staleTime: 0,
   });
+  const receipt = useMutation({
+    mutationFn: async (revision: number) => {
+      const saved = await official.getCorrectionReceipt(slot.id, revision);
+      await applySlot(saved.slot);
+      return saved;
+    },
+    onSuccess: ({ correction, slot: current }) => {
+      setVerified((previous) => [correction, ...previous]);
+      if (current.resultRevision > correction.resultRevision)
+        void history.refetch();
+    },
+  });
+  const acknowledged = receipt.variables;
+  const awaitingScore =
+    acknowledged !== undefined &&
+    (!receipt.isSuccess || slot.resultRevision < acknowledged);
   const records = history.data?.pages.flatMap((page) => page.records) ?? [];
+  // The list may still be loading, or may include an entry we just read.
+  const corrections = Array.from(
+    new Map(
+      [...records, ...verified].map((entry) => [entry.id, entry]),
+    ).values(),
+  ).sort((a, b) => b.resultRevision - a.resultRevision);
   const invalid = history.data?.pages.some((page) => page.invalidCount);
 
   return (
     <section className="coach-correction" aria-labelledby="correction-player">
-      <button type="button" className="text-link" onClick={back}>
-        <ArrowLeft size={15} aria-hidden="true" /> Score slots
-      </button>
+      {!editing && (
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => back(awaitingScore)}
+        >
+          <ArrowLeft size={15} aria-hidden="true" /> Score slots
+        </button>
+      )}
       <header className="correction-heading">
         <div>
           <h2
@@ -71,22 +106,39 @@ export function CoachCorrection({
           >
             {name}
           </h2>
-          <p className="event-hint">Official result</p>
-          <strong className="correction-current-result">
-            {resultLabel(slot.result)}
-          </strong>
+          {!awaitingScore && (
+            <>
+              <p className="event-hint">Official result</p>
+              <strong className="correction-current-result">
+                {resultLabel(slot.result)}
+              </strong>
+            </>
+          )}
+          {acknowledged !== undefined && (
+            <p className="correction-saved" role="status">
+              <CircleCheck size={17} aria-hidden="true" />
+              Correction saved.
+              {receipt.isPaused && " Reconnect to load the updated result."}
+              {receipt.isPending &&
+                !receipt.isPaused &&
+                " Loading the updated result…"}
+            </p>
+          )}
         </div>
-        {editable && !editing && (
+        {editable && !editing && !awaitingScore && (
           <button
             className="button button-primary"
             type="button"
-            onClick={() => setEditing(slot)}
+            onClick={() => {
+              receipt.reset();
+              setEditing(slot);
+            }}
           >
             Make correction
           </button>
         )}
       </header>
-      {showPlayedSetup && (
+      {showPlayedSetup && !awaitingScore && (
         <div className="correction-setup">
           <p className="event-hint">Played setup</p>
           <GolfDate value={slot.playedOn} />
@@ -105,8 +157,9 @@ export function CoachCorrection({
           }}
           save={async (input) => {
             await official.correctResult(uid, editing.id, input);
-            await Promise.all([refresh(), history.refetch()]);
+            onAcknowledged();
             setEditing(null);
+            receipt.mutate(input.baseResultRevision + 1);
             title.current?.focus();
           }}
         />
@@ -115,9 +168,28 @@ export function CoachCorrection({
         <h3 className="event-section-title" id="correction-history-title">
           Correction history
         </h3>
-        {history.isPending && (
+        {receipt.isError && (
+          <div className="correction-load-error">
+            <p role="alert">
+              The updated result and history couldn’t be loaded.
+            </p>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => {
+                receipt.mutate(receipt.variables);
+                title.current?.focus();
+              }}
+            >
+              Load saved correction
+            </button>
+          </div>
+        )}
+        {(history.isPending || (history.isFetching && !corrections.length)) && (
           <p className="event-empty" role="status">
-            Loading corrections…
+            {verified.length
+              ? "Loading earlier corrections…"
+              : "Loading corrections…"}
           </p>
         )}
         {history.isError && !history.isFetchNextPageError && (
@@ -139,16 +211,18 @@ export function CoachCorrection({
         )}
         {history.isSuccess &&
           !invalid &&
-          records.length === 0 &&
+          !awaitingScore &&
+          !history.isFetching &&
+          corrections.length === 0 &&
           !history.hasNextPage && (
             <p className="event-empty">No corrections recorded.</p>
           )}
-        {records.length > 0 && (
+        {corrections.length > 0 && (
           <ul
             className="entry-roster-list entry-slot-list"
             aria-label="Recorded corrections"
           >
-            {records.map((entry) => (
+            {corrections.map((entry) => (
               <li key={entry.id} className="correction-history-row">
                 <strong className="entry-player-name">{entry.reason}</strong>
                 <p className="event-hint">

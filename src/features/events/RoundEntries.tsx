@@ -20,6 +20,7 @@ import type {
   GolfEvent,
   GolfEventRound,
 } from "../../domain/golf/event";
+import type { OfficialRound } from "../../domain/golf/round";
 import { eventIdSchema, sameGolfPayload } from "../../domain/golf/values";
 import { officialRoundKey } from "../practice/practiceQueryKeys";
 import { GolfDate } from "../practice/ScorecardSummary";
@@ -606,6 +607,34 @@ function SlotGrid({
   const selectedSlot = rows.find(
     ({ slot }) => slot && slot.id === selectedCorrection,
   )?.slot;
+
+  async function applySavedSlots(saved: readonly OfficialRound[]) {
+    // Leaving during a receipt read can start a fresh load of the whole grid.
+    if (client.getQueryData(slotsKey) === undefined) return;
+    const byId = new Map(saved.map((slot) => [slot.id, slot]));
+    await client.cancelQueries({ queryKey: slotsKey, exact: true });
+    client.setQueryData<typeof slots.data>(
+      slotsKey,
+      (current) =>
+        current && {
+          ...current,
+          records: current.records.map((slot) => {
+            const update = byId.get(slot.id);
+            return update &&
+              update.resultRevision >= slot.resultRevision &&
+              update.updatedAt >= slot.updatedAt
+              ? update
+              : slot;
+          }),
+        },
+    );
+    void client.invalidateQueries({
+      queryKey: slotsKey,
+      exact: true,
+      refetchType: "none",
+    });
+  }
+
   if (selectedSlot && selectedSlot.result.outcome !== "pending") {
     const player = people.get(selectedSlot.playerId);
     return (
@@ -626,8 +655,12 @@ function SlotGrid({
           event.status !== "cancelled" &&
           round.status !== "cancelled"
         }
-        refresh={async () => {
-          await slots.refetch();
+        onAcknowledged={() => {
+          void client.invalidateQueries({
+            queryKey: slotsKey,
+            exact: true,
+            refetchType: "none",
+          });
           void client.invalidateQueries({
             queryKey: officialRoundKey(uid),
             refetchType: "none",
@@ -637,7 +670,10 @@ function SlotGrid({
             refetchType: "none",
           });
         }}
-        back={() => {
+        applySlot={(saved) => applySavedSlots([saved])}
+        back={(needsReload) => {
+          if (needsReload)
+            void client.resetQueries({ queryKey: slotsKey, exact: true });
           setSelectedCorrection(null);
           window.requestAnimationFrame(() => slotsHeading.current?.focus());
         }}
@@ -660,26 +696,7 @@ function SlotGrid({
             event.type,
             playerIds,
           );
-          const byId = new Map(saved.map((slot) => [slot.id, slot]));
-          await client.cancelQueries({ queryKey: slotsKey, exact: true });
-          client.setQueryData<typeof slots.data>(
-            slotsKey,
-            (current) =>
-              current && {
-                ...current,
-                records: current.records.map((slot) => {
-                  const update = byId.get(slot.id);
-                  return update && update.updatedAt >= slot.updatedAt
-                    ? update
-                    : slot;
-                }),
-              },
-          );
-          void client.invalidateQueries({
-            queryKey: slotsKey,
-            exact: true,
-            refetchType: "none",
-          });
+          await applySavedSlots(saved);
         }}
         back={() => {
           setResultEntry(false);

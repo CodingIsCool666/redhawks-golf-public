@@ -467,11 +467,70 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await page.getByRole("spinbutton", { name: "Gross strokes" }).fill("81");
   const reason = "Posted total corrected after scorecard review.";
   await page.getByLabel("Reason for correction").fill(reason);
-  await page.getByRole("button", { name: "Save correction" }).click();
+  const saveCorrection = page.getByRole("button", { name: "Save correction" });
+  const makeCorrection = page.getByRole("button", { name: "Make correction" });
+  const savedNotice = page.getByText(/^Correction saved\./);
+  let correctionWrites = 0;
+  page.on("request", (request) => {
+    if (
+      new URL(request.url()).pathname.endsWith("/documents:commit") &&
+      request.postData()?.includes("/corrections/") &&
+      request.postData()?.includes('"update"')
+    )
+      correctionWrites++;
+  });
+  if (webkit) {
+    await saveCorrection.click();
+  } else {
+    const appOrigin = new URL(page.url()).origin;
+    const readPath = (url: URL) => url.pathname.endsWith("/documents:batchGet");
+    await page.route(readPath, (route) =>
+      route.request().postData()?.includes("/corrections/r-2")
+        ? route.fulfill({
+            status: 400,
+            headers: { "access-control-allow-origin": appOrigin },
+            json: {
+              error: {
+                code: 400,
+                status: "INVALID_ARGUMENT",
+                message: "Fixture saved correction read failure",
+              },
+            },
+          })
+        : route.continue(),
+    );
+    try {
+      await saveCorrection.click();
+      await expect(savedNotice).toBeVisible();
+      await expect(page.getByRole("alert")).toContainText(
+        "The updated result and history couldn’t be loaded.",
+      );
+      await expect(saveCorrection).toHaveCount(0);
+      await expect(makeCorrection).toHaveCount(0);
+      await expect(page.getByText("79 strokes", { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(page.getByText("No corrections recorded.")).toHaveCount(0);
+      await page.screenshot({
+        path: testInfo.outputPath("coach-correction-retry.png"),
+        fullPage: true,
+      });
+    } finally {
+      await page.unroute(readPath);
+    }
+    await page.getByRole("button", { name: "Load saved correction" }).click();
+  }
   const history = page.getByRole("list", { name: "Recorded corrections" });
+  await expect(savedNotice).toHaveText("Correction saved.");
+  await expect(makeCorrection).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sample Player" }),
+  ).toBeFocused();
+  await expect(history.getByRole("listitem")).toHaveCount(1);
   await expect(history.getByText(reason, { exact: true })).toBeVisible();
   await expect(history.getByText("79 strokes", { exact: true })).toBeVisible();
   await expect(history.getByText("81 strokes", { exact: true })).toBeVisible();
+  expect(correctionWrites).toBe(1);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
