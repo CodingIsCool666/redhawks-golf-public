@@ -273,6 +273,33 @@
   letter-spacing: -0.02em;
 }
 
+.correction-saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--focus);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.correction-saved svg {
+  flex: none;
+}
+
+.correction-load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
 .correction-setup {
   display: flex;
   align-items: start;
@@ -326,7 +353,9 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 20px;
-  margin: 10px 0 0;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .correction-before-after dt {
@@ -335,8 +364,9 @@
 }
 
 .correction-before-after dd {
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 460px) {

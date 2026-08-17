@@ -111,6 +111,10 @@ export interface OfficialRoundRepository {
     roundId: string,
     input: OfficialCorrectionInput,
   ): Promise<void>;
+  getCorrectionReceipt(
+    roundId: string,
+    resultRevision: number,
+  ): Promise<{ slot: OfficialRound; correction: OfficialCorrection }>;
   listCorrections(
     roundId: string,
     beforeRevision: number | null,
