@@ -1,10 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type {
   PracticeCursor,
   PracticeRepository,
 } from "../../application/golf/repositories";
+import { RoundScore } from "./RoundScore";
 import { GolfDate } from "./ScorecardSummary";
 import { practiceRoundKey } from "./practiceQueryKeys";
 
@@ -75,14 +76,19 @@ export function PracticeHistory({
                 <div>
                   <strong>{round.courseSnapshot.courseName}</strong>
                   <span>
-                    {round.courseSnapshot.length} holes ·{" "}
-                    <GolfDate value={round.playedOn} />
+                    <GolfDate value={round.playedOn} /> ·{" "}
+                    {round.courseSnapshot.length} holes
                   </span>
                 </div>
-                <div className="history-score">
-                  <strong>{round.result.grossScore}</strong>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </div>
+                <RoundScore
+                  gross={round.result.grossScore}
+                  par={round.courseSnapshot.parTotal}
+                />
+                <ChevronRight
+                  className="row-chevron"
+                  size={18}
+                  aria-hidden="true"
+                />
               </Link>
             </li>
           ))}

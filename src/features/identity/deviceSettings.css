@@ -187,7 +187,11 @@
 }
 
 @media (max-width: 340px) {
+  .header-actions.workspace-account-actions {
+    gap: 4px;
+  }
+
   .workspace-account-actions > button {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
 }

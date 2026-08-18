@@ -1,7 +1,15 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { Link, Outlet, Route, Routes, useParams } from "react-router-dom";
-import { DrillDirectory } from "../drills/DrillDirectory";
+import {
+  Link,
+  Outlet,
+  Route,
+  Routes,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { DrillDirectory, PracticeSkills } from "../drills/DrillDirectory";
+import { libraryReturnPath } from "../drills/playerDrillPaths";
 import { DrillInstructions } from "../drills/DrillInstructions";
 import {
   PracticeAssignmentCard,
@@ -43,7 +51,20 @@ export function PracticePreview() {
           </PracticeBrowse>
         }
       >
-        <Route index element={<SampleAssignments />} />
+        <Route
+          index
+          element={
+            <>
+              <SampleAssignments />
+              <PracticeSkills
+                drills={sampleDrills}
+                complete
+                libraryPath={sampleLibraryPath}
+                onSearchChange={setSearch}
+              />
+            </>
+          }
+        />
         <Route
           path="library"
           element={
@@ -91,7 +112,10 @@ function SampleAssignments() {
 
 function SampleDrill({ assigned = false }: { assigned?: boolean }) {
   const { id } = useParams();
-  const back = assigned ? samplePracticePath : sampleLibraryPath;
+  const [params] = useSearchParams();
+  const back = assigned
+    ? samplePracticePath
+    : libraryReturnPath(sampleLibraryPath, params);
   const backLabel = assigned ? "Assignments" : "Drill library";
   const drill = sampleDrills.find((entry) => entry.id === id);
   if (!drill || (assigned && drill.id !== sampleAssignment.protocol.id)) {

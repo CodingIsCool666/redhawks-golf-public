@@ -70,6 +70,7 @@ test("hashed bundles are immutable and install files revalidate", async () => {
     [".js", /javascript/],
     [".css", /^text\/css/],
     [".webp", /^image\/webp/],
+    [".woff2", /^font\/woff2/],
   ]);
   for (const extension of types.keys()) {
     assert.ok(
@@ -99,6 +100,7 @@ test("hashed bundles are immutable and install files revalidate", async () => {
     ["/sw.js", /javascript/],
     ["/manifest.webmanifest", /^application\/manifest\+json/],
     ["/icons/icon-192.png", /^image\/png/],
+    ["/dm-sans-license.txt", /^text\/plain/],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 200, path);

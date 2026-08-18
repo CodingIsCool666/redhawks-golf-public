@@ -1,12 +1,12 @@
 import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { HomePracticeCard } from "../practice/HomePracticeCard";
+import { formatToPar, RoundScore } from "../practice/RoundScore";
 import { MissingPage } from "./MissingPage";
 import { PageHeading } from "./PageHeading";
 import {
   featuredRound,
   formatSampleDate,
-  formatToPar,
   playerPreviewRounds,
   sampleRounds,
   sampleSeason,
@@ -42,15 +42,7 @@ export function RoundList({
                 {round.length} holes
               </span>
             </span>
-            <span className="round-row-score">
-              <span>{round.gross}</span>
-              <span className="sr-only"> strokes</span>
-              <small
-                aria-label={formatToPar(round.gross - round.par) + " to par"}
-              >
-                {formatToPar(round.gross - round.par)}
-              </small>
-            </span>
+            <RoundScore gross={round.gross} par={round.par} />
             <ChevronRight
               className="row-chevron"
               size={18}

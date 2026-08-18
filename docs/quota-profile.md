@@ -30,6 +30,8 @@ The current Firestore free allowance is 50,000 reads, 20,000 writes and 20,000 d
 
 The Home overview reuses the practice and tournament scoring history queries. Its upcoming card requests one 25-slot player page and verifies at most three individual upcoming slots with their event and round documents. Its Practice card reads the published release, one 25-link player page and up to three assignment documents. These two previews add at most 63 returned documents on a cold visit before Rules and index reads or retries. The earlier measured fixture predates the two previews. Include them in actual pilot measurements.
 
+Opening player Practice now requests the first page of up to 25 active drills for the skill photos and counts. This is separate from Home. Drill library uses the same in-memory query within the user and season. An immediate switch reuses the fresh page for up to 15 seconds. Later pages, retries and stale refreshes can add reads. Grouping and searching use the loaded rows. Protocol details load when the player opens a drill. Count the additional first page in pilot measurements.
+
 On Coach Performance, the upcoming card reads one date-ordered page of up to 25 round setups plus the parent events it checks before finding an open round. The coach requests another page if the first contains no eligible round. The results card groups the score slots and event metadata already loaded by the comparison. Include the schedule reads in the pilot profile alongside the player previews.
 
 ## Storage and indexes

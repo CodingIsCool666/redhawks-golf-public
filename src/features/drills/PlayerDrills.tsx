@@ -26,7 +26,12 @@ export function PlayerDrills(services: PlayerPracticeServices) {
             season={services.season.name}
             practicePath={playerPracticePath}
           >
-            <PlayerAssignmentInbox {...services} />
+            <PlayerAssignmentInbox {...services}>
+              <PlayerDrillDirectory
+                {...services}
+                onSearchChange={setLibrarySearch}
+              />
+            </PlayerAssignmentInbox>
           </PracticeBrowse>
         }
       />

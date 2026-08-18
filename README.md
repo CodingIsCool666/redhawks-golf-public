@@ -11,15 +11,21 @@ posted results for tournaments and qualifiers. **Performance** compares players,
 shows the coverage behind team averages and opens the coach ranking workflow.
 Coaches can review scoring gaps and confirm an immutable ranking publication
 for the audience permitted by team settings.
-**My team** shows the player's authorized rank and sample. **Team** holds the
-published standings, scoring policy and publication dates.
+**Home** shows the coach's practice assignment, the next assigned round,
+recent practice scores and the player's authorized rank and sample size.
+**Practice** lets players browse drills by skill, check the target and due
+date, record a session and review results. Coaches can assign drills to
+selected players and follow their progress.
+**Team** holds the published standings, scoring policy and publication dates.
 The coach can withdraw a ranking or change who can see the next publication.
 **Settings** lets coaches review and start a new season while preserving the
 previous season’s records. Players can export their own history and coaches
 can export an approved season package.
 **View sample app** opens the fictional preview without sign-in. Players can
-explore a coach assignment, search drills, and open sample sessions and
-scorecards. Coaches can switch to the sample roster and round history.
+explore a coach assignment, select a skill photo to filter the drill library,
+and open sample sessions and scorecards. Coaches can switch to the sample
+roster and round history. See the [design notes](docs/DESIGN_REFERENCE.md)
+for a short practice walkthrough.
 
 ## Run locally
 

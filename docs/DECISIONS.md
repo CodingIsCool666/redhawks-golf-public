@@ -280,5 +280,11 @@ The owner asked each tab to provide the same kind of useful context they saw in 
 
 Team shows the active season dates beside the team-visible standings, with a stacked layout on a phone. The player's row and any tie are easy to find, with ranking rules available separately. Stats prioritizes the scoring summary and the coach's three short-game measures with their recorded samples. It pairs the scoring trend with its round values and offers an explicit practice shortcut when the selected official view is empty. The filters, calculations and publication checks use the existing contracts.
 
+### Player design review on 2026-12-12
+
+The owner asked for the photographed Home and skill browser in the reference, with a team identity and an emphasis on Practice. Use a local golfer photograph with the assignment and action over it. Keep round entry accessible above it. Show calendar days until the next open assignment and align recorded strokes over their difference from par in Home and Rounds. The five player destinations retain direct access to personal Stats. The header keeps account controls. School and coach visibility decisions still govern Team.
+
+Practice shares its first page of active drills with the library to show accurate choices without reading every protocol. Only loaded, validated drills contribute to skill counts. The category in the URL selects a display filter and grants no access. The separate sample remains fictional. This change needs no migration, new service or Rules change. [Design review](DESIGN_REFERENCE.md) · [Read budget](quota-profile.md)
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

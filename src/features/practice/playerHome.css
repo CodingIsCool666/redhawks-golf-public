@@ -1,4 +1,5 @@
 .practice-heading.player-home-heading {
+  column-gap: 10px;
   padding-bottom: 0;
   border-bottom: 0;
 }
@@ -15,88 +16,96 @@
 }
 
 .home-practice {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  align-items: end;
+  min-height: clamp(284px, 82vw, 348px);
+  border-radius: 18px;
   overflow: clip;
-  border-radius: 12px;
-  background: #351c23;
+  background: #283729;
   color: white;
 }
 
-.home-practice-content {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 7px;
-  min-width: 0;
-  padding: clamp(18px, 3vw, 32px);
-}
-
-.home-practice-content h2 {
-  font-size: clamp(1.62rem, 3.2vw, 2.4rem);
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-  overflow-wrap: anywhere;
-}
-
-.home-practice-content p {
-  color: #edd5d9;
-  font-size: 0.9rem;
-  line-height: 1.35;
-}
-
-.home-practice-content .home-practice-drill {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #fff7ee;
-  font-size: 0.94rem;
-  font-weight: 670;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.home-practice-content time {
-  white-space: nowrap;
-}
-
-.home-practice .home-practice-action {
-  min-width: 0;
-  margin-top: 7px;
-  background: #fff7ee;
-  color: #351c23;
-  white-space: normal;
-  text-align: start;
-}
-
-.home-practice .home-practice-action:hover {
-  background: #f6e3d7;
-}
-
-.home-practice-action:focus-visible {
-  outline-color: #f3cc9f;
-}
-
-.home-practice-picture {
-  position: relative;
-  background: #424a31;
-}
-
-.home-practice-picture img {
+.home-practice > img {
   position: absolute;
+  z-index: -1;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 26% top;
+  object-position: 48% 42%;
+}
+
+.home-practice-content {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 82px clamp(20px, 4vw, 32px) clamp(20px, 4vw, 28px);
+  background: linear-gradient(
+    transparent,
+    rgb(10 15 13 / 10%) 25px,
+    rgb(10 15 13 / 59%) 84px,
+    rgb(10 15 13 / 90%)
+  );
+}
+
+.home-practice-content h2,
+.home-practice-content .home-practice-drill {
+  font-size: clamp(1.8rem, 4.4vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+
+.home-practice-content .home-practice-label {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 680;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.home-practice-content p {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.home-practice-drill {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home-practice .home-practice-action {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  margin-top: 11px;
+  padding-inline: 20px;
+  font-size: 0.96rem;
+  border-radius: 100px;
+  background: white;
+  color: var(--brand-hover);
+  white-space: normal;
+}
+
+.home-practice .home-practice-action:hover {
+  background: var(--brand-soft);
+}
+
+.home-practice-action:focus-visible {
+  outline-color: white;
 }
 
 .home-card {
   min-width: 0;
   padding: clamp(15px, 3vw, 23px);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 18px;
   background: var(--surface);
 }
 
@@ -120,41 +129,44 @@
 
 .home-upcoming {
   display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 10px;
+  align-content: center;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.home-upcoming .home-card-header {
+  gap: 0 6px;
+}
+
+.home-upcoming h2 {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .home-next-round {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: clamp(9px, 2vw, 14px);
-  width: 100%;
+  gap: clamp(10px, 3vw, 18px);
   min-height: 62px;
-  padding-block: 5px;
 }
 
-.home-round-date {
+.home-round-countdown {
   display: grid;
-  place-items: center;
-  gap: 2px;
-  min-width: 49px;
-  padding: 6px 8px;
-  border-radius: 7px;
-  background: var(--brand-soft);
+  justify-items: center;
+  gap: 3px;
+  padding: 4px 3px 4px clamp(13px, 3vw, 20px);
+  border-inline-start: 1px solid var(--line);
   color: var(--brand);
+  font-size: 0.88rem;
+  font-weight: 660;
   line-height: 1.1;
 }
 
-.home-round-date span {
-  font-size: 0.76rem;
-  font-weight: 680;
-}
-
-.home-round-date strong {
-  font-size: 1.48rem;
+.home-round-countdown strong {
+  font-size: 2rem;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
 }
 
 .home-event-name {
@@ -164,20 +176,17 @@
 }
 
 .home-event-name strong {
-  font-size: 1.01rem;
+  font-size: clamp(1.16rem, 3.1vw, 1.45rem);
+  letter-spacing: -0.025em;
   line-height: 1.25;
 }
 
 .home-event-name small,
-.home-score-list small,
+.home-score-list span:first-child small,
 .home-tournament-average small {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   line-height: 1.35;
-}
-
-.home-next-round svg {
-  color: var(--brand);
 }
 
 .home-score-list {
@@ -199,14 +208,13 @@
   padding: 9px 4px;
 }
 
-.home-score-list a > span {
+.home-score-list a > span:first-child {
   display: grid;
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.home-score,
 .home-tournament-average strong {
   color: var(--brand);
   font-size: clamp(1.4rem, 3vw, 1.9rem);
@@ -255,28 +263,42 @@
   }
 
   .home-practice {
-    min-height: 218px;
+    min-height: 310px;
+  }
+
+  .home-upcoming {
+    gap: 18px;
+    padding-top: 20px;
+  }
+
+  .home-next-round {
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
   }
 }
 
-@media (max-width: 440px) {
-  .home-practice {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+@media (max-width: 480px) {
+  .home-practice > img {
+    top: -9%;
+    height: 109%;
   }
+}
 
-  .home-practice .home-practice-action {
-    gap: 6px;
+@media (max-width: 350px) {
+  .player-home-heading .button {
     padding-inline: 10px;
-    font-size: 0.83rem;
   }
 }
 
 @media (max-width: 300px) {
-  .home-practice {
+  .home-next-round {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .home-practice-picture {
-    display: none;
+  .home-round-countdown {
+    display: flex;
+    padding: 0;
+    border: 0;
+    align-items: baseline;
   }
 }

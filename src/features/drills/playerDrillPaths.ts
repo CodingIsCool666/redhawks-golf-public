@@ -1,3 +1,4 @@
+import { drillCategorySchema } from "../../domain/golf/drill";
 import { assignmentIdSchema } from "../../domain/golf/drillAssignment";
 import { drillResultIdSchema } from "../../domain/golf/drillResult";
 import { documentIdSchema } from "../../domain/golf/values";
@@ -11,6 +12,11 @@ export const playerAssignmentPath = (id: string) =>
   `${playerPracticePath}/assignments/${id}`;
 export const playerSessionPath = (id: string) =>
   `${playerSessionListPath}/${id}`;
+
+export function libraryReturnPath(path: string, params: URLSearchParams) {
+  const skill = drillCategorySchema.safeParse(params.get("skill")).data;
+  return skill ? `${path}?skill=${skill}` : path;
+}
 
 export function isPlayerDrillPath(path: string) {
   if (

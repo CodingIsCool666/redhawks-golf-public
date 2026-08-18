@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowRight, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
 import type { DrillResultCursor } from "../../application/golf/drillResults";
@@ -8,7 +9,7 @@ import type {
   DrillAssignment,
 } from "../../domain/golf/drillAssignment";
 import { GolfDate } from "../practice/ScorecardSummary";
-import { DrillDirectory } from "./DrillDirectory";
+import { DrillDirectory, PracticeSkills } from "./DrillDirectory";
 import { PracticeAssignmentCard } from "./PlayerPracticePresentation";
 import {
   assignmentDate,
@@ -86,7 +87,8 @@ export function PlayerAssignmentInbox({
   uid,
   seasonId,
   assignments,
-}: PlayerPracticeServices) {
+  children,
+}: PlayerPracticeServices & { children: ReactNode }) {
   const feed = useInfiniteQuery({
     queryKey: [...practiceQueryScope(uid, seasonId), "assignments"],
     queryFn: async ({ pageParam }) => {
@@ -148,7 +150,7 @@ export function PlayerAssignmentInbox({
         </section>
       )}
       {noActive && (
-        <div className="player-practice-empty">
+        <div className="player-practice-empty practice-no-assignments">
           <div>
             <h2>
               {past.length
@@ -162,6 +164,8 @@ export function PlayerAssignmentInbox({
           </Link>
         </div>
       )}
+      <ListFeedback query={feed} name="assignments" invalid={invalid} />
+      {children}
       {past.length > 0 && (
         <section aria-labelledby="past-practice-heading">
           <h2 id="past-practice-heading">Past assignments</h2>
@@ -197,7 +201,6 @@ export function PlayerAssignmentInbox({
           </ul>
         </section>
       )}
-      <ListFeedback query={feed} name="assignments" invalid={invalid} />
     </section>
   );
 }
@@ -209,7 +212,7 @@ export function PlayerDrillDirectory({
   search,
   onSearchChange,
 }: PlayerPracticeServices & {
-  search: string;
+  search?: string;
   onSearchChange: (value: string) => void;
 }) {
   const feed = useInfiniteQuery({
@@ -217,12 +220,27 @@ export function PlayerDrillDirectory({
     queryFn: ({ pageParam }) => library.listDrills("active", pageParam),
     initialPageParam: null as DrillCursor<string> | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    refetchOnMount: "always",
   });
   const rows = feed.data?.pages.flatMap((page) => page.records) ?? null;
   const invalid =
     feed.data?.pages.some((page) => page.invalidCount > 0) ?? false;
   const complete = feed.isSuccess && !feed.hasNextPage && !invalid;
+  const feedback = (
+    <ListFeedback query={feed} name="drills" invalid={invalid} />
+  );
+
+  if (search === undefined) {
+    return (
+      <PracticeSkills
+        drills={rows}
+        complete={complete}
+        libraryPath={playerDrillLibraryPath}
+        onSearchChange={onSearchChange}
+      >
+        {feedback}
+      </PracticeSkills>
+    );
+  }
 
   return (
     <DrillDirectory
@@ -232,7 +250,7 @@ export function PlayerDrillDirectory({
       onSearchChange={onSearchChange}
       drillPath={playerDrillPath}
     >
-      <ListFeedback query={feed} name="drills" invalid={invalid} />
+      {feedback}
     </DrillDirectory>
   );
 }
