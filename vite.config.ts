@@ -70,7 +70,7 @@ const config = {
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{css,html,js,png,webp,webmanifest}"],
+        globPatterns: ["**/*.{css,html,js,png,webp,webmanifest,woff2}"],
         globIgnores: ["**/404.html"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [
@@ -78,6 +78,7 @@ const config = {
           /^\/auth\/action(?:\/|$)/,
           /^\/(?:assets|icons)(?:[/?]|$)/,
           /^\/404\.html(?:\?|$)/,
+          /^\/dm-sans-license\.txt(?:\?|$)/,
         ],
         clientsClaim: true,
         cleanupOutdatedCaches: true,

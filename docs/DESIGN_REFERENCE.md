@@ -4,12 +4,21 @@ This review covers the owner’s seven Creek Golf screenshots. It records the vi
 
 | Screen | Design and visible features | How Redhawks can use the idea |
 | --- | --- | --- |
-| Home, first screen | A golfer photo, personal greeting and large team name make the home screen feel specific to the team. Browse drills is the clear primary action. A compact next-event card shows the event name, date, course and countdown. Schedule and Team get large shortcuts. | Keep coach-assigned practice immediately accessible. Put the next assigned round and recent scores close to it. Use a compact course photo so the first screen holds both the action and useful team information. |
+| Home, first screen | A golfer photo, personal greeting and large team name make the home screen feel specific to the team. Browse drills is the clear primary action. A compact next-event card shows the event name, date, course and countdown. Schedule and Team get large shortcuts. | Pair the team mark with a real golfer in red. Put the coach’s assignment, due date and Open practice over the photo. Keep Log a round in reach and show the next assigned round immediately below on phones. |
 | Home, lower sections | A recent tournament card uses an event summary and short result rows with right-aligned totals. Temperature, wind and near-term rain have their own strip. The schedule preview links to the full list. | Carry the score hierarchy into our round history and season standings. Show dates, course and verified score source together. The existing next-round and history links already give players a short path to their records. |
-| Practice | Search sits above a photo-led index. Quick drills use a 15-minute cutoff. Range, chipping, putting, bunkers and mental game have their own labels and drill counts. | Give players search by drill name or skill. Use recognizable golf photos beside the skill names and keep the drills visible in each group. Keep the coach’s assigned work and recorded sessions easy to return to. |
+| Practice | Search sits above a photo-led index. Quick drills use a 15-minute cutoff. Range, chipping, putting, bunkers and mental game have their own labels and drill counts. | Keep assigned work first. Give each available skill a photo, drill count and link into the searchable library. Prioritize short game and putting, with a direct path to session history. |
 | Round | Start round is visually dominant. Make game plan is a separate action. History aligns score and to-par values, with compact date and stat text. A past round can lead to reflection. | Keep score-only entry easy to start and let players add detail when they have it. Use consistent score columns and visible offline status. Weigh any planning or reflection step against the team’s feedback about the effort of logging a round. |
 | Team | A team photo and season label establish context. Players and Season switch between views. Roster rows align each player’s place, headshot, name and class year. | Use the clean row hierarchy for coach-approved standings and keep the season and ranking method visible. Roster and photo access would need to follow the school’s student-data decisions. |
-| Profile | Motivation and target have their own row controls. A grouped club grid is labeled as carry yardage and accepts blanks. Link rows cover a player page, college résumé, schedule, drills and handicap. Team communication codes have copy buttons. | Keep personal progress easy to reach in Stats. Use the same group-and-label principle if the team later approves private club yardages. Outside accounts, recruiting and team communication links require a separate decision. |
+| Profile, personal details | Motivation and target have their own rows. Club groups use a two-column grid, short numeric inputs and a single carry-yardage label. Players can leave clubs blank. | Keep progress one tap away in Stats. Keep optional round details in groups so someone who only remembers their total can finish quickly. Club yardages would need a separate decision about who can see them. |
+| Profile, resources | The second screen groups a player page, college résumé, schedule, drills, team website and handicap link. Chevrons indicate in-app destinations. A diagonal arrow marks the external link. Team communication codes have copy buttons. | Keep account and export controls in Settings. Link to drills directly from Home. Leave recruiting, outside accounts and team communication codes out of the pilot. |
+
+## What makes the reference easy to scan
+
+At an estimated 393 CSS pixels wide, the screenshots use about 20 pixels of side space and a 12-pixel gap between paired tiles. The photos in Practice are roughly 171 × 104 pixels. The title and count sit at the same lower-left position in each one. A player looking down the grid can compare counts without hunting for them. Redhawks uses slightly taller tiles to leave room for longer skill names and the word “loaded” when more drills are available.
+
+On Home, the high-contrast action sits between the golfer and the next event. The countdown has its own narrow column. On the next screen, the eye can follow the same right edge down the scores. Redhawks uses that edge for days, strokes and the difference from par. A number keeps its context even if a course or event name wraps.
+
+The reference uses teal for navigation and lime for the most important action. Redhawks uses the red in the Texas mark to indicate the active destination and the main action. A white button remains legible against the photograph. The solid header and extra clearance on installed iPhones keep the account controls away from the status bar.
 
 ## Shared design choices
 
@@ -17,14 +26,30 @@ This review covers the owner’s seven Creek Golf screenshots. It records the vi
 - Use type weight and aligned numbers to make scores and dates readable at a glance. Reserve large photographs for team context or skill recognition.
 - Give each screen a clear next tap. Keep action buttons, the app header and bottom navigation usable at narrow phone widths and inside device safe areas.
 - Preserve the distinction between upcoming assignments, practice rounds and official results. Show where numbers came from and what the sample covers.
+- Use the same type and score columns in the sample and player workspace. A large gross score sits over the smaller difference from par. The official row identifies coach confirmation. A pending result has no number and unknown par leaves the gross score on its own.
+
+## Home and navigation
+
+The reference dedicates most of its first screen to the team photo and action. Our players also need to log a total quickly. The header keeps Log a round visible and the photo carries the assignment and due date. The full title stays on the assignment card in Practice. The next round shows the course and hole count next to a calendar countdown. Unsent drafts take priority over the photo.
+
+The five player tabs are Home, Practice, Rounds, Stats and Team. The account controls stay in the header. Stats puts the coach’s three short-game measures close to scoring. The Team view uses only authorized publications. A screen change normally resets scroll and moves focus to the main content. A page can focus its own heading or return the coach to the selected player instead. Editing a search keeps focus in the field.
+
+Redhawks serves [DM Sans](https://fonts.google.com/specimen/DM+Sans) and the [font license](../public/dm-sans-license.txt) locally. The installed app caches the typeface and all eight real photographs. The team mark comes from the owner. The stock photos illustrate golf activities without using student photos.
 
 ## Practice library direction
 
-The reference makes skill discovery fast. Redhawks groups the drills by skill and lets players open the protocol from the same view. The library searches the titles and skill labels it has loaded and offers another page when available. A player who returns from a drill can continue with the same search. A future quick-drill filter would need reliable duration coverage for the current protocols and a bounded way to look it up.
+The reference makes skill discovery fast. In Redhawks, tapping a photo opens that exact category and pre-fills Search drills. Editing the field switches to a text search across loaded titles and skill labels. Clearing it restores all loaded drills. A player can open a protocol and come back to the same skill or text. When only part of the library is available, counts say how many drills are loaded. A future quick-drill filter would need reliable duration coverage for the current protocols and a bounded way to look it up.
 
 Real course and equipment photos provide the golf context. The photos are bundled locally for use offline. Practice still opens on the coach’s assignments, where players can check the due date, required sessions and target. [Photo credits](PHOTO_CREDITS.md)
 
 The sign-in-free sample puts a fictional assignment on Home and opens the same Practice directory and assignment cards as the player app. A visitor can check the drill instructions and see a completed session next to its target before signing in. The sample still opens the full hole-by-hole scorecard for the featured practice round.
+
+## Questions for a practice walkthrough
+
+1. Starting on Home, can a player find what the coach assigned, when it is due and what counts as success? Ask them to show each answer before opening the instructions.
+2. At the putting green with no assignment, can a player choose a drill, check how to score it and return to the same skill? Note any repeated searches or backtracking.
+3. Can the coach distinguish a voluntary session from an assigned one and tell whether the player met the target on time? Check what the coach would do next.
+4. After nine holes, can the player save only a total, find the saved score and tell it apart from an official score? Record time, any missed taps and whether they recognized the sync status.
 
 ## Coach player profile
 

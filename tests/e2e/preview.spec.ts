@@ -66,6 +66,31 @@ test("player can open the featured scorecard and return to round history", async
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
 });
 
+test("the landscape sample keeps sign-in and navigation reachable with larger text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 821, height: 390 });
+  await page.goto("/preview/player/practice");
+  await expect(
+    page.getByRole("heading", { name: "Practice", exact: true }),
+  ).toBeVisible();
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = "125%";
+    await document.fonts.ready;
+  });
+  const header = page.getByRole("banner");
+  const signIn = header.getByRole("link", { name: "Sign in" });
+  await expect(signIn).toBeInViewport({ ratio: 1 });
+  await expect(
+    header.getByRole("link", { name: "Home", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(821);
+  await signIn.click();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+});
+
 test("the sample connects coach assignments, drill search, and saved sessions", async ({
   page,
 }) => {
@@ -90,8 +115,18 @@ test("the sample connects coach assignments, drill search, and saved sessions", 
   ).toHaveAttribute("href", "/login");
 
   await page.getByRole("link", { name: "Assignments", exact: true }).click();
-  await tabs.getByRole("link", { name: "Drill library" }).click();
+  const skills = page.getByRole("region", { name: "Browse by skill" });
+  await expect(skills.getByRole("link", { name: /1 drill$/ })).toHaveCount(2);
+  await skills.getByRole("link", { name: "Putting 2 drills" }).click();
   const search = page.getByLabel("Search drills");
+  await expect(search).toHaveValue("Putting");
+  await expect(page.getByRole("status")).toHaveText("2 matching drills");
+  await expect(
+    page.getByRole("link", { name: "Driving corridor" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Lag putting ladder" }).click();
+  await page.getByRole("link", { name: "Drill library", exact: true }).click();
+  await expect(search).toHaveValue("Putting");
   await search.fill("Putting circle");
   await expect(page.getByRole("status")).toHaveText("1 matching drill");
   await page.getByRole("link", { name: "Three-foot putting circle" }).click();
@@ -102,6 +137,12 @@ test("the sample connects coach assignments, drill search, and saved sessions", 
   await expect(page.getByRole("status")).toHaveText(
     "No drills match your search.",
   );
+  await tabs.getByRole("link", { name: "Assignments" }).click();
+  await skills.getByRole("link", { name: "All drills" }).click();
+  await expect(search).toHaveValue("");
+  await tabs.getByRole("link", { name: "Assignments" }).click();
+  await skills.getByRole("link", { name: "Short game 2 drills" }).click();
+  await expect(search).toHaveValue("Short game");
   await page.getByRole("button", { name: "Clear drill search" }).click();
   await expect(search).toBeFocused();
   await expect(
@@ -224,15 +265,24 @@ test("the offline shell precaches only same-origin static assets", async ({
     ),
   ).toBe(true);
   const practicePhotos = cachedPaths.filter((path) =>
-    /^\/assets\/(?:practice-green|putting)-[\w-]+\.webp$/.test(path),
+    /^\/assets\/(?:practice-drive|practice-green|putting|short-game|driving|approach|course-management|other)-[\w-]+\.webp$/.test(
+      path,
+    ),
   );
-  expect(practicePhotos).toHaveLength(2);
+  expect(practicePhotos).toHaveLength(8);
+  expect(cachedPaths.filter((path) => path.endsWith(".woff2"))).toHaveLength(1);
 
   await context.setOffline(true);
   await page.reload();
   await expect(
     page.getByRole("table", { name: "Strokes by hole" }),
   ).toBeVisible();
+  expect(
+    await page.evaluate(async () => {
+      const fonts = await document.fonts.load('700 16px "DM Sans"');
+      return fonts[0]?.status;
+    }),
+  ).toBe("loaded");
   const photoTypes = await page.evaluate(
     (paths) =>
       Promise.all(
@@ -243,8 +293,9 @@ test("the offline shell precaches only same-origin static assets", async ({
       ),
     practicePhotos,
   );
-  expect(photoTypes).toEqual(["image/webp", "image/webp"]);
-  await page.goto("/preview/player/practice/library");
+  expect(photoTypes).toEqual(practicePhotos.map(() => "image/webp"));
+  await page.goto("/preview/player/practice");
+  await page.getByRole("link", { name: "Putting 2 drills" }).click();
   await page.getByRole("link", { name: "Three-foot putting circle" }).click();
   await expect(
     page.getByRole("heading", { name: "Three-foot putting circle" }),

@@ -324,6 +324,16 @@ test("a player logs a measured session, corrects it and removes it from history"
     path: testInfo.outputPath("player-practice-inbox.png"),
     fullPage: true,
   });
+  const category = phone ? "Short game" : "Putting";
+  await page
+    .getByRole("region", { name: "Browse by skill" })
+    .getByRole("link", { name: new RegExp("^" + category + " ") })
+    .click();
+  await expect(page.getByLabel("Search drills")).toHaveValue(category);
+  await expect(
+    page.getByRole("link", { name: title, exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
   await assignedDrill.click();
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
@@ -538,7 +548,6 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
       .getByRole("navigation", { name: "Player profile views" })
       .getByRole("link", { name: "Practice", exact: true })
       .click();
-    const coachPracticePath = new URL(page.url()).pathname;
     const practiceHistory = page.getByRole("region", {
       name: "Practice history",
     });
@@ -546,6 +555,7 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
       .getByRole("listitem")
       .filter({ hasText: title });
     await expect(sessionsForDrill).toHaveCount(1);
+    const coachPracticePath = new URL(page.url()).pathname;
     await expect(sessionsForDrill.first()).toContainText("Voluntary");
     await expect(sessionsForDrill.first()).toContainText("8 of 8");
     await page.getByRole("link", { name: "Assign drill", exact: true }).click();
@@ -715,6 +725,8 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     await expect(personal.getByRole("link", { name: /8 of 8/ })).toBeVisible();
     await expect(personal.getByRole("link")).toHaveCount(1);
 
+    // Release the finished page's emulator connections before the next sign-in.
+    await player.close();
     const peer = await peerContext.newPage();
     await signIn(peer, playerRoute, "entrant@example.test", password);
     await expect(
@@ -736,6 +748,7 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     await expect(
       peer.getByRole("region", { name: "Practice history" }),
     ).toHaveCount(0);
+    await peer.close();
 
     await page.bringToFront();
     await page.goto(coachPracticePath);

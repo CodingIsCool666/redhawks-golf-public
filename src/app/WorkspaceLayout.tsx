@@ -6,9 +6,9 @@ import {
   Target,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { samplePracticePath } from "../features/preview/samplePractice";
+import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 
 const playerLinks = [
   { label: "Home", to: "/preview/player/home", icon: House },
@@ -56,16 +56,7 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
   const label = isCoach ? "Coach navigation" : "Player navigation";
   const homePath = isCoach ? "/preview/coach/overview" : "/preview/player/home";
   const otherRole = isCoach ? "Player" : "Coach";
-  const { pathname } = useLocation();
-  const previousPath = useRef(pathname);
-
-  useEffect(() => {
-    if (previousPath.current !== pathname) {
-      previousPath.current = pathname;
-      document.getElementById("main-content")?.focus();
-      window.scrollTo(0, 0);
-    }
-  }, [pathname]);
+  useWorkspaceNavigation();
 
   return (
     <div
@@ -107,7 +98,10 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
-                {otherRole} view
+                <span>
+                  {otherRole}
+                  <span className="preview-role-label"> view</span>
+                </span>
               </Link>
               <Link className="preview-sign-in" to="/login">
                 Sign in

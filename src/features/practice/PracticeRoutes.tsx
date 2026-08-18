@@ -219,7 +219,7 @@ export function PracticeRoutes({
           path="rounds"
           element={
             <>
-              <header className="practice-heading">
+              <header className="practice-heading rounds-heading">
                 <h1>Rounds</h1>
                 {active && <LogRoundLink />}
               </header>
@@ -411,13 +411,10 @@ export function PracticeRoutes({
 }
 
 function LogRoundLink({ secondary = false }: { secondary?: boolean }) {
+  // Keep white text off the light button while switching between tabs.
+  const variant = secondary ? "button-secondary" : "button-primary";
   return (
-    <Link
-      className={
-        secondary ? "button button-secondary" : "button button-primary"
-      }
-      to="/player/rounds/new"
-    >
+    <Link key={variant} className={`button ${variant}`} to="/player/rounds/new">
       <Plus size={17} aria-hidden="true" />
       Log a round
     </Link>

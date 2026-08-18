@@ -1,10 +1,20 @@
 import { expect, it, vi } from "vitest";
 import type { AssignedRound, EventStatus } from "../../src/domain/golf/event";
-import { readUpcomingRound } from "../../src/features/practice/upcomingRound";
+import {
+  daysUntilRound,
+  readUpcomingRound,
+} from "../../src/features/practice/upcomingRound";
 import { fixtureSeason, fixtureSnapshot } from "../fixtures/golf";
 
 const player = "sample-player";
 const today = "2026-12-10";
+
+it("counts team calendar days through clock and year changes", () => {
+  expect(daysUntilRound(today, today)).toBe(0);
+  expect(daysUntilRound("2026-12-31", "2027-01-01")).toBe(1);
+  expect(daysUntilRound("2026-03-07", "2026-03-09")).toBe(2);
+  expect(daysUntilRound("2026-10-31", "2026-11-02")).toBe(2);
+});
 
 function fixture(
   playedOn: string,

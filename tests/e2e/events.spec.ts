@@ -254,6 +254,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   const nextRound = page.getByRole("region", { name: "Next assigned round" });
   const upcoming = nextRound.getByRole("link", { name: new RegExp(renamed) });
   await expect(upcoming).toBeVisible();
+  await expect(upcoming).toContainText("Today");
   await expect(upcoming).toContainText(course);
   await expect(upcoming.locator("time")).toHaveAttribute(
     "datetime",
@@ -273,6 +274,8 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   const assigned = page.getByRole("region", { name: "Assigned rounds" });
   const own = assigned.getByRole("link", { name: new RegExp(course) });
   await expect(own).toHaveCount(1);
+  await expect(own).toContainText("Awaiting coach result");
+  await expect(own).not.toHaveAccessibleName(/strokes/);
   expect(upcomingPath).not.toBeNull();
   expect(await own.getAttribute("href")).toBe(upcomingPath);
   await own.click();
@@ -420,6 +423,9 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     .getByRole("main")
     .getByRole("link", { name: "Rounds", exact: true })
     .click();
+  await expect(own).toHaveAccessibleName(
+    /Coach confirmed.*79 strokes.*\+7 to par/,
+  );
   await page.getByRole("link", { name: "Stats", exact: true }).click();
   const typeFilter = page.getByRole("combobox", { name: "Round type" });
   await expect(typeFilter).toHaveValue("tournament");

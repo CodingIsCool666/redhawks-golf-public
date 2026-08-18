@@ -1,7 +1,15 @@
 @import "tailwindcss";
 
+/* The font and its license ship with the app. See /dm-sans-license.txt. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/dm-sans-latin.woff2") format("woff2");
+  font-weight: 400 850;
+  font-display: swap;
+}
+
 :root {
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: "DM Sans", system-ui, sans-serif;
   color: #212722;
   background: #f7f6f2;
   color-scheme: light;
@@ -114,6 +122,11 @@ input[type="date"]::-webkit-date-and-time-value {
 .brand img,
 .standalone-status img {
   border-radius: 11px;
+}
+
+.brand img {
+  flex: none;
+  max-width: none;
 }
 
 .desktop-nav {
@@ -259,9 +272,9 @@ input[type="date"]::-webkit-date-and-time-value {
 
 h1 {
   font-size: clamp(2.05rem, 4.4vw, 3rem);
-  font-weight: 740;
+  font-weight: 790;
   line-height: 1.05;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
 
@@ -493,13 +506,22 @@ h2 {
 
 .round-row-score {
   align-items: end;
-  font-size: 1rem;
-  font-weight: 700;
+  flex: none;
+  gap: 3px;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
+.round-row-score strong {
+  font-size: 1.38rem;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  color: var(--brand);
+}
+
 .round-row-score small {
-  font-weight: 550;
+  font-weight: 650;
+  font-size: 0.875rem;
 }
 
 .row-chevron,
@@ -993,6 +1015,35 @@ h2 {
   box-shadow: 0 6px 24px #21272212;
 }
 
+@media (width > 820px) {
+  .player-workspace .header-inner {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+}
+
+@media (820px < width <= 1040px) {
+  .player-workspace .header-inner {
+    column-gap: 12px;
+    padding-inline: max(16px, env(safe-area-inset-left))
+      max(16px, env(safe-area-inset-right));
+  }
+
+  .desktop-nav .nav-link {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+
+  .player-workspace .preview-actions {
+    gap: 6px;
+  }
+
+  .preview-switch {
+    padding-inline: 8px;
+  }
+}
+
 @media (max-width: 820px) {
   .coach-workspace {
     display: block;
@@ -1030,7 +1081,6 @@ h2 {
   }
 
   .brand img {
-    flex: none;
     width: 34px;
     height: 34px;
     border-radius: 9px;
@@ -1073,6 +1123,20 @@ h2 {
     min-height: 49px;
     padding: 4px 8px;
     font-size: 0.76rem;
+  }
+
+  :is(.mobile-nav, .player-navigation) .nav-link svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.8;
+  }
+
+  :is(.mobile-nav, .player-navigation) .nav-link[aria-current="page"] {
+    background: transparent;
+  }
+
+  :is(.mobile-nav, .player-navigation) .nav-link[aria-current="page"] svg {
+    stroke-width: 2.6;
   }
 
   .player-workspace .mobile-nav {
@@ -1152,6 +1216,17 @@ h2 {
   .round-row,
   .panel-heading {
     padding-inline: 16px;
+  }
+}
+
+@media (max-width: 375px), (820px < width <= 1040px) {
+  .preview-switch svg,
+  .preview-switch .preview-role-label {
+    display: none;
+  }
+
+  .preview-sign-in {
+    padding-inline: 4px;
   }
 }
 

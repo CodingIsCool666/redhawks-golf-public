@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import practiceGreen from "../../assets/practice-green.webp";
+import practiceDrive from "../../assets/practice-drive.webp";
 import type { DrillAssignment } from "../../domain/golf/drillAssignment";
 import { assignmentDate } from "../drills/assignmentPresentation";
 import "./playerHome.css";
@@ -17,8 +17,14 @@ export function HomePracticeCard({
 }) {
   return (
     <section className="home-practice" aria-labelledby="home-practice-title">
+      <img src={practiceDrive} width="1160" height="1100" alt="" />
       <div className="home-practice-content">
-        <h2 id="home-practice-title">Practice</h2>
+        <h2
+          id="home-practice-title"
+          className={assignment ? "home-practice-label" : undefined}
+        >
+          Practice
+        </h2>
         {assignment && (
           <p className="home-practice-drill">{assignment.title}</p>
         )}
@@ -44,9 +50,6 @@ export function HomePracticeCard({
         <Link className="button home-practice-action" to={to}>
           Open practice <ArrowRight size={18} aria-hidden="true" />
         </Link>
-      </div>
-      <div className="home-practice-picture">
-        <img src={practiceGreen} width="1104" height="736" alt="" />
       </div>
     </section>
   );

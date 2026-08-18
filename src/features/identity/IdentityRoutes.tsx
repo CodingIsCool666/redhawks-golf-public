@@ -16,6 +16,7 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
+import { useWorkspaceNavigation } from "../../app/useWorkspaceNavigation";
 import type { DrillLibrary } from "../../application/golf/drills";
 import type { DrillAssignments } from "../../application/golf/assignments";
 import type { DrillResults } from "../../application/golf/drillResults";
@@ -380,6 +381,7 @@ function AuthorizedWorkspace({
   );
   const [error, setError] = useState("");
   const { pathname } = useLocation();
+  useWorkspaceNavigation();
   const isEntering = pathname.startsWith("/player/rounds/");
   const isCoach = member.role === "coach";
   const home = isCoach ? "/coach/overview" : "/player/home";

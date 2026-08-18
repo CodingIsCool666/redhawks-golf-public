@@ -18,10 +18,11 @@ import {
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { HomePracticeCard } from "./HomePracticeCard";
 import { usePracticeHistory } from "./PracticeHistory";
+import { RoundScore } from "./RoundScore";
 import { GolfDate } from "./ScorecardSummary";
 import { formatMetric } from "./measureDisplay";
 import { officialRoundKey } from "./practiceQueryKeys";
-import { readUpcomingRound } from "./upcomingRound";
+import { daysUntilRound, readUpcomingRound } from "./upcomingRound";
 import { useScoringHistory } from "./useScoringHistory";
 
 type SeasonContext = { uid: string; seasonId: string; timeZone: string };
@@ -133,20 +134,17 @@ function HomeUpcomingRound({
     upcoming.isSuccess && upcoming.data.status === "scheduled"
       ? upcoming.data.round
       : null;
-  const date = round ? new Date(round.slot.playedOn + "T00:00:00Z") : null;
-  const month = date
-    ? new Intl.DateTimeFormat("en-US", {
-        month: "short",
-        timeZone: "UTC",
-      }).format(date)
-    : null;
+  const days = round ? daysUntilRound(today, round.slot.playedOn) : null;
   return (
     <section
       className="home-card home-upcoming"
       aria-labelledby="home-upcoming-title"
     >
-      <header>
+      <header className="home-card-header">
         <h2 id="home-upcoming-title">Next assigned round</h2>
+        <Link className="text-link" to="/player/rounds">
+          All rounds <ChevronRight size={16} aria-hidden="true" />
+        </Link>
       </header>
       {upcoming.isPending && (
         <p className="entry-hint" role="status">
@@ -169,35 +167,39 @@ function HomeUpcomingRound({
       {upcoming.data?.status === "review" && !upcoming.isError && (
         <p className="entry-hint">Open Rounds to review your assignments.</p>
       )}
-      {round && date && (
+      {round && days !== null && (
         <Link
           className="home-next-round"
           to={"/player/rounds/" + round.slot.id}
         >
-          <time
-            className="home-round-date"
-            dateTime={round.slot.playedOn}
-            aria-label={date.toLocaleDateString("en-US", {
-              dateStyle: "long",
-              timeZone: "UTC",
-            })}
-          >
-            <span>{month}</span>
-            <strong>{date.getUTCDate()}</strong>
-          </time>
           <span className="home-event-name">
             <strong>{round.event.name}</strong>
             <small>
-              {round.slot.courseSnapshot.courseName} ·{" "}
-              {round.slot.courseSnapshot.length} holes
+              <time dateTime={round.slot.playedOn}>
+                {new Date(
+                  round.slot.playedOn + "T00:00:00Z",
+                ).toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  timeZone: "UTC",
+                })}
+              </time>{" "}
+              · {round.slot.courseSnapshot.length} holes
             </small>
+            <small>{round.slot.courseSnapshot.courseName}</small>
           </span>
-          <ChevronRight size={18} aria-hidden="true" />
+          <span className="home-round-countdown">
+            {days === 0 ? (
+              "Today"
+            ) : (
+              <>
+                <strong>{days}</strong> {days === 1 ? "day" : "days"}
+              </>
+            )}
+          </span>
         </Link>
       )}
-      <Link className="text-link" to="/player/rounds">
-        All rounds <ChevronRight size={16} aria-hidden="true" />
-      </Link>
     </section>
   );
 }
@@ -216,8 +218,12 @@ function HomeRecentPractice({
     >
       <header className="home-card-header">
         <h2 id="home-recent-title">Recent practice scores</h2>
-        <Link className="text-link" to="/player/rounds">
-          Round history <ChevronRight size={16} aria-hidden="true" />
+        <Link
+          className="text-link"
+          to="/player/rounds"
+          aria-label="Round history"
+        >
+          History <ChevronRight size={16} aria-hidden="true" />
         </Link>
       </header>
       {history.isPending && (
@@ -259,12 +265,10 @@ function HomeRecentPractice({
                     {round.courseSnapshot.length} holes
                   </small>
                 </span>
-                <strong
-                  className="home-score"
-                  aria-label={round.result.grossScore + " strokes"}
-                >
-                  {round.result.grossScore}
-                </strong>
+                <RoundScore
+                  gross={round.result.grossScore}
+                  par={round.courseSnapshot.parTotal}
+                />
               </Link>
             </li>
           ))}

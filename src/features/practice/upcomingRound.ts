@@ -11,6 +11,12 @@ type UpcomingRound =
 
 const maxSlotChecks = 3;
 
+export function daysUntilRound(today: string, playedOn: string) {
+  // Compare calendar dates on one fixed clock, even across a daylight saving change.
+  const midnight = (date: string) => Date.parse(date + "T00:00:00Z");
+  return (midnight(playedOn) - midnight(today)) / 86_400_000;
+}
+
 export async function readUpcomingRound(
   official: Pick<
     OfficialRoundRepository,

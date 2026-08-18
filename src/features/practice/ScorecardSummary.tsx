@@ -2,6 +2,7 @@ import type { CourseSnapshot } from "../../domain/golf/course";
 import { shortGameMetrics } from "../../domain/golf/metrics";
 import type { PracticeDetail } from "../../domain/golf/round";
 import { holeKey } from "../../domain/golf/values";
+import { scoreToParLabel } from "./RoundScore";
 import {
   formatMetric,
   shortGameCoverage,
@@ -31,14 +32,7 @@ export function ScorecardSummary({
   detail: PracticeDetail;
   course: CourseSnapshot;
 }) {
-  const relative =
-    course.parTotal === null ? null : detail.reportedGross - course.parTotal;
-  const relativeLabel =
-    relative === null
-      ? null
-      : relative === 0
-        ? "Even par"
-        : (relative > 0 ? "+" : "") + relative + " to par";
+  const relativeLabel = scoreToParLabel(detail.reportedGross, course.parTotal);
   const shortGame = detail.shortGame
     ? shortGameMetrics(Object.values(detail.shortGame))
     : null;

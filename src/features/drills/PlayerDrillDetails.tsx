@@ -1,7 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import type { DrillAssignments } from "../../application/golf/assignments";
 import { drillResultSourceSchema } from "../../domain/golf/drillResult";
 import { localGolfDate } from "../../domain/golf/values";
@@ -19,6 +24,7 @@ import {
   type PlayerPracticeServices,
 } from "./playerDrillWorkspace";
 import {
+  libraryReturnPath,
   playerDrillLibraryPath,
   playerPracticePath,
   playerSessionListPath,
@@ -68,6 +74,7 @@ export function PlayerDrillDetail({
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [logging, setLogging] = useState(false);
   const logButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -141,7 +148,11 @@ export function PlayerDrillDetail({
     <>
       <Link
         className="back-link"
-        to={kind === "library" ? playerDrillLibraryPath : playerPracticePath}
+        to={
+          kind === "library"
+            ? libraryReturnPath(playerDrillLibraryPath, params)
+            : playerPracticePath
+        }
       >
         <ArrowLeft size={16} aria-hidden="true" />
         {kind === "library" ? "Drill library" : "Assignments"}

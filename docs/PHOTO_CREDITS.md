@@ -4,7 +4,8 @@ Redhawks bundles these photographs as WebP assets for Home and Practice. They ar
 
 | Redhawks use | Photographer | Original photograph |
 | --- | --- | --- |
-| Home | Rushay Booysen | [Golf Hole with Red Flag](https://www.pexels.com/photo/golf-hole-with-red-flag-4398355/) |
+| Home | Jopwell | [Man Swinging Golf Club Facing Grass Field](https://www.pexels.com/photo/man-swinging-golf-club-facing-grass-field-1325653/) |
+| Practice without assignments | Rushay Booysen | [Golf Hole with Red Flag](https://www.pexels.com/photo/golf-hole-with-red-flag-4398355/) |
 | Putting | Kindel Media | [A Golf Putter and Ball Near the Green Hole](https://www.pexels.com/photo/a-golf-putter-and-ball-near-the-green-hole-6573259/) |
 | Short game | Narsimha Rao Mangu | [Man Hitting the Ball with a Club in Golf](https://www.pexels.com/photo/man-hitting-the-ball-with-a-club-in-golf-15877158/) |
 | Approach | Michael Francis Redmond | [Green Grass Fairway in a Golf Course](https://www.pexels.com/photo/green-grass-fairway-in-a-golf-couse-12385697/) |

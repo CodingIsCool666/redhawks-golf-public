@@ -146,6 +146,48 @@ test("player stats filter every measure and expose chart values in a table", asy
   ).toBeLessThanOrEqual(206);
 });
 
+test("switching player tabs restores the heading and the primary action", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 580 });
+  await openPlayerStats(page);
+  await page
+    .getByRole("combobox", { name: "Round type" })
+    .selectOption("practice");
+  await expect(page.getByLabel("Scoring summary")).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Player workspace" });
+  for (const tab of ["Home", "Rounds"]) {
+    if (tab === "Rounds") {
+      await expect(
+        page
+          .getByRole("region", { name: "Recent practice scores" })
+          .getByRole("listitem")
+          .first(),
+      ).toBeVisible();
+    }
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          window.scrollTo(0, document.body.scrollHeight);
+          return window.scrollY;
+        }),
+      )
+      .toBeGreaterThan(50);
+    await tabs.getByRole("link", { name: tab, exact: true }).click();
+    await expect(page.getByRole("main")).toBeFocused();
+    await expect(
+      page.getByRole("heading", {
+        name: tab === "Home" ? "My team" : "Rounds",
+        exact: true,
+      }),
+    ).toBeInViewport();
+    await expect(
+      page.getByRole("link", { name: "Log a round" }),
+    ).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
 test("a saved scorecard shows the total above the hole scores on narrow screens", async ({
   page,
 }, testInfo) => {

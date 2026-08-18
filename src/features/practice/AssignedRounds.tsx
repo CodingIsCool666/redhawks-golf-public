@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ChevronRight, Check } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
@@ -15,6 +15,7 @@ import type { OfficialRound } from "../../domain/golf/round";
 import { DraftRepositoryError } from "../../infrastructure/local/roundDrafts";
 import type { PracticeDrafts } from "./practiceDrafts";
 import { officialRoundKey, practiceDraftKey } from "./practiceQueryKeys";
+import { RoundScore } from "./RoundScore";
 import { GolfDate, ScorecardSummary } from "./ScorecardSummary";
 
 const roundTypes = { tournament: "Tournament", qualifier: "Qualifier" };
@@ -82,23 +83,29 @@ export function AssignedRounds({
         <ul className="practice-list saved-round-list">
           {rows.map((slot) => (
             <li key={slot.id}>
-              <Link
-                className="draft-row official-history-row"
-                to={"/player/rounds/" + slot.id}
-              >
+              <Link className="draft-row" to={"/player/rounds/" + slot.id}>
                 <div>
                   <strong>{slot.courseSnapshot.courseName}</strong>
                   <span>
-                    {roundTypes[slot.kind]} · {slot.courseSnapshot.length} holes
-                    · <GolfDate value={slot.playedOn} />
+                    <GolfDate value={slot.playedOn} /> ·{" "}
+                    {slot.courseSnapshot.length} holes
+                  </span>
+                  <span>
+                    {roundTypes[slot.kind]} ·{" "}
+                    {outcomeLabels[slot.result.outcome]}
                   </span>
                 </div>
-                <span className="official-history-status">
-                  {slot.result.grossScore !== null &&
-                    `${slot.result.grossScore} · `}
-                  {outcomeLabels[slot.result.outcome]}{" "}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </span>
+                {slot.result.grossScore !== null && (
+                  <RoundScore
+                    gross={slot.result.grossScore}
+                    par={slot.courseSnapshot.parTotal}
+                  />
+                )}
+                <ChevronRight
+                  className="row-chevron"
+                  size={18}
+                  aria-hidden="true"
+                />
               </Link>
             </li>
           ))}

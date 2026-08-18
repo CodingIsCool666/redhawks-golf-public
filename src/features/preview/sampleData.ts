@@ -119,8 +119,3 @@ const shortDate = new Intl.DateTimeFormat("en-US", {
 export function formatSampleDate(playedOn: string) {
   return shortDate.format(new Date(playedOn + "T12:00:00Z"));
 }
-
-export function formatToPar(difference: number) {
-  if (difference === 0) return "E";
-  return difference > 0 ? "+" + difference : String(difference);
-}
