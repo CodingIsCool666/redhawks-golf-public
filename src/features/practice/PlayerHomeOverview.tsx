@@ -17,6 +17,7 @@ import {
 } from "../drills/playerDrillWorkspace";
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { HomePracticeCard } from "./HomePracticeCard";
+import { HomePracticeStats } from "./HomePracticeStats";
 import { usePracticeHistory } from "./PracticeHistory";
 import { RoundScore } from "./RoundScore";
 import { GolfDate } from "./ScorecardSummary";
@@ -210,7 +211,10 @@ function HomeRecentPractice({
   practice,
 }: Omit<SeasonContext, "timeZone"> & { practice: PracticeRepository }) {
   const history = usePracticeHistory(uid, seasonId, practice);
-  const recent = (history.data?.pages[0]?.records ?? []).slice(0, 3);
+  const pages = history.data?.pages ?? [];
+  const loaded = pages.flatMap((page) => page.records);
+  const recent = loaded.slice(0, 3);
+  const invalid = pages.some((page) => page.invalidCount > 0);
   return (
     <section
       className="home-card home-recent"
@@ -241,14 +245,15 @@ function HomeRecentPractice({
           </button>
         </p>
       )}
-      {!!history.data?.pages[0]?.invalidCount && (
+      {invalid && (
         <p className="entry-hint" role="alert">
           Some practice scores need review.
         </p>
       )}
       {history.isSuccess &&
         recent.length === 0 &&
-        history.data.pages[0]?.invalidCount === 0 && (
+        !invalid &&
+        !history.hasNextPage && (
           <p className="entry-hint">
             Your saved practice scores will appear here.
           </p>
@@ -273,6 +278,13 @@ function HomeRecentPractice({
             </li>
           ))}
         </ul>
+      )}
+      {history.isSuccess && (
+        <HomePracticeStats
+          rounds={loaded}
+          seasonId={seasonId}
+          partial={invalid || history.hasNextPage}
+        />
       )}
     </section>
   );
@@ -307,13 +319,20 @@ function HomeTournamentScoring({
   });
   const needsReview =
     history.invalidCount > 0 || history.details.unavailable > 0;
+  const empty =
+    history.isReady &&
+    !needsReview &&
+    !history.hasNextPage &&
+    metrics.roundCount === 0;
   return (
     <section aria-labelledby="home-tournament-title">
       <header className="home-card-header">
         <h2 id="home-tournament-title">18-hole tournaments</h2>
-        <Link className="text-link" to="/player/stats">
-          My stats <ChevronRight size={16} aria-hidden="true" />
-        </Link>
+        {!empty && (
+          <Link className="text-link" to="/player/stats">
+            My stats <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        )}
       </header>
       {history.isPending && (
         <p className="entry-hint" role="status">

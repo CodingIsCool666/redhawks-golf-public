@@ -215,6 +215,105 @@
   overflow-wrap: anywhere;
 }
 
+.home-practice-stats {
+  container-type: inline-size;
+  margin-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 15px;
+}
+
+.home-practice-stats header,
+.home-stats-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.home-practice-stats header {
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.home-practice-stats h3 {
+  font-size: 1rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.home-practice-stats header span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.home-stats-row {
+  position: relative;
+  min-height: 48px;
+  padding-block: 2px;
+}
+
+.home-stats-row a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.91rem;
+  font-weight: 700;
+}
+
+.home-stats-row a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.home-stats-row + .home-stats-row {
+  border-block-start: 1px solid var(--line);
+}
+
+.home-stats-row svg {
+  flex: none;
+  color: var(--brand);
+}
+
+.home-stats-scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(0px, 2cqi, 10px);
+  margin-inline-start: auto;
+  font-size: 1rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.home-stats-scores > span {
+  min-width: 1.9em;
+  padding: 4px 3px;
+  text-align: center;
+}
+
+.home-stats-scores > span:last-child {
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  font-weight: 780;
+}
+
+@container (width < 19rem) {
+  .home-stats-row svg {
+    margin-inline-start: auto;
+  }
+
+  .home-stats-scores {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: start;
+    gap: 0;
+  }
+}
+
 .home-tournament-average strong {
   color: var(--brand);
   font-size: clamp(1.4rem, 3vw, 1.9rem);
@@ -252,6 +351,7 @@
 
 @media (hover: hover) {
   .home-score-list a:hover,
+  .home-stats-row a:hover,
   .home-next-round:hover {
     color: var(--brand);
   }

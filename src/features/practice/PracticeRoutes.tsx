@@ -71,7 +71,8 @@ export function PracticeRoutes({
     queryFn: () => identity.getTeamContext(),
     enabled: !localOnly,
   });
-  const { pathname, key: routeKey } = useLocation();
+  const { pathname, key: routeKey, state } = useLocation();
+  const practiceLength = requestedPracticeLength(state);
   const teamView = pathname.startsWith(playerPracticePath + "/")
     ? playerPracticePath
     : pathname;
@@ -256,6 +257,9 @@ export function PracticeRoutes({
               </header>
               {active && (
                 <RoundStats
+                  key={practiceLength ?? "tournament"}
+                  initialKind={practiceLength ? "practice" : "tournament"}
+                  initialLength={practiceLength ?? 18}
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}
@@ -408,6 +412,13 @@ export function PracticeRoutes({
       </Routes>
     </>
   );
+}
+
+function requestedPracticeLength(state: unknown) {
+  if (!state || typeof state !== "object" || !("practiceLength" in state))
+    return null;
+  const length = state.practiceLength;
+  return length === 9 || length === 18 ? length : null;
 }
 
 function LogRoundLink({ secondary = false }: { secondary?: boolean }) {

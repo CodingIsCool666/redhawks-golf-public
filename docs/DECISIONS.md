@@ -286,5 +286,9 @@ The owner asked for the photographed Home and skill browser in the reference, wi
 
 Practice shares its first page of active drills with the library to show accurate choices without reading every protocol. Only loaded, validated drills contribute to skill counts. The category in the URL selects a display filter and grants no access. The separate sample remains fictional. This change needs no migration, new service or Rules change. [Design review](DESIGN_REFERENCE.md) · [Read budget](quota-profile.md)
 
+### Practice scores on Home, 2026-12-12
+
+Players often remember only their total. A nine-hole practice round should lead directly to a nine-hole practice comparison, even before the first tournament. Use a short row of totals from the current player's loaded history for each length. Keep the chart in Stats. The navigation state accepts only a numeric 9 or 18 as a practice preference. It carries no account, scores or season. The destination still obtains the player and season from the signed-in workspace. The standard Stats tab retains its tournament default. This changes presentation only and adds no Home read, persistence, migration or permission.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

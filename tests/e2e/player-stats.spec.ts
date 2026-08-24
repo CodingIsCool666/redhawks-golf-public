@@ -146,6 +146,59 @@ test("player stats filter every measure and expose chart values in a table", asy
   ).toBeLessThanOrEqual(206);
 });
 
+test("Home keeps 9 and 18 hole practice scores separate and opens the matching stats", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await openPlayerStats(page);
+  const tabs = page.getByRole("navigation", { name: "Player workspace" });
+  const home = tabs.getByRole("link", { name: "Home", exact: true });
+  const kind = page.getByRole("combobox", { name: "Round type" });
+  await expect(kind).toHaveValue("tournament");
+  await home.click();
+  const practice = page.getByRole("region", {
+    name: "Practice stats",
+    exact: true,
+  });
+  const nine = practice.getByRole("link", { name: /^9 holes/ });
+  const eighteen = practice.getByRole("link", { name: /^18 holes/ });
+  await expect(nine).toHaveAccessibleName("9 holes · View practice stats");
+  await expect(nine).toHaveAccessibleDescription(/Nov 29, 2026 · 39 strokes/);
+  await expect(practice.locator("time")).toHaveCount(6);
+  await expect(eighteen).toHaveAccessibleDescription(
+    /80 strokes.*78 strokes.*76 strokes.*79 strokes.*Latest score, Nov 29, 2026 · 75 strokes/,
+  );
+  await practice.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("home-practice-stats.png"),
+  });
+  for (const [link, length, average] of [
+    [nine, 9, "39.0"],
+    [eighteen, 18, "81.7"],
+  ] as const) {
+    await link.focus();
+    await link.press("Enter");
+    await expect(kind).toHaveValue("practice");
+    await expect(
+      page.getByRole("button", { name: length + " holes", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByLabel("Scoring summary").getByText(average, { exact: true }),
+    ).toBeVisible();
+    await home.click();
+  }
+  await tabs.getByRole("link", { name: "Stats", exact: true }).click();
+  await expect(kind).toHaveValue("tournament");
+  await expect(
+    page.getByRole("button", { name: "18 holes", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await home.click();
+  await expect(practice).toBeVisible();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(practice).toHaveCount(0);
+});
+
 test("switching player tabs restores the heading and the primary action", async ({
   page,
 }) => {
