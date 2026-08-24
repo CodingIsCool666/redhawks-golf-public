@@ -160,6 +160,24 @@ test("E12 rolls over the active season and keeps the archived score read-only", 
       player.getByText("No practice rounds saved this season."),
     ).toBeVisible();
     await expect(player.locator(`a[href="${archivedRound}"]`)).toHaveCount(0);
+    await player
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Home", exact: true })
+      .click();
+    const recent = player.getByRole("region", {
+      name: "Recent practice scores",
+    });
+    await expect(
+      recent.getByText("Your saved practice scores will appear here."),
+    ).toBeVisible();
+    await expect(recent.getByRole("listitem")).toHaveCount(0);
+    await recent.getByRole("link", { name: "View practice stats" }).click();
+    await expect(
+      player.getByRole("combobox", { name: "Round type" }),
+    ).toHaveValue("practice");
+    await expect(
+      player.getByText("No 18-hole rounds in this view."),
+    ).toBeVisible();
     await player.goto(archivedRound);
     await expect(
       player.getByText("Saved to the team", { exact: true }),

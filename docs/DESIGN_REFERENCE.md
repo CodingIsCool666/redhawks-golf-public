@@ -32,7 +32,9 @@ The reference uses teal for navigation and lime for the most important action. R
 
 The reference dedicates most of its first screen to the team photo and action. Our players also need to log a total quickly. The header keeps Log a round visible and the photo carries the assignment and due date. The full title stays on the assignment card in Practice. The next round shows the course and hole count next to a calendar countdown. Unsent drafts take priority over the photo.
 
-The five player tabs are Home, Practice, Rounds, Stats and Team. The account controls stay in the header. Stats puts the coach’s three short-game measures close to scoring. The Team view uses only authorized publications. A screen change normally resets scroll and moves focus to the main content. A page can focus its own heading or return the coach to the selected player instead. Editing a search keeps focus in the field.
+The reference uses the second screen of Home for a compact table of results. Redhawks uses this space for the player's own scores. Course rows open the original cards. The rows below them show how the last few nine-hole or 18-hole totals compare, with the newest at the right in team red. Tapping anywhere on a row opens that length in practice Stats. This works even if a player only recorded a total and has no tournament results.
+
+The five player tabs are Home, Practice, Rounds, Stats and Team. The account controls stay in the header. Stats puts the coach’s three short-game measures close to scoring. The Team view uses only authorized publications. A screen change normally resets scroll and moves focus to the main content. A page can focus its own heading or return the coach to the selected player instead. Editing a filter keeps focus in the field.
 
 Redhawks serves [DM Sans](https://fonts.google.com/specimen/DM+Sans) and the [font license](../public/dm-sans-license.txt) locally. The installed app caches the typeface and all eight real photographs. The team mark comes from the owner. The stock photos illustrate golf activities without using student photos.
 
