@@ -252,6 +252,71 @@
   border-bottom: 0;
 }
 
+.round-history-filters {
+  margin-top: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.round-history-heading,
+.round-history-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1px 12px;
+}
+
+.round-history-toggle {
+  flex: 1 1 10rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  gap: 10px;
+  padding-block: 8px;
+  font-size: 0.91rem;
+  color: var(--muted);
+  text-align: left;
+  border-radius: 6px;
+}
+
+.round-history-toggle strong {
+  color: var(--ink);
+}
+
+.round-history-toggle[aria-expanded="true"] {
+  flex: 0 1 auto;
+}
+
+.round-history-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.round-history-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 12px;
+  padding-block: 4px 14px;
+}
+
+.round-history-options .scoring-kind {
+  min-width: 0;
+}
+
+.round-history-filters .text-link {
+  min-height: 44px;
+}
+
+.round-history-filters .entry-hint {
+  padding-bottom: 12px;
+}
+
+.round-history-filters + .practice-drafts {
+  padding-block-start: 16px;
+}
+
 @media (max-width: 520px) {
   .rounds-heading .button {
     width: 100%;

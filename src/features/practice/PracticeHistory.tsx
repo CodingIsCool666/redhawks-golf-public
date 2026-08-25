@@ -31,10 +31,12 @@ export function PracticeHistory({
   uid,
   seasonId,
   rounds,
+  search,
 }: {
   uid: string;
   seasonId: string;
   rounds: PracticeRepository;
+  search: string;
 }) {
   const history = usePracticeHistory(uid, seasonId, rounds);
   const played = history.data?.pages.flatMap((page) => page.records) ?? [];
@@ -65,14 +67,20 @@ export function PracticeHistory({
           before appearing here.
         </p>
       )}
-      {history.isSuccess && played.length === 0 && malformed === 0 && (
-        <p className="entry-hint">No practice rounds saved this season.</p>
-      )}
+      {history.isSuccess &&
+        played.length === 0 &&
+        malformed === 0 &&
+        !history.hasNextPage && (
+          <p className="entry-hint">No practice rounds saved this season.</p>
+        )}
       {played.length > 0 && (
         <ul className="practice-list saved-round-list">
           {played.map((round) => (
             <li key={round.id}>
-              <Link to={"/player/rounds/" + round.id} className="draft-row">
+              <Link
+                to={"/player/rounds/" + round.id + search}
+                className="draft-row"
+              >
                 <div>
                   <strong>{round.courseSnapshot.courseName}</strong>
                   <span>

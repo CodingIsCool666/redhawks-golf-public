@@ -34,6 +34,8 @@ Opening player Practice now requests the first page of up to 25 active drills fo
 
 On Coach Performance, the upcoming card reads one date-ordered page of up to 25 round setups plus the parent events it checks before finding an open round. The coach requests another page if the first contains no eligible round. The results card groups the score slots and event metadata already loaded by the comparison. Include the schedule reads in the pilot profile alongside the player previews.
 
+The practice score rows on Home reuse the loaded history. Opening the Rounds filters or following an archive link requests the team calendar in 25-document pages. The default Rounds visit skips this calendar query. Each selected history uses an owner-scoped page of up to 25 records per list. All types uses both lists. A single type requests only its matching list. Measure season changes, stale refreshes and pagination separately in the pilot.
+
 ## Storage and indexes
 
 The fixture estimates to 4.37 MiB of documents and 14.78 MiB of index entries. The `rounds.result` exemption accounts for about 5.37 MiB of index savings on this fixture. The estimate sums Firestore name, field, document and index sizes from the fixture with the checked-in exemptions. It covers the seeded season records. [Firestore storage calculations](https://firebase.google.com/docs/firestore/storage-size)
@@ -48,6 +50,10 @@ Short-game measurements remain in the exempt `rounds.detail` field. A fully popu
 
 ## Cache and install payload
 
-The build contained 46 same-origin precache entries. The static shell and worker totaled about 2.0 MB uncompressed and 0.65 MB with text assets gzip-compressed. Firebase and the chart chunk accounted for roughly 0.30 MB of the compressed estimate. The service worker caches the static shell and route assets, and the browser tests verified the same-origin boundary. The only persistent golf records in the browser are the current account’s local drafts. Firestore and authorized query caches live in memory. Standalone Auth retains its session separately. Membership and pending-request watches operate on the signed-in user’s own paths.
+The December 7 build contained 46 same-origin precache entries. The static shell and worker totaled about 2.0 MB uncompressed and 0.65 MB with text assets gzip-compressed. Firebase and the chart chunk accounted for roughly 0.30 MB of the compressed estimate.
+
+On December 12, the local hosted build with fictional configuration listed 74 entries across 70 distinct paths. The three app icons and the manifest appeared twice. Counting each file once and including both worker scripts gives 2,358,876 bytes on disk. Compressing HTML, JavaScript, CSS and the manifest individually with gzip gives an estimated 903,714 bytes in total, including 189,848 bytes for eight photographs and 36,932 bytes for the font. Measure actual transfer and cache reuse on the approved HTTPS origin before the pilot.
+
+The service worker caches the static shell and route assets, and the browser tests verified the same-origin boundary. The only persistent golf records in the browser are the current account’s local drafts. Firestore and authorized query caches live in memory. Standalone Auth retains its session separately. Membership and pending-request watches operate on the signed-in user’s own paths.
 
 Fixture code and raw measurements from this run are in the working checkout’s ignored `.artifacts/m8-quota/` directory. The fixture uses `tests/fixtures/golf.ts` and the regular repositories. Start the profile against a clean loopback emulator under the synthetic project ID and measure the same operations through those adapters when revisiting this estimate.

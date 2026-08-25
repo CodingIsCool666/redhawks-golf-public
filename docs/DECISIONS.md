@@ -290,5 +290,9 @@ Practice shares its first page of active drills with the library to show accurat
 
 Players often remember only their total. A nine-hole practice round should lead directly to a nine-hole practice comparison, even before the first tournament. Use a short row of totals from the current player's loaded history for each length. Keep the chart in Stats. The navigation state accepts only a numeric 9 or 18 as a practice preference. It carries no account, scores or season. The destination still obtains the player and season from the signed-in workspace. The standard Stats tab retains its tournament default. This changes presentation only and adds no Home read, persistence, migration or permission.
 
+### Player round history on 2026-12-12
+
+Keep drafts and new round entry independent of the history filters. Players can use the existing team calendar to look up their own earlier rounds while their membership is active. An archive must appear in that calendar before either score list can request it. A selection only changes the read scope. Edits and new rounds use the active season from the team context. A scorecard link carries the type and season back to Rounds. The player identifier always comes from the session. No Rules, index or migration change is needed. G11 still requires a school decision for graduates and transfers.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

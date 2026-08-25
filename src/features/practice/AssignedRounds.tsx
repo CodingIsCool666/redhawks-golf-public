@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Check } from "lucide-react";
+import { ChevronRight, Check } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
@@ -16,6 +16,7 @@ import { DraftRepositoryError } from "../../infrastructure/local/roundDrafts";
 import type { PracticeDrafts } from "./practiceDrafts";
 import { officialRoundKey, practiceDraftKey } from "./practiceQueryKeys";
 import { RoundScore } from "./RoundScore";
+import { RoundHistoryLink } from "./RoundHistoryLink";
 import { GolfDate, ScorecardSummary } from "./ScorecardSummary";
 
 const roundTypes = { tournament: "Tournament", qualifier: "Qualifier" };
@@ -32,15 +33,21 @@ export function AssignedRounds({
   uid,
   seasonId,
   official,
+  kind,
+  search,
 }: {
   uid: string;
   seasonId: string;
   official: OfficialRoundRepository;
+  kind: OfficialRound["kind"] | "all";
+  search: string;
 }) {
   const slots = useInfiniteQuery({
-    queryKey: [...officialRoundKey(uid), "history", seasonId],
+    queryKey: [...officialRoundKey(uid), "history", seasonId, kind],
     queryFn: ({ pageParam }) =>
-      official.listPlayerSlots(uid, seasonId, pageParam),
+      kind === "all"
+        ? official.listPlayerSlots(uid, seasonId, pageParam)
+        : official.listOfficialRounds(seasonId, kind, uid, pageParam),
     initialPageParam: null as PracticeCursor | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
@@ -76,14 +83,19 @@ export function AssignedRounds({
       )}
       {slots.isSuccess && !invalid && !rows.length && !slots.hasNextPage && (
         <p className="entry-hint">
-          Your coach hasn’t assigned any rounds this season.
+          {kind === "all"
+            ? "Your coach hasn’t assigned any rounds this season."
+            : "No " + kind + " rounds assigned this season."}
         </p>
       )}
       {rows.length > 0 && (
         <ul className="practice-list saved-round-list">
           {rows.map((slot) => (
             <li key={slot.id}>
-              <Link className="draft-row" to={"/player/rounds/" + slot.id}>
+              <Link
+                className="draft-row"
+                to={"/player/rounds/" + slot.id + search}
+              >
                 <div>
                   <strong>{slot.courseSnapshot.courseName}</strong>
                   <span>
@@ -224,9 +236,7 @@ export function AssignedScorecard({
 
   return (
     <section className="entry-shell" aria-labelledby="assigned-scorecard-title">
-      <Link className="entry-back" to="/player/rounds">
-        <ArrowLeft size={17} aria-hidden="true" /> Rounds
-      </Link>
+      <RoundHistoryLink />
       <header className="entry-heading">
         <p className="practice-overline">
           {roundTypes[slot.kind]} · Round {slot.eventSequence}
