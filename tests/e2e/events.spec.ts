@@ -278,6 +278,27 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await expect(own).not.toHaveAccessibleName(/strokes/);
   expect(upcomingPath).not.toBeNull();
   expect(await own.getAttribute("href")).toBe(upcomingPath);
+  const filterRounds = page.getByRole("button", { name: /Filter rounds/ });
+  await filterRounds.click();
+  const roundType = page.getByRole("combobox", { name: "Round type" });
+  await roundType.selectOption("practice");
+  await expect(assigned).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Saved rounds" }),
+  ).toBeVisible();
+  await roundType.selectOption("qualifier");
+  await expect(page.getByRole("region", { name: "Saved rounds" })).toHaveCount(
+    0,
+  );
+  await expect(assigned).toBeVisible();
+  await expect(assigned.getByText(/Loading assigned rounds/)).toHaveCount(0);
+  await expect(assigned.getByRole("alert")).toHaveCount(0);
+  await expect(own).toHaveCount(0);
+  await roundType.selectOption("tournament");
+  await expect(own).toBeVisible();
+  await expect(own).toHaveAttribute("href", upcomingPath + "?type=tournament");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect.poll(() => own.getAttribute("href")).toBe(upcomingPath);
   await own.click();
   const result = page.getByRole("region", { name: "Official result" });
   await expect(result.getByText("Awaiting coach result")).toBeVisible();

@@ -36,6 +36,8 @@ The reference uses the second screen of Home for a compact table of results. Red
 
 The five player tabs are Home, Practice, Rounds, Stats and Team. The account controls stay in the header. Stats puts the coach’s three short-game measures close to scoring. The Team view uses only authorized publications. A screen change normally resets scroll and moves focus to the main content. A page can focus its own heading or return the coach to the selected player instead. Editing a filter keeps focus in the field.
 
+On Rounds, a single line between the drafts and the saved lists shows the round type and season. Open it to narrow the list. The two controls stack on narrow phones. Long season names can wrap when the controls are closed. A past scorecard takes the player back to the same list. An unsent draft stays above the filters even when the player is looking through earlier tournaments.
+
 Redhawks serves [DM Sans](https://fonts.google.com/specimen/DM+Sans) and the [font license](../public/dm-sans-license.txt) locally. The installed app caches the typeface and all eight real photographs. The team mark comes from the owner. The stock photos illustrate golf activities without using student photos.
 
 ## Practice library direction

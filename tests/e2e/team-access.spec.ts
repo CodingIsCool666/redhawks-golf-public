@@ -738,6 +738,25 @@ test("coach approval permits practice logging and revocation closes access", asy
       page.getByRole("spinbutton", { name: "Total strokes" }),
     ).toHaveValue("44");
 
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Rounds", exact: true })
+      .click();
+    await page.getByRole("button", { name: /Filter rounds/ }).click();
+    const historyType = page.getByRole("combobox", { name: "Round type" });
+    await historyType.selectOption("tournament");
+    await expect(historyType).toHaveValue("tournament");
+    await expect(
+      page.getByRole("region", { name: "Saved rounds" }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("region", { name: "In progress" })
+      .getByRole("link", { name: /Cypress Ridge/ })
+      .click();
+    await expect(
+      page.getByRole("spinbutton", { name: "Total strokes" }),
+    ).toHaveValue("44");
+
     await page.goto("/coach/members");
     await expect(
       page.getByRole("heading", { name: "Coach access required" }),

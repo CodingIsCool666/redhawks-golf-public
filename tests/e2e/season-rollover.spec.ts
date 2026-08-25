@@ -178,6 +178,41 @@ test("E12 rolls over the active season and keeps the archived score read-only", 
     await expect(
       player.getByText("No 18-hole rounds in this view."),
     ).toBeVisible();
+    await player
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Rounds" })
+      .click();
+    const filters = player.getByRole("button", { name: /Filter rounds/ });
+    await filters.click();
+    const season = player.getByRole("combobox", {
+      name: "Season",
+      exact: true,
+    });
+    const kind = player.getByRole("combobox", { name: "Round type" });
+    await season.selectOption(previousSeason);
+    await kind.selectOption("practice");
+    await expect(player.getByText(/Read-only season/)).toBeVisible();
+    await expect(
+      player.getByRole("region", { name: "Assigned rounds" }),
+    ).toHaveCount(0);
+    await expect(season).toHaveValue(previousSeason);
+    await player.locator(`a[href^="${archivedRound}?"]`).click();
+    await expect(
+      player.getByText("Saved to the team", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      player.getByRole("button", { name: "Edit score" }),
+    ).toHaveCount(0);
+    await player.locator(".entry-back").click();
+    await expect(filters).toContainText("Fall 2026");
+    await expect(filters).toContainText("Practice");
+    await filters.click();
+    await player.getByRole("button", { name: "Reset filters" }).click();
+    await expect(filters).toBeFocused();
+    await expect(filters).toContainText(seasonName);
+    await expect(
+      player.getByText("No practice rounds saved this season."),
+    ).toBeVisible();
     await player.goto(archivedRound);
     await expect(
       player.getByText("Saved to the team", { exact: true }),

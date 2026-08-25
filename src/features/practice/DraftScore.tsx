@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDraftUpdateGuard } from "../../app/draftUpdateGuard";
-import { ArrowLeft, Check, ChevronDown, HardDrive } from "lucide-react";
+import { Check, ChevronDown, HardDrive } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { RoundHistoryLink } from "./RoundHistoryLink";
 import type {
   OfficialRoundRepository,
   PracticeRepository,
@@ -144,9 +145,7 @@ export function DraftScore({
             >
               Try again
             </button>
-            <Link className="entry-back" to="/player/rounds">
-              <ArrowLeft size={17} aria-hidden="true" /> Back to rounds
-            </Link>
+            <RoundHistoryLink label="Back to rounds" />
           </section>
         );
       }
@@ -208,9 +207,7 @@ export function DraftScore({
             Check your connection or return to your rounds.
           </p>
         )}
-        <Link className="entry-back" to="/player/rounds">
-          <ArrowLeft size={17} aria-hidden="true" /> Back to rounds
-        </Link>
+        <RoundHistoryLink label="Back to rounds" />
       </section>
     );
   }
@@ -284,9 +281,7 @@ function RoundHeading({
 }) {
   return (
     <>
-      <Link className="entry-back" to="/player/rounds">
-        <ArrowLeft size={17} aria-hidden="true" /> Rounds
-      </Link>
+      <RoundHistoryLink />
       <header className="entry-heading">
         <p className="practice-overline">
           {kind === "practice"

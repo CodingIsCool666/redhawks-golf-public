@@ -17,10 +17,9 @@ import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { localGolfDate } from "../../domain/golf/values";
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
-import { AssignedRounds } from "./AssignedRounds";
 import { DraftScore } from "./DraftScore";
 import { PlayerHomeOverview } from "./PlayerHomeOverview";
-import { PracticeHistory } from "./PracticeHistory";
+import { PlayerRoundHistory } from "./PlayerRoundHistory";
 import { RoundStats } from "./RoundStats";
 import { RoundSetup } from "./RoundSetup";
 import { GolfDate } from "./ScorecardSummary";
@@ -225,19 +224,34 @@ export function PracticeRoutes({
                 {active && <LogRoundLink />}
               </header>
               <DraftList uid={uid} drafts={drafts} />
-              {active && (
-                <>
-                  <AssignedRounds
-                    uid={uid}
-                    seasonId={active.seasonId}
-                    official={official}
-                  />
-                  <PracticeHistory
-                    uid={uid}
-                    seasonId={active.seasonId}
-                    rounds={practice}
-                  />
-                </>
+              {!localOnly && access.isPending && (
+                <p role="status">Checking the active season…</p>
+              )}
+              {!localOnly && access.isError && (
+                <p role="alert">
+                  The active season couldn’t be checked.{" "}
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => void refreshTeam()}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!localOnly && access.isSuccess && !active && (
+                <p className="practice-empty">
+                  Rounds appear when your coach starts a season.
+                </p>
+              )}
+              {active && !access.isError && (
+                <PlayerRoundHistory
+                  uid={uid}
+                  active={{ id: active.seasonId, season: active.season }}
+                  identity={identity}
+                  official={official}
+                  practice={practice}
+                />
               )}
             </>
           }
