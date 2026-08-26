@@ -4,12 +4,14 @@ Use this guide with fictional accounts for rehearsal. Before sharing it with the
 
 ## Coach quick start
 
-1. **Approve a player.** In **Team access**, open **Join requests**. Match the request to your roster and approve it. Ask the player to check that Home opens.
-2. **Compare players and choose entrants.** In **Performance**, compare the same round type and number of holes. Check how many rounds and players contributed. Add any missing tee in **Course library**, then create the event in **Events**. Add its date and tee, then open **Round entries**. Select your entrants and check the round setup. Choose **Review selection**, **Confirm and lock**, and **Create missing slots**.
-3. **Confirm scores after play.** Use **Results to confirm** on Performance or open the round from Events. Enter the posted outcome and score for each player you can confirm. Select **Review results**, check the entries against the posted sheet, then confirm. Leave pending outcomes blank. Open **Result history** to correct a confirmed score. If you see **Correction saved** but the new score fails to load, choose **Load saved correction**. This checks the saved score without submitting it again.
-4. **Assign practice.** In **Practice**, open a drill and select **Assign drill**. Choose players, set a target and the number of sessions, and publish. Open **Assignments** to review completion, scores and target hits.
-5. **Review and share standings.** In **Performance → Ranking preview**, calculate the coach-approved policy. Check the sample sizes, ties and selected audience before confirming publication. After a correction, recalculate and review the standings before publishing a new version.
-6. **Export a season.** In **Settings → Export data**, choose the season and format, then select **Prepare download**. Save the file in the approved school location. Use **Manage seasons** to review rollover when the team is ready.
+1. **Approve a player.** In **Team access**, match the name under **Join requests** to your roster. Approve the request and ask the player to check that Home opens.
+2. **Assign practice.** In **Practice**, open a drill and choose **Assign drill**. Select players, set the required sessions, target and dates, then choose **Publish assignment**. Open the drill under **Assignments** to compare **On time**, **Late** and **Target met**. Select **Dates** to check individual results.
+3. **Choose entrants.** In **Performance**, compare the same round type and number of holes. Check the sample sizes. Add missing tees in **Course library**. In **Events**, create the event and add the date and tee. In **Round entries**, choose the players. Select **Review selection**, check the setup, then choose **Confirm and lock** and **Create missing slots**.
+4. **Confirm scores.** Open **Results to confirm** in Performance or the round in Events. Enter posted outcomes and scores after play. Leave pending results blank. Choose **Review results**, check the posted sheet and confirm. To correct a score, open **Result history**. If **Correction saved** appears but the score fails to load, choose **Load saved correction**.
+5. **Review standings.** In **Performance → Ranking preview**, use the approved policy and select **Calculate preview**. Check ties and sample sizes. If prompted, review missing results and ratings and tick the box. Select **Review publication** and verify the audience before **Confirm publication**. Recalculate after a correction.
+6. **Export a season.** In **Settings → Export data**, choose the season and format. Select **Prepare download**. Check the record count and any skipped records, then choose **Download CSV** or **Download JSON**. Save the file in the approved school location. Use **Manage seasons** for rollover.
+
+**Practice example.** A player finishes two sessions on time with 25 and 23 strokes. With a target of 24 strokes or fewer, both sessions count toward completion and one meets the target. This is a fictional example for rehearsal.
 
 ## Player setup on iPhone
 
