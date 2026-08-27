@@ -513,6 +513,34 @@
 
 .player-drill-heading {
   align-items: end;
+  border-block-end: 0;
+  padding-block-end: 16px;
+}
+
+.library-session-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.library-session-actions :is(.button, .text-link) {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .library-session-actions {
+    width: 100%;
+  }
+
+  .library-session-actions > *,
+  .player-drill-heading > .button {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .player-practice-notice {
@@ -530,18 +558,43 @@
   margin-top: 16px;
 }
 
-.player-drill-protocol {
-  padding: 18px 0;
-  margin-top: 14px;
-  border-top: 1px solid var(--line);
+.player-drill-guide summary h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: 1.06rem;
+  letter-spacing: -0.02em;
 }
 
-.player-drill-protocol h2 {
-  margin-bottom: 12px;
+.player-drill-guide summary svg {
+  flex: none;
+}
+
+@media (min-width: 850px) {
+  .player-drill-guide:has(.drill-progress) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px;
+  }
+
+  .player-drill-guide:has(.drill-progress) .assignment-protocol {
+    padding: 20px 24px;
+    border-radius: 12px;
+  }
+
+  .player-drill-guide:has(.drill-progress) summary {
+    padding-block: 0;
+  }
+
+  .player-drill-guide:has(.drill-progress) .drill-instructions {
+    padding-block: 12px 4px;
+  }
 }
 
 .player-session-editor {
-  margin-top: 18px;
   padding: clamp(15px, 3vw, 24px);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -549,7 +602,21 @@
 }
 
 .player-session-editor h2 {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
+}
+
+.session-credit {
+  margin-bottom: 14px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.session-credit:not(.drill-late) {
+  color: var(--muted);
+}
+
+.session-assignment-link {
+  margin-top: 4px;
 }
 
 .player-session-editor fieldset {
@@ -678,8 +745,22 @@
   .player-session-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .workspace-subnav.player-navigation {
-    gap: 4px;
+@media (max-width: 299px) {
+  /* Reserve the full column for the browser's date picker at high zoom. */
+  .player-session-editor {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .player-session-fields input[type="date"] {
+    padding-inline: 4px;
+  }
+
+  .assignment-facts.player-drill-facts {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

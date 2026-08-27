@@ -10,8 +10,9 @@ import {
 } from "react-router-dom";
 import { DrillDirectory, PracticeSkills } from "../drills/DrillDirectory";
 import { libraryReturnPath } from "../drills/playerDrillPaths";
-import { DrillInstructions } from "../drills/DrillInstructions";
 import {
+  LibraryActions,
+  PlayerDrillGuide,
   PracticeAssignmentCard,
   PracticeBrowse,
 } from "../drills/PlayerPracticePresentation";
@@ -118,6 +119,7 @@ function SampleDrill({ assigned = false }: { assigned?: boolean }) {
     : libraryReturnPath(sampleLibraryPath, params);
   const backLabel = assigned ? "Assignments" : "Drill library";
   const drill = sampleDrills.find((entry) => entry.id === id);
+  const hasAssignment = drill?.id === sampleAssignment.protocol.id;
   if (!drill || (assigned && drill.id !== sampleAssignment.protocol.id)) {
     return (
       <MissingPage
@@ -135,11 +137,32 @@ function SampleDrill({ assigned = false }: { assigned?: boolean }) {
       </Link>
       <PageHeading
         title={drill.title}
-        context={drillCategoryLabels[drill.category]}
+        context={
+          assigned
+            ? "Coach assignment · " + drillCategoryLabels[drill.category]
+            : drillCategoryLabels[drill.category]
+        }
         action={
-          <Link className="button button-primary" to="/login">
-            Sign in to log a session
-          </Link>
+          assigned ? (
+            <Link className="button button-primary" to="/login">
+              Sign in to log a session
+            </Link>
+          ) : (
+            <LibraryActions
+              assignmentPath={hasAssignment ? sampleAssignmentPath : null}
+            >
+              <Link
+                className={
+                  hasAssignment
+                    ? "button button-secondary"
+                    : "button button-primary"
+                }
+                to="/login"
+              >
+                Sign in for voluntary practice
+              </Link>
+            </LibraryActions>
+          )
         }
       />
       <dl className="assignment-facts player-drill-facts">
@@ -176,13 +199,7 @@ function SampleDrill({ assigned = false }: { assigned?: boolean }) {
           )
         )}
       </dl>
-      <section
-        className="player-drill-protocol"
-        aria-labelledby="sample-protocol-title"
-      >
-        <h2 id="sample-protocol-title">Drill protocol</h2>
-        <DrillInstructions protocol={drill} />
-      </section>
+      <PlayerDrillGuide protocol={drill} />
     </>
   );
 }
@@ -199,7 +216,8 @@ function SampleSessions() {
                 <small>
                   <time dateTime={session.playedOn}>
                     {formatSampleDate(session.playedOn)}
-                  </time>
+                  </time>{" "}
+                  · Assigned
                 </small>
               </span>
               <span className="player-practice-row-score">
@@ -235,7 +253,7 @@ function SampleSession() {
       </Link>
       <PageHeading
         title={sampleAssignment.title}
-        context={formatSampleDate(session.playedOn)}
+        context={"Coach assignment · " + formatSampleDate(session.playedOn)}
       />
       <dl className="assignment-facts player-drill-facts">
         <div>

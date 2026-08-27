@@ -143,6 +143,17 @@ test("the sample connects coach assignments, drill search, and saved sessions", 
   await tabs.getByRole("link", { name: "Assignments" }).click();
   await skills.getByRole("link", { name: "Short game 2 drills" }).click();
   await expect(search).toHaveValue("Short game");
+  await page
+    .getByRole("link", { name: "Up-and-down test", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Sign in for voluntary practice" }),
+  ).toHaveAttribute("href", "/login");
+  await page.getByRole("link", { name: "Open assignment" }).click();
+  await expect(page.getByText("2 of 3", { exact: true })).toBeVisible();
+  await page.goBack();
+  await page.getByRole("link", { name: "Drill library", exact: true }).click();
+  await expect(search).toHaveValue("Short game");
   await page.getByRole("button", { name: "Clear drill search" }).click();
   await expect(search).toBeFocused();
   await expect(

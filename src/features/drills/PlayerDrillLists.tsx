@@ -4,10 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
 import type { DrillResultCursor } from "../../application/golf/drillResults";
-import type {
-  AssignmentMember,
-  DrillAssignment,
-} from "../../domain/golf/drillAssignment";
+import { useAssignmentInbox } from "./useAssignmentInbox";
 import { GolfDate } from "../practice/ScorecardSummary";
 import { DrillDirectory, PracticeSkills } from "./DrillDirectory";
 import { PracticeAssignmentCard } from "./PlayerPracticePresentation";
@@ -18,7 +15,6 @@ import {
 import { sessionScore } from "./drillPresentation";
 import {
   practiceQueryScope,
-  readReleasedAssignment,
   type PlayerPracticeServices,
 } from "./playerDrillWorkspace";
 import {
@@ -89,47 +85,10 @@ export function PlayerAssignmentInbox({
   assignments,
   children,
 }: PlayerPracticeServices & { children: ReactNode }) {
-  const feed = useInfiniteQuery({
-    queryKey: [...practiceQueryScope(uid, seasonId), "assignments"],
-    queryFn: async ({ pageParam }) => {
-      const links = await assignments.listPlayerLinks(uid, seasonId, pageParam);
-      const records: { link: AssignmentMember; assignment: DrillAssignment }[] =
-        [];
-      let invalidCount = links.invalidCount;
-      for (let index = 0; index < links.records.length; index += 5) {
-        const batch = links.records.slice(index, index + 5);
-        const saved = await Promise.allSettled(
-          batch.map((link) =>
-            readReleasedAssignment(assignments, link, seasonId),
-          ),
-        );
-        batch.forEach((link, item) => {
-          const result = saved[item];
-          const assignment =
-            result?.status === "fulfilled" ? result.value : null;
-          if (!assignment) invalidCount += 1;
-          else records.push({ assignment, link });
-        });
-      }
-      return { ...links, records, invalidCount };
-    },
-    initialPageParam: null as number | null,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    refetchOnMount: "always",
-  });
-  const rows = (feed.data?.pages.flatMap((page) => page.records) ?? []).map(
-    ({ assignment, link }) => ({
-      assignment,
-      status:
-        link.status === "cancelled"
-          ? ("cancelled" as const)
-          : assignment.status,
-    }),
+  const { feed, active, past, invalid } = useAssignmentInbox(
+    { uid, seasonId, assignments },
+    "load",
   );
-  const active = rows.filter(({ status }) => status === "active");
-  const past = rows.filter(({ status }) => status !== "active");
-  const invalid =
-    feed.data?.pages.some((page) => page.invalidCount > 0) ?? false;
   const noActive =
     feed.isSuccess && !feed.hasNextPage && !active.length && !invalid;
   return (
@@ -286,7 +245,8 @@ export function PlayerDrillSessions({
                 <span>
                   <strong>{result.drillTitle}</strong>
                   <small>
-                    <GolfDate value={result.performedOn} />
+                    <GolfDate value={result.performedOn} /> ·{" "}
+                    {result.assignmentId ? "Assigned" : "Voluntary"}
                   </small>
                 </span>
                 <span className="player-practice-row-score">

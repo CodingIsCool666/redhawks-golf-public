@@ -1349,11 +1349,20 @@
   }
 }
 
-@media (max-width: 250px) {
+@media (min-width: 300px) and (max-width: 385px) {
+  .workspace-subnav.player-navigation {
+    padding-inline: max(5px, env(safe-area-inset-left))
+      max(5px, env(safe-area-inset-right));
+    grid-template-columns: 1fr 1.23fr 1.13fr 1fr 1fr;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 299px) {
   .workspace-subnav.player-navigation {
     position: static;
     grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.15rem), 1fr));
     gap: 4px;
     border-top: 0;
   }

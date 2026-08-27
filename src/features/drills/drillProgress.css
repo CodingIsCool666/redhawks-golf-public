@@ -157,6 +157,12 @@
   grid-template-columns: minmax(45px, 1fr) minmax(0, 5.5rem) 2.05rem 16px;
 }
 
+.drill-session-history span > small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .drill-session-history strong,
 .drill-coach-session-dates strong {
   text-align: end;

@@ -460,6 +460,10 @@ Players open their released assignments and the active library from Practice. Se
 
 Player Home links to Practice from the active season. Practice opens on assignments and puts active assignments first, with the required sessions, due date and target per session when available. Browse by skill follows that work and shares the active drill query with the library. Each available skill has a photo and count. Qualify counts for incomplete pages and keep pagination, retry and unreadable-record notices available. Closed and cancelled assignments appear in Past assignments. A skill link filters the exact validated category. Editing Search drills switches to a local search by name or skill. Search retains pagination and stays in place when a player returns from a drill. Sessions show the recorded score and date. Coaches can switch between their drill library and assignment list from either view.
 
+Drill instructions appear before session history on phones and beside progress on wide screens. Label library entry as voluntary. When the complete assignment list already loaded for this player and season has exactly one active match by drill ID, offer a shortcut to that assignment. The destination rechecks the player link and opens the original version. An incomplete list or more than one match leads to Assignments for a choice. Never attach a voluntary session to an assignment implicitly.
+
+Show whether each session is assigned or voluntary during entry and in history. When the date is after the assignment deadline, explain late credit before saving. In a version's history, distinguish the current assignment from other assignments that used it.
+
 Players can edit or remove their own unlocked sessions with revision checks. Closing or cancelling an assignment, cancelling the player link, archiving the drill or ending the season makes its existing sessions read-only. Removal records a minimal tombstone with no score or notes. The assigned protocol and owner history remain readable as permitted. See ADR-040.
 
 ### 8.2 Completion and progress

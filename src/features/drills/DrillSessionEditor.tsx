@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { DrillResults } from "../../application/golf/drillResults";
 import {
@@ -10,7 +10,7 @@ import type {
   DrillResult,
   DrillResultSource,
 } from "../../domain/golf/drillResult";
-import { assignmentWriteError } from "./assignmentPresentation";
+import { assignmentDate, assignmentWriteError } from "./assignmentPresentation";
 
 export function DrillSessionEditor({
   uid,
@@ -22,6 +22,7 @@ export function DrillSessionEditor({
   uid: string;
   results: DrillResults;
   source: DrillResultSource;
+  dueOn: string | null;
   measurementType: DrillResult["measurementType"];
   attempts: number | null;
   from: string;
@@ -31,8 +32,12 @@ export function DrillSessionEditor({
   cancel: () => void;
 }) {
   // Keep the reviewed version and revision while the player has an open form.
-  const [{ source, measurementType, attempts, from, through, previous }] =
-    useState(form);
+  const [
+    { source, measurementType, attempts, from, through, previous, dueOn },
+  ] = useState(form);
+  const contextId = useId();
+  const [playedOn, setPlayedOn] = useState(previous?.performedOn ?? through);
+  const late = dueOn !== null && playedOn > dueOn;
   const [id] = useState(() => previous?.id ?? crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -104,9 +109,22 @@ export function DrillSessionEditor({
         if (sameDay) setSameDay(null);
       }}
     >
-      <h2 tabIndex={-1} ref={heading}>
+      <h2 tabIndex={-1} ref={heading} aria-describedby={contextId}>
         {previous ? "Edit session" : "Log session"}
       </h2>
+      <p
+        id={contextId}
+        className={late ? "session-credit drill-late" : "session-credit"}
+        aria-live="polite"
+      >
+        {source.assignmentId === null
+          ? "Voluntary practice. This session won’t count toward an assignment."
+          : dueOn === null
+            ? "Coach assignment · No due date"
+            : late
+              ? `After the ${assignmentDate(dueOn)} due date. This session will count as late.`
+              : `Coach assignment · Due ${assignmentDate(dueOn)}`}
+      </p>
       <fieldset disabled={busy}>
         <div className="player-session-fields">
           <label>
@@ -131,7 +149,9 @@ export function DrillSessionEditor({
               required
               min={from}
               max={through}
+              aria-describedby={contextId}
               defaultValue={previous?.performedOn ?? through}
+              onChange={(event) => setPlayedOn(event.currentTarget.value)}
             />
           </label>
         </div>
