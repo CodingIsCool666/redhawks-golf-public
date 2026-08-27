@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  ChevronDown,
   CircleDot,
   Crosshair,
   Flag,
@@ -12,6 +13,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import type { DrillProtocol } from "../../domain/golf/drill";
 import type { DrillAssignment } from "../../domain/golf/drillAssignment";
 import { assignmentDate, formatDrillTarget } from "./assignmentPresentation";
+import { DrillInstructions } from "./DrillInstructions";
 import "./practiceNavigation.css";
 import "./playerPractice.css";
 
@@ -23,6 +25,47 @@ const skillIcons = {
   courseManagement: Map,
   other: Target,
 };
+
+export function LibraryActions({
+  assignmentPath,
+  children,
+}: {
+  assignmentPath: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <div className="library-session-actions">
+      {assignmentPath && (
+        <Link className="button button-primary" to={assignmentPath}>
+          Open assignment <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+      )}
+      {children}
+    </div>
+  );
+}
+
+export function PlayerDrillGuide({
+  protocol,
+  children,
+}: {
+  protocol: Pick<DrillProtocol, "setup" | "instructions">;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="player-drill-guide">
+      <details open className="assignment-protocol">
+        <summary>
+          <h2>
+            How to practice <ChevronDown size={17} aria-hidden="true" />
+          </h2>
+        </summary>
+        <DrillInstructions protocol={protocol} />
+      </details>
+      {children}
+    </div>
+  );
+}
 
 export function PracticeBrowse({
   children,

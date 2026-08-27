@@ -44,6 +44,7 @@ it("submits the reviewed version and revision after the query data changes", asy
       removeResult: vi.fn(),
     },
     source,
+    dueOn: null,
     measurementType: "successCount" as const,
     attempts: 10,
     from: "2026-11-01",
@@ -53,6 +54,9 @@ it("submits the reviewed version and revision after the query data changes", asy
     saved: vi.fn().mockResolvedValue(undefined),
   };
   const { rerender } = render(<DrillSessionEditor {...props} />);
+  expect(
+    screen.getByRole("heading", { name: "Edit session" }),
+  ).toHaveAccessibleDescription(/Voluntary practice/);
   fireEvent.change(screen.getByLabelText("Successes out of 10"), {
     target: { value: "7" },
   });

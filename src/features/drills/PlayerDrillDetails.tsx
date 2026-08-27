@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import {
   Link,
   useLocation,
@@ -16,7 +16,6 @@ import {
   formatDrillTarget,
   assignmentWriteError,
 } from "./assignmentPresentation";
-import { DrillInstructions } from "./DrillInstructions";
 import { DrillSessionEditor } from "./DrillSessionEditor";
 import { drillCategoryLabels, sessionScore } from "./drillPresentation";
 import {
@@ -25,12 +24,59 @@ import {
 } from "./playerDrillWorkspace";
 import {
   libraryReturnPath,
+  playerAssignmentPath,
   playerDrillLibraryPath,
   playerPracticePath,
   playerSessionListPath,
   playerSessionPath,
 } from "./playerDrillPaths";
 import { PlayerDrillProgress } from "./PlayerDrillProgress";
+import { LibraryActions, PlayerDrillGuide } from "./PlayerPracticePresentation";
+import { useAssignmentInbox } from "./useAssignmentInbox";
+
+export function LibrarySessionActions({
+  drillId,
+  logButton,
+  onLog,
+  ...services
+}: Pick<PlayerPracticeServices, "uid" | "seasonId" | "assignments"> & {
+  drillId: string;
+  logButton: Ref<HTMLButtonElement>;
+  onLog: () => void;
+}) {
+  // Browsing never starts a second assignment scan. A shortcut is just a
+  // navigation hint: the assignment screen rechecks the release and player.
+  const { feed, active, invalid } = useAssignmentInbox(services, "cached");
+  const matches = active.filter(
+    ({ assignment }) => assignment.drillId === drillId,
+  );
+  const complete = feed.isSuccess && !feed.hasNextPage && !invalid;
+  const single =
+    complete && matches.length === 1 ? matches[0]?.assignment : null;
+  return (
+    <LibraryActions
+      assignmentPath={single ? playerAssignmentPath(single.id) : null}
+    >
+      {(!complete || matches.length > 1) && (
+        <Link className="text-link" to={playerPracticePath}>
+          {matches.length > 1 ? "Choose assignment" : "View assignments"}
+        </Link>
+      )}
+      <button
+        type="button"
+        ref={logButton}
+        className={
+          matches.length > 0
+            ? "button button-secondary"
+            : "button button-primary"
+        }
+        onClick={onLog}
+      >
+        Log voluntary session
+      </button>
+    </LibraryActions>
+  );
+}
 
 async function playerAssignment(
   assignments: DrillAssignments,
@@ -157,6 +203,9 @@ export function PlayerDrillDetail({
         <ArrowLeft size={16} aria-hidden="true" />
         {kind === "library" ? "Drill library" : "Assignments"}
       </Link>
+      {!drill && !detail.isSuccess && (
+        <h1>{kind === "assignment" ? "Coach assignment" : "Practice drill"}</h1>
+      )}
       {detail.isPending && <p role="status">Loading the drill…</p>}
       {detail.isError && (
         <div className="drill-query-note">
@@ -172,6 +221,7 @@ export function PlayerDrillDetail({
           <header className="practice-heading player-drill-heading">
             <div>
               <p className="practice-overline">
+                {drill.assigned && "Coach assignment · "}
                 {drillCategoryLabels[drill.version.category]} · Version{" "}
                 {drill.version.versionNumber}
               </p>
@@ -179,7 +229,17 @@ export function PlayerDrillDetail({
                 {drill.version.title}
               </h1>
             </div>
-            {canLog && !logging && (
+            {canLog && !logging && !drill.assigned && (
+              <LibrarySessionActions
+                uid={uid}
+                seasonId={seasonId}
+                assignments={assignments}
+                drillId={id}
+                logButton={logButton}
+                onLog={() => setLogging(true)}
+              />
+            )}
+            {canLog && !logging && drill.assigned && (
               <button
                 className="button button-primary"
                 ref={logButton}
@@ -209,6 +269,7 @@ export function PlayerDrillDetail({
               uid={uid}
               results={results}
               source={drill.source}
+              dueOn={drill.assigned?.dueOn ?? null}
               measurementType={drill.version.measurementType}
               attempts={drill.version.attemptsRequired}
               from={from}
@@ -268,29 +329,24 @@ export function PlayerDrillDetail({
               </div>
             )}
           </dl>
-          {detail.isSuccess &&
-            drill.source.seasonId === seasonId &&
-            !logging && (
-              <PlayerDrillProgress
-                uid={uid}
-                series={{
-                  ...drill.version,
-                  seasonId: drill.source.seasonId,
-                  versionId: drill.source.versionId,
-                }}
-                assignment={drill.assigned}
-                from={season.startsOn}
-                through={through}
-                results={results}
-              />
-            )}
-          <section
-            className="player-drill-protocol"
-            aria-labelledby="player-drill-protocol-title"
-          >
-            <h2 id="player-drill-protocol-title">Drill protocol</h2>
-            <DrillInstructions protocol={drill.version} />
-          </section>
+          <PlayerDrillGuide protocol={drill.version}>
+            {detail.isSuccess &&
+              drill.source.seasonId === seasonId &&
+              !logging && (
+                <PlayerDrillProgress
+                  uid={uid}
+                  series={{
+                    ...drill.version,
+                    seasonId: drill.source.seasonId,
+                    versionId: drill.source.versionId,
+                  }}
+                  assignment={drill.assigned}
+                  from={season.startsOn}
+                  through={through}
+                  results={results}
+                />
+              )}
+          </PlayerDrillGuide>
         </>
       )}
     </>
@@ -351,7 +407,8 @@ export function PlayerSessionDetail({
         !(await library.getAvailableDrill(session.drillId))
       )
         return null;
-      if (session.assignmentId === null) return { from: season.startsOn };
+      if (session.assignmentId === null)
+        return { from: season.startsOn, dueOn: null };
       const owned = await playerAssignment(
         assignments,
         uid,
@@ -363,7 +420,7 @@ export function PlayerSessionDetail({
         owned.link.status !== "active"
       )
         return null;
-      return { from: owned.assignment.startsOn };
+      return { from: owned.assignment.startsOn, dueOn: owned.assignment.dueOn };
     },
     refetchOnMount: "always",
   });
@@ -397,6 +454,7 @@ export function PlayerSessionDetail({
       <Link className="back-link" to={playerSessionListPath}>
         <ArrowLeft size={16} aria-hidden="true" /> Sessions
       </Link>
+      {!session && !query.isSuccess && <h1>Practice session</h1>}
       {query.isPending && <p role="status">Loading the session…</p>}
       {query.isError && (
         <div className="drill-query-note">
@@ -412,7 +470,10 @@ export function PlayerSessionDetail({
           <header className="practice-heading player-drill-heading">
             <div>
               <p className="practice-overline">
-                <GolfDate value={session.performedOn} />
+                {session.assignmentId
+                  ? "Coach assignment"
+                  : "Voluntary practice"}{" "}
+                · <GolfDate value={session.performedOn} />
               </p>
               <h1 ref={heading} tabIndex={-1}>
                 {session.drillTitle}
@@ -428,6 +489,16 @@ export function PlayerSessionDetail({
             <span>Session score</span>
             <strong>{sessionScore(session)}</strong>
           </div>
+          {session.assignmentId &&
+            session.seasonId === seasonId &&
+            mode === null && (
+              <Link
+                className="text-link session-assignment-link"
+                to={playerAssignmentPath(session.assignmentId)}
+              >
+                View assignment
+              </Link>
+            )}
           {session.notes && (
             <details className="assignment-protocol player-session-notes">
               <summary>
@@ -493,6 +564,7 @@ export function PlayerSessionDetail({
               measurementType={session.measurementType}
               attempts={session.attempts}
               from={editAccess.from}
+              dueOn={editAccess.dueOn}
               through={through}
               previous={session}
               saved={async () => {

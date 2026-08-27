@@ -122,7 +122,8 @@ export function PlayerDrillProgress({
             {assigned.targetHits !== null && assigned.sessions.length > 0 && (
               <span>
                 Target met in {assigned.targetHits} of{" "}
-                {assigned.sessions.length} sessions
+                {assigned.sessions.length}{" "}
+                {assigned.sessions.length === 1 ? "session" : "sessions"}
               </span>
             )}
           </div>
@@ -179,9 +180,20 @@ function VersionSessionHistory({
         {sessions.slice(0, visible).map((session) => (
           <li key={session.id}>
             <Link to={playerSessionPath(session.id)}>
-              <time dateTime={session.performedOn}>
-                {assignmentDate(session.performedOn)}
-              </time>
+              <span>
+                <time dateTime={session.performedOn}>
+                  {assignmentDate(session.performedOn)}
+                </time>
+                <small>
+                  {!session.assignmentId
+                    ? "Voluntary"
+                    : !assignment
+                      ? "Assigned"
+                      : assignment.id === session.assignmentId
+                        ? "This assignment"
+                        : "Other assignment"}
+                </small>
+              </span>
               <strong>{sessionScore(session)}</strong>
               {assignment && isLateDrillSession(session, assignment) && (
                 <small className="drill-late">Late</small>

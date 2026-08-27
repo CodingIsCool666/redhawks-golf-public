@@ -333,8 +333,24 @@ test("a player logs a measured session, corrects it and removes it from history"
   await expect(
     page.getByRole("link", { name: title, exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Assignments", exact: true }).click();
-  await assignedDrill.click();
+  await page.getByRole("link", { name: title, exact: true }).click();
+  const shortcut = page.getByRole("link", {
+    name: "Open assignment",
+    exact: true,
+  });
+  await expect(shortcut).toHaveAttribute(
+    "href",
+    "/player/practice/assignments/" + id,
+  );
+  await expect(
+    page.getByRole("button", { name: "Log voluntary session" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("library-assignment-choice.png"),
+    fullPage: true,
+  });
+  await shortcut.focus();
+  await shortcut.press("Enter");
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
   ).toBeFocused();
@@ -353,7 +369,18 @@ test("a player logs a measured session, corrects it and removes it from history"
       page.getByRole("navigation", { name: "Player workspace" }),
     ).toBeHidden();
   await page.getByLabel(scoreLabel).fill(phone ? "24" : "0");
-  await page.getByLabel("Date played").fill("2026-11-22");
+  const sessionDate = page.getByLabel("Date played");
+  await sessionDate.fill("2026-11-20");
+  await expect(sessionDate).toHaveAccessibleDescription(
+    "Coach assignment · Due Nov 20",
+  );
+  await sessionDate.fill("2026-11-21");
+  await expect(sessionDate).toHaveAccessibleDescription(/will count as late/);
+  await sessionDate.fill("2026-11-19");
+  await expect(sessionDate).toHaveAccessibleDescription(
+    "Coach assignment · Due Nov 20",
+  );
+  await sessionDate.fill("2026-11-22");
   await page.getByText("Notes (optional)", { exact: true }).click();
   await page
     .getByLabel("Session notes", { exact: true })
@@ -378,11 +405,15 @@ test("a player logs a measured session, corrects it and removes it from history"
   await expect(
     page.getByText(phone ? "24 strokes" : "0 of 20", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "View assignment" }),
+  ).toHaveAttribute("href", "/player/practice/assignments/" + id);
   await page.getByRole("button", { name: "Edit session", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Edit session", exact: true }),
   ).toBeFocused();
   await page.getByLabel(scoreLabel).fill(phone ? "22" : "4");
+  await expect(sessionDate).toHaveAccessibleDescription(/will count as late/);
   await page.getByRole("button", { name: "Save session", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Session updated." }),
@@ -449,7 +480,13 @@ test("a player logs a measured session, corrects it and removes it from history"
   await page.getByRole("link", { name: "Drill library", exact: true }).click();
   await expect(search).toHaveValue("LaG Ladder");
   await page.getByRole("link", { name: /Lag putting ladder/ }).click();
-  await page.getByRole("button", { name: "Log session", exact: true }).click();
+  await expect(shortcut).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Log voluntary session", exact: true })
+    .click();
+  await expect(sessionDate).toHaveAccessibleDescription(
+    /won’t count toward an assignment/,
+  );
   await page.getByLabel("Successes out of 15").fill("11");
   await page
     .getByLabel("Date played")
@@ -459,6 +496,14 @@ test("a player logs a measured session, corrects it and removes it from history"
     page.getByRole("status").filter({ hasText: "Session saved." }),
   ).toBeVisible();
   await expect(page.getByText("11 of 15", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Voluntary practice ·/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "View assignment" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("link", { name: "Sessions", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: /Lag putting ladder.*Voluntary.*11 of 15/ }),
+  ).toBeVisible();
 });
 
 test("E07 tracks on-time completion, same-version scores and private assignment access", async ({
@@ -513,7 +558,10 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     await player.getByRole("link", { name: new RegExp(title) }).click();
     async function enterSession(attempts: number, score: string, date: string) {
       await player
-        .getByRole("button", { name: "Log session", exact: true })
+        .getByRole("button", {
+          name: attempts === 8 ? "Log voluntary session" : "Log session",
+          exact: true,
+        })
         .click();
       await player.getByLabel(`Successes out of ${attempts}`).fill(score);
       await player.getByLabel("Date played").fill(date);
