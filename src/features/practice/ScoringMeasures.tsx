@@ -2,6 +2,8 @@ import { ChevronDown } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { AppErrorBoundary } from "../../app/AppErrorBoundary";
 import type { golfMetrics, Metric } from "../../domain/golf/metrics";
+import { playerDrillLibraryPath } from "../drills/playerDrillPaths";
+import { PracticeSkillTile } from "../drills/PracticeSkillTile";
 import { GolfDate } from "./ScorecardSummary";
 import {
   formatMetric,
@@ -17,9 +19,11 @@ const ScoreTrendChart = lazy(() => import("./ScoreTrendChart"));
 export function ScoringMeasures({
   metrics,
   length,
+  onBrowseDrills,
 }: {
   metrics: RoundMetrics;
   length: 9 | 18;
+  onBrowseDrills?: () => void;
 }) {
   const best = metrics.bestRounds[0];
   return (
@@ -47,7 +51,7 @@ export function ScoringMeasures({
             <dd>{metrics.roundCount}</dd>
           </div>
         </dl>
-        <ShortGameStats metrics={metrics} />
+        <ShortGameStats metrics={metrics} onBrowseDrills={onBrowseDrills} />
       </div>
       <p className="sr-only" role="status">
         Showing {metrics.roundCount} {length}-hole{" "}
@@ -107,7 +111,13 @@ export function ScoringMeasures({
   );
 }
 
-function ShortGameStats({ metrics }: { metrics: RoundMetrics }) {
+function ShortGameStats({
+  metrics,
+  onBrowseDrills,
+}: {
+  metrics: RoundMetrics;
+  onBrowseDrills?: () => void;
+}) {
   const [showTrend, setShowTrend] = useState(false);
   const [selected, setSelected] = useState<ShortGameMeasure | null>(null);
   const heading = useId();
@@ -151,21 +161,27 @@ function ShortGameStats({ metrics }: { metrics: RoundMetrics }) {
               <div className="short-game-trend-body">
                 <label className="scoring-kind">
                   Measure
-                  <select
-                    value={measure}
-                    onChange={(event) => {
-                      const chosen = shortGameMeasures.find(
-                        (key) => key === event.target.value,
-                      );
-                      if (chosen) setSelected(chosen);
-                    }}
-                  >
-                    {shortGameMeasures.map((key) => (
-                      <option key={key} value={key}>
-                        {shortGameLabels[key]}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="trend-measure">
+                    <select
+                      value={measure}
+                      onChange={(event) => {
+                        const chosen = shortGameMeasures.find(
+                          (key) => key === event.target.value,
+                        );
+                        if (chosen) setSelected(chosen);
+                      }}
+                    >
+                      {shortGameMeasures.map((key) => (
+                        <option key={key} value={key}>
+                          {shortGameLabels[key]}
+                        </option>
+                      ))}
+                    </select>
+                    <span aria-hidden="true">
+                      {label}
+                      <ChevronDown size={16} />
+                    </span>
+                  </span>
                 </label>
                 {recorded.length > 1 ? (
                   <AppErrorBoundary
@@ -211,9 +227,8 @@ function ShortGameStats({ metrics }: { metrics: RoundMetrics }) {
                     <caption className="sr-only">{label} by round</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Played on</th>
-                        <th scope="col">Value</th>
-                        <th scope="col">Recorded</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Result</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -225,8 +240,14 @@ function ShortGameStats({ metrics }: { metrics: RoundMetrics }) {
                             <th scope="row">
                               <GolfDate value={round.date} />
                             </th>
-                            <td>{formatMetric(round.metrics[measure])}</td>
-                            <td>{shortGameCoverage(round.metrics[measure])}</td>
+                            <td>
+                              <strong>
+                                {formatMetric(round.metrics[measure])}
+                              </strong>
+                              <small>
+                                {shortGameCoverage(round.metrics[measure])}
+                              </small>
+                            </td>
                           </tr>
                         ))}
                     </tbody>
@@ -236,6 +257,18 @@ function ShortGameStats({ metrics }: { metrics: RoundMetrics }) {
             )}
           </details>
         </>
+      )}
+      {onBrowseDrills && (
+        <nav className="stats-drills" aria-label="Browse drills by skill">
+          {(["shortGame", "approach"] as const).map((category) => (
+            <PracticeSkillTile
+              key={category}
+              category={category}
+              libraryPath={playerDrillLibraryPath}
+              onOpen={onBrowseDrills}
+            />
+          ))}
+        </nav>
       )}
     </section>
   );

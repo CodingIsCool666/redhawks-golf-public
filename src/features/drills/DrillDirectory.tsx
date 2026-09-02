@@ -3,6 +3,7 @@ import { useId, useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { drillCategorySchema, type Drill } from "../../domain/golf/drill";
 import { drillCategoryLabels } from "./drillPresentation";
+import { PracticeSkillTile } from "./PracticeSkillTile";
 import "./drillLibrary.css";
 
 type DirectoryDrills = readonly (Pick<Drill, "title" | "category"> & {
@@ -46,22 +47,12 @@ export function PracticeSkills({
             ).length;
             if (!count) return null;
             return (
-              <Link
-                className="practice-skill-tile"
+              <PracticeSkillTile
                 key={category}
-                to={`${libraryPath}?skill=${category}`}
-              >
-                <span
-                  className="practice-skill-photo"
-                  data-skill={category}
-                  aria-hidden="true"
-                />
-                <strong>{drillCategoryLabels[category]}</strong>
-                <span>
-                  {count} {count === 1 ? "drill" : "drills"}
-                  {!complete && " loaded"}
-                </span>
-              </Link>
+                category={category}
+                libraryPath={libraryPath}
+                summary={`${count} ${count === 1 ? "drill" : "drills"}${complete ? "" : " loaded"}`}
+              />
             );
           })}
         </div>

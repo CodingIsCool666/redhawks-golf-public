@@ -13,6 +13,60 @@ async function openPlayerStats(page: Page) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+test("players choose a skill and return to the same stats filters", async ({
+  page,
+}) => {
+  await openPlayerStats(page);
+  await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
+  const kind = page.getByRole("combobox", { name: "Round type" });
+  const period = page.getByRole("combobox", { name: "Period" });
+  const shortcuts = page.getByRole("navigation", {
+    name: "Browse drills by skill",
+  });
+  await kind.selectOption("practice");
+  await period.selectOption("30");
+  for (const [length, label, category, title, avg] of [
+    [18, "Approach", "approach", "Approach target", "79.0"],
+    [9, "Short game", "shortGame", "Up-and-down test", "39.0"],
+  ] as const) {
+    const holes = page.getByRole("button", {
+      name: length + " holes",
+      exact: true,
+    });
+    await holes.click();
+    const average = page
+      .getByLabel("Scoring summary")
+      .getByText(avg, { exact: true });
+    await expect(average).toBeVisible();
+    await expect(shortcuts.getByRole("link")).toHaveCount(2);
+    const link = shortcuts.getByRole("link", { name: label + " drills" });
+    const path = "/player/practice/library?skill=" + category;
+    await expect(link).toHaveAttribute("href", path);
+    await link.focus();
+    await link.press("Enter");
+    await expect(page).toHaveURL(path);
+    await expect(
+      page.getByRole("searchbox", { name: "Search drills" }),
+    ).toHaveValue(label);
+    await expect(
+      page.getByRole("link", { name: title, exact: true }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL("/player/stats");
+    await expect(kind).toHaveValue("practice");
+    await expect(period).toHaveValue("30");
+    await expect(holes).toHaveAttribute("aria-pressed", "true");
+    await expect(average).toBeVisible();
+  }
+  await shortcuts.getByRole("link", { name: "Short game drills" }).click();
+  await page
+    .getByRole("navigation", { name: "Player workspace" })
+    .getByRole("link", { name: "Stats", exact: true })
+    .click();
+  await expect(kind).toHaveValue("tournament");
+  await expect(period).toHaveValue("season");
+});
+
 test("player stats filter every measure and expose chart values in a table", async ({
   page,
 }, testInfo) => {
@@ -139,8 +193,23 @@ test("player stats filter every measure and expose chart values in a table", asy
   await expect(summary.getByText("39.0", { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 206, height: 780 });
+  await page.addStyleTag({ content: ":root { font-size: 125%; }" });
   await page.getByRole("button", { name: "18 holes", exact: true }).click();
   await expect(summary.getByText("79.0", { exact: true })).toBeVisible();
+  await shortGame.getByText("Round-by-round trend", { exact: true }).click();
+  await shortGame
+    .getByRole("combobox", { name: "Measure" })
+    .selectOption("threeOrBetter160");
+  await expect(
+    shortGame.getByRole("table", {
+      name: "3 or better inside 160 yards by round",
+    }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      shortGame.evaluate((card) => card.scrollWidth - card.clientWidth),
+    )
+    .toBe(0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(206);
