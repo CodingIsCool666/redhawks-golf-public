@@ -777,6 +777,11 @@
   margin-block-end: 18px;
 }
 
+.stats-workspace,
+.coach-team-averages {
+  container-type: inline-size;
+}
+
 .stats-workspace {
   display: grid;
   gap: clamp(14px, 2.6vw, 22px);
@@ -1097,7 +1102,43 @@
 }
 
 .short-game-trend {
-  margin-block-start: 16px;
+  border-block-start: 0;
+}
+
+.stats-drills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.4rem), 1fr));
+  gap: 10px;
+  margin-block-start: 12px;
+}
+
+.stats-drills .practice-skill-tile {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+  min-height: clamp(82px, 21vw, 108px);
+  border-radius: 11px;
+  padding: 11px 9px;
+}
+
+.stats-drills .practice-skill-photo[data-skill="shortGame"] {
+  background-position: center 22%;
+}
+
+.stats-drills .practice-skill-tile::before {
+  background: linear-gradient(
+    rgb(9 17 10 / 5%),
+    rgb(9 17 10 / 63%) 54%,
+    rgb(8 15 10 / 90%)
+  );
+}
+
+.stats-drills .practice-skill-tile strong {
+  margin: 0;
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  line-height: 1.22;
+  text-wrap: balance;
 }
 
 .short-game-trend-body {
@@ -1108,12 +1149,69 @@
 }
 
 .short-game-trend-body .scoring-kind {
+  min-width: 0;
   width: min(100%, 18rem);
+}
+
+.trend-measure select {
+  width: 100%;
+}
+
+.trend-measure > span {
+  display: none;
+}
+
+/* Native select labels are single-line. Wrap the visible text at narrow widths
+   while keeping the real control, picker and focus behavior. */
+@container (max-width: 20rem) {
+  .trend-measure {
+    position: relative;
+  }
+
+  .trend-measure select {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .trend-measure > span {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 7px 8px;
+    border: 1px solid #b7bcb6;
+    border-radius: 7px;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .trend-measure:focus-within > span {
+    outline: 3px solid var(--focus);
+    outline-offset: 1px;
+  }
 }
 
 .short-game-rounds :is(th, td) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.short-game-rounds tbody th {
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+
+.short-game-rounds strong {
+  white-space: nowrap;
+}
+
+.short-game-rounds small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .stats-coverage-note {
@@ -1158,6 +1256,9 @@
 
   .short-game-overview > div {
     display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-items: start;
     align-content: start;
     gap: 6px;
     padding-inline: 18px;
@@ -1180,8 +1281,38 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
 
-  .short-game-overview dt {
-    min-block-size: 2.6em;
+  .player-content .stats-priority {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .player-content .stats-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .player-content
+    .stats-priority:has(.short-game-overview):not(:has(details[open]))
+    .stats-ledger {
+    align-self: stretch;
+  }
+
+  .player-content .stats-ledger > div {
+    padding: 24px;
+  }
+
+  .player-content .stats-ledger > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .player-content .stats-ledger > div:first-child dd {
+    font-size: 4rem;
+  }
+
+  .player-content .stats-ledger > div + div {
+    border-block-start: 1px solid var(--line);
+  }
+
+  .player-content .stats-ledger > div:nth-child(2) {
+    border-inline-start: 0;
   }
 }
 
@@ -1409,11 +1540,30 @@
   }
 
   .stats-workspace .stats-toolbar-period {
-    grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(8.9rem, 100%), 1fr));
   }
 
   .stats-workspace .stats-toolbar-period :is(.length-filter, .scoring-source) {
     grid-column: 1 / -1;
+  }
+
+  .player-content .stats-workspace .length-filter {
+    width: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: var(--line);
+  }
+
+  .player-content .stats-workspace .length-filter button {
+    flex: 1 1 0;
+    padding-inline: 4px;
+    white-space: normal;
+  }
+
+  .player-content .stats-workspace .length-filter button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--brand);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
   }
 
   .stats-ledger dt {
@@ -1427,13 +1577,22 @@
   }
 }
 
-@media (max-width: 280px) {
-  .stats-ledger {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@container (max-width: 17rem) {
+  .skill-measures > div {
+    display: grid;
+    gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .stats-ledger > div:first-child {
-    grid-column: 1 / -1;
+  .skill-measures dd {
+    text-align: start;
+  }
+
+  .stats-ledger {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stats-ledger > div {
     flex-flow: row wrap;
     align-items: baseline;
     justify-content: space-between;
@@ -1441,9 +1600,6 @@
 
   .stats-ledger > div + div {
     border-block-start: 1px solid var(--line);
-  }
-
-  .stats-ledger > div:nth-child(2) {
     border-inline-start: 0;
   }
 

@@ -108,6 +108,9 @@ test("coach compares player-weighted averages and opens filtered profiles", asyn
   await expect(
     page.getByLabel("Scoring summary").getByText("79.0", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Browse drills by skill" }),
+  ).toHaveCount(0);
   const views = page.getByRole("navigation", { name: "Player profile views" });
   await period.selectOption("90");
   await views.getByRole("link", { name: "Practice", exact: true }).click();

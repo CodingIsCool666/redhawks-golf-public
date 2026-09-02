@@ -11,6 +11,11 @@ import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
 
 export type ScoringPeriod = "season" | 30 | 90;
+export type ScoringSelection = {
+  kind: ScoringKind;
+  length: 9 | 18;
+  period: ScoringPeriod;
+};
 
 export function RoundStats({
   uid,
@@ -23,6 +28,7 @@ export function RoundStats({
   initialKind = "tournament",
   initialLength = 18,
   initialPeriod = "season",
+  onBrowseDrills,
   visible = true,
 }: {
   uid: string;
@@ -35,6 +41,7 @@ export function RoundStats({
   initialKind?: ScoringKind;
   initialLength?: 9 | 18;
   initialPeriod?: ScoringPeriod;
+  onBrowseDrills?: (filters: ScoringSelection) => void;
   visible?: boolean;
 }) {
   const [kind, setKind] = useState<ScoringKind>(initialKind);
@@ -117,7 +124,15 @@ export function RoundStats({
               )}
             </div>
           ) : (
-            <ScoringMeasures metrics={metrics} length={length} />
+            <ScoringMeasures
+              metrics={metrics}
+              length={length}
+              onBrowseDrills={
+                onBrowseDrills
+                  ? () => onBrowseDrills({ kind, length, period })
+                  : undefined
+              }
+            />
           )}
         </>
       )}

@@ -298,5 +298,9 @@ Keep drafts and new round entry independent of the history filters. Players can 
 
 Library results and assigned sessions can share a drill and version while only one belongs to the assignment. Preserve ADR-040 and ADR-041. Make the choice explicit before anyone enters a score. Use the existing player inbox in memory for a shortcut without starting a second scan. A shortcut only navigates. The assignment screen still verifies access, release and version. If there is a choice or the list is incomplete, let the player open the inbox. No Rules or record changes are required.
 
+### Practice links from Stats on 2026-12-12
+
+The coach values short-game tracking and the players want to choose what to practice. Show the same two skill links for everyone who has a round in the selected view. Only the skill goes in the library URL. Keep the previous round filters in memory for the return trip. No scores, player IDs or thresholds are needed for navigation. Recommendations remain subject to G6. No Rules, schema or migration changes.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

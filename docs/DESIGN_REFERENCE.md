@@ -48,6 +48,8 @@ Real course and equipment photos provide the golf context. The photos are bundle
 
 A player can find the same drill through a photo or a coach assignment. When a single match is known, Open assignment is the primary action on the library drill and Log voluntary session is secondary. The assignment keeps the coach’s version and deadline. How to practice starts open above past scores on a phone. A player who already knows the setup can collapse it. Session dates have a short label showing which results belong to the assignment.
 
+The two smaller photographs below a player’s short-game results use the same images and names as the Practice index. Both stay in the same order even if a player logged only a total. This gives a player who wants to practice approaches a direct route to the library without asking them to interpret a small sample first. Each trend row keeps the result and its sample together. On narrow phones the date stays in the left column and the sample wraps below the result.
+
 The sign-in-free sample puts a fictional assignment on Home and opens the same Practice directory and assignment cards as the player app. A visitor can check the drill instructions and see a completed session next to its target before signing in. The sample still opens the full hole-by-hole scorecard for the featured practice round.
 
 ## Questions for a practice walkthrough

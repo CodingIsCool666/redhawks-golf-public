@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Plus } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type {
   CourseLibrary,
@@ -20,7 +20,7 @@ import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { DraftScore } from "./DraftScore";
 import { PlayerHomeOverview } from "./PlayerHomeOverview";
 import { PlayerRoundHistory } from "./PlayerRoundHistory";
-import { RoundStats } from "./RoundStats";
+import { RoundStats, type ScoringSelection } from "./RoundStats";
 import { RoundSetup } from "./RoundSetup";
 import { GolfDate } from "./ScorecardSummary";
 import { practiceDrafts } from "./practiceDrafts";
@@ -72,6 +72,12 @@ export function PracticeRoutes({
   });
   const { pathname, key: routeKey, state } = useLocation();
   const practiceLength = requestedPracticeLength(state);
+  // A drill visit can return to this Stats entry. A fresh tab visit starts over.
+  const [statsReturn, setStatsReturn] = useState<{
+    key: string;
+    seasonId: string;
+    filters: ScoringSelection;
+  } | null>(null);
   const teamView = pathname.startsWith(playerPracticePath + "/")
     ? playerPracticePath
     : pathname;
@@ -96,6 +102,10 @@ export function PracticeRoutes({
         }
       : null;
   const active = localOnly ? null : confirmedSeason;
+  const returning =
+    statsReturn?.key === routeKey && statsReturn.seasonId === active?.seasonId
+      ? statsReturn.filters
+      : null;
   return (
     <>
       {localOnly && (
@@ -271,9 +281,20 @@ export function PracticeRoutes({
               </header>
               {active && (
                 <RoundStats
-                  key={practiceLength ?? "tournament"}
-                  initialKind={practiceLength ? "practice" : "tournament"}
-                  initialLength={practiceLength ?? 18}
+                  key={routeKey}
+                  initialKind={
+                    returning?.kind ??
+                    (practiceLength ? "practice" : "tournament")
+                  }
+                  initialLength={returning?.length ?? practiceLength ?? 18}
+                  initialPeriod={returning?.period}
+                  onBrowseDrills={(filters) =>
+                    setStatsReturn({
+                      key: routeKey,
+                      seasonId: active.seasonId,
+                      filters,
+                    })
+                  }
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}
