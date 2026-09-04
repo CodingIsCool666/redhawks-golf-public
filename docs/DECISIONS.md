@@ -302,5 +302,9 @@ Library results and assigned sessions can share a drill and version while only o
 
 The coach values short-game tracking and the players want to choose what to practice. Show the same two skill links for everyone who has a round in the selected view. Only the skill goes in the library URL. Keep the previous round filters in memory for the return trip. No scores, player IDs or thresholds are needed for navigation. Recommendations remain subject to G6. No Rules, schema or migration changes.
 
+### Roster feedback after revocation on 2026-12-13
+
+The emulator acknowledged a revocation while WebKit waited for a roster read that outlasted the confirmation check. Show the confirmed status in the current coach’s loaded roster pages as soon as the transaction resolves. Refresh the roster and rankings as before. A failed transaction leaves the roster untouched. Reopening a request still requires the existing review. This change affects feedback only and needs no Rules change or migration.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

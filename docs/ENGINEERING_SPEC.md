@@ -177,6 +177,8 @@ Use Firebase Auth verified email/password, password reset, sign-out, resend cool
 
 A verified user may get only their own request and membership paths even when no document exists yet or their membership is revoked. For a provisioned team, they may create a pending request or resubmit a cancelled or coach-reset request. A different, active coach can deny or approve a pending request. Approval or reinstatement updates the request, player membership and roster together. Only a coach can reset a denied request, or reset an approved request after revocation, for fresh review. A player may cancel their own pending request. Revocation updates membership status and roster active in one atomic write, with the coach identity and timestamp recorded. Roster remains private to coach and the player who owns their profile. Team documents readable by players contain only fields permitted for that audience. Revocation blocks subsequent server reads when Rules evaluate. Clear memory caches on sign-out or revocation, and recheck membership before any draft upload.
 
+On Team access, a pending revocation keeps the roster entry unchanged. When the transaction succeeds, the coach’s loaded roster shows the affected player as inactive while the normal refresh runs. A failed transaction offers a retry and makes no local change. A late acknowledgement cannot repopulate a cleared roster. Firestore membership continues to control access.
+
 ## 5. Canonical data model — version 1
 
 ### 5.1 Naming, identifiers, schema evolution
