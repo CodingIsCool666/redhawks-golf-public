@@ -22,7 +22,10 @@ export function CoachMembers({
   repository,
 }: {
   uid: string;
-  repository: IdentityRepository;
+  repository: Pick<
+    IdentityRepository,
+    "listRoster" | "listRequests" | "reviewRequest" | "revokePlayer"
+  >;
 }) {
   const queryClient = useQueryClient();
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
@@ -33,8 +36,9 @@ export function CoachMembers({
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
+  const rosterKey = [...scope, "roster"];
   const roster = useInfiniteQuery({
-    queryKey: [...scope, "roster"],
+    queryKey: rosterKey,
     queryFn: ({ pageParam }) => repository.listRoster(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -50,7 +54,24 @@ export function CoachMembers({
       action === "revoke"
         ? repository.revokePlayer(uid, player)
         : repository.reviewRequest(uid, player, action),
-    onSuccess: async () => {
+    onSuccess: async (_, { action, uid: playerId }) => {
+      // The transaction has committed. Reflect the confirmed change while
+      // the server refreshes the roster, without recreating a cleared cache.
+      if (action === "revoke") {
+        queryClient.setQueryData<typeof roster.data>(
+          rosterKey,
+          (current) =>
+            current && {
+              ...current,
+              pages: current.pages.map((page) => ({
+                ...page,
+                entries: page.entries.map((entry) =>
+                  entry.uid === playerId ? { ...entry, active: false } : entry,
+                ),
+              })),
+            },
+        );
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: scope }),
         queryClient.invalidateQueries({
@@ -88,6 +109,15 @@ export function CoachMembers({
           Refresh
         </button>
       </div>
+      {update.isPending && update.variables.action === "revoke" && (
+        <p className="access-result" role="status">
+          {players.some(
+            (player) => player.uid === update.variables.uid && !player.active,
+          )
+            ? "Access revoked. Refreshing the roster…"
+            : "Revoking access…"}
+        </p>
+      )}
       {update.isError && (
         <p className="identity-error access-result" role="alert">
           Access couldn’t be updated. Refresh and try again.
@@ -156,9 +186,7 @@ export function CoachMembers({
                     ) : (
                       <button
                         className="button button-secondary"
-                        aria-label={
-                          "Reopen " + request.displayName + "’s request"
-                        }
+                        aria-label={"Reopen request for " + request.displayName}
                         disabled={update.isPending}
                         onClick={() =>
                           update.mutate({ uid: request.uid, action: "reset" })
@@ -260,7 +288,7 @@ export function CoachMembers({
                         <button
                           className="button button-secondary"
                           aria-label={
-                            "Reopen " + player.displayName + "’s request"
+                            "Reopen request for " + player.displayName
                           }
                           disabled={update.isPending}
                           onClick={() =>

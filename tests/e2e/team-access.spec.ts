@@ -823,6 +823,11 @@ test("coach approval permits practice logging and revocation closes access", asy
       await emulator.cleanup();
     }
 
+    // Reopen the page to check a fresh server read as well as the acknowledged change.
+    await coach.reload();
+    await expect(
+      rosterRow.getByText("Access revoked", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
     await coach.getByRole("button", { name: "Sign out" }).click();
     await expect(coach.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(coach.getByRole("heading", { name: "Roster" })).toHaveCount(0);
