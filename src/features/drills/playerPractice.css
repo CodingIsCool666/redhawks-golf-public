@@ -160,6 +160,7 @@
 
 .practice-assignment-card {
   display: block;
+  container-type: inline-size;
   padding: clamp(16px, 3vw, 21px);
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -178,6 +179,14 @@
   font-weight: 730;
   letter-spacing: -0.024em;
   line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.practice-assignment-card-title p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
@@ -223,6 +232,22 @@
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
+}
+
+@container (max-width: 14rem) {
+  .practice-assignment-card-title {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px;
+  }
+
+  .practice-assignment-arrow {
+    margin-top: 3px;
+  }
+
+  .practice-assignment-card-title .practice-skill-icon {
+    display: none;
+  }
 }
 
 .practice-skill-group {
@@ -462,6 +487,7 @@
 
 .assignment-facts.player-drill-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  overflow-wrap: anywhere;
 }
 
 .player-session-editor + .player-drill-facts,
@@ -639,6 +665,12 @@
 @media (max-width: 520px) {
   .practice-hub-heading {
     display: grid;
+  }
+}
+
+@media (min-width: 401px) and (max-width: 520px) {
+  .player-drill-facts:has(> div:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

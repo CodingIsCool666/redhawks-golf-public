@@ -44,6 +44,8 @@ Redhawks serves [DM Sans](https://fonts.google.com/specimen/DM+Sans) and the [fo
 
 The reference makes skill discovery fast. In Redhawks, tapping a photo opens that exact category and pre-fills Search drills. Editing the field switches to a text search across loaded titles and skill labels. Clearing it restores all loaded drills. A player can open a protocol and come back to the same skill or text. When only part of the library is available, counts say how many drills are loaded. A future quick-drill filter would need reliable duration coverage for the current protocols and a bounded way to look it up.
 
+The reference’s Quick drills tile answers “How much can I fit in?” The Redhawks assignment card answers that question before a player opens a drill. The time under its name applies to one session. The number of sessions, deadline and scoring target form a separate row. Players can still see the saved estimate when they open the assignment. The library index has no duration field, so it cannot give a reliable count of short drills.
+
 Real course and equipment photos provide the golf context. The photos are bundled locally for use offline. Practice still opens on the coach’s assignments, where players can check the due date, required sessions and target. [Photo credits](PHOTO_CREDITS.md)
 
 A player can find the same drill through a photo or a coach assignment. When a single match is known, Open assignment is the primary action on the library drill and Log voluntary session is secondary. The assignment keeps the coach’s version and deadline. How to practice starts open above past scores on a phone. A player who already knows the setup can collapse it. Session dates have a short label showing which results belong to the assignment.

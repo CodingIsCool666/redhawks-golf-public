@@ -101,8 +101,11 @@ test("the sample connects coach assignments, drill search, and saved sessions", 
     "aria-current",
     "page",
   );
-  await page.getByRole("link", { name: /Up-and-down test/ }).click();
+  await page
+    .getByRole("link", { name: /Up-and-down test About 20 min per session/ })
+    .click();
   await expect(page.getByText("2 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("20 min", { exact: true })).toBeVisible();
   await expect(page.getByText("24 strokes or fewer")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Instructions and scoring" }),

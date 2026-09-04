@@ -116,7 +116,12 @@ export function PracticeAssignmentCard({
   assignment: Pick<
     DrillAssignment,
     "title" | "requiredSessions" | "dueOn" | "targetStrokes" | "targetSuccesses"
-  > & { protocol: Pick<DrillProtocol, "category" | "attemptsRequired"> };
+  > & {
+    protocol: Pick<
+      DrillProtocol,
+      "category" | "attemptsRequired" | "estimatedMinutes"
+    >;
+  };
   to: string;
 }) {
   const Icon = skillIcons[assignment.protocol.category];
@@ -128,7 +133,12 @@ export function PracticeAssignmentCard({
         <span className="practice-skill-icon">
           <Icon size={21} aria-hidden="true" />
         </span>
-        <h3>{assignment.title}</h3>
+        <div>
+          <h3>{assignment.title}</h3>
+          {assignment.protocol.estimatedMinutes !== null && (
+            <p>About {assignment.protocol.estimatedMinutes} min per session</p>
+          )}
+        </div>
         <ArrowRight
           className="practice-assignment-arrow"
           size={20}
