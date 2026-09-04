@@ -310,6 +310,10 @@ test("a player logs a measured session, corrects it and removes it from history"
     assignedDrill.getByText("Sessions", { exact: true }),
   ).toBeVisible();
   await expect(assignedDrill.getByText("2", { exact: true })).toBeVisible();
+  const estimate = phone ? "20 min" : "10 min";
+  await expect(
+    assignedDrill.getByText(`About ${estimate} per session`),
+  ).toBeVisible();
   await expect(
     assignedDrill.getByText(phone ? "23 strokes or fewer" : "17 of 20", {
       exact: true,
@@ -354,6 +358,7 @@ test("a player logs a measured session, corrects it and removes it from history"
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
   ).toBeFocused();
+  await expect(page.getByText(estimate, { exact: true })).toBeVisible();
   await expect(
     page.getByText(phone ? "23 strokes or fewer" : "17 of 20", { exact: true }),
   ).toBeVisible();

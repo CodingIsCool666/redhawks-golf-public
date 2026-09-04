@@ -322,9 +322,9 @@ export function PlayerDrillDetail({
                 </dd>
               </div>
             )}
-            {!drill.assigned && drill.version.estimatedMinutes !== null && (
+            {drill.version.estimatedMinutes !== null && (
               <div>
-                <dt>Est. time</dt>
+                <dt>Est. per session</dt>
                 <dd>{drill.version.estimatedMinutes} min</dd>
               </div>
             )}

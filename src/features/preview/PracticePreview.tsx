@@ -172,7 +172,7 @@ function SampleDrill({ assigned = false }: { assigned?: boolean }) {
             {formatDrillTarget(assigned ? sampleAssignment : drill, drill)}
           </dd>
         </div>
-        {assigned ? (
+        {assigned && (
           <>
             <div>
               <dt>Due</dt>
@@ -190,13 +190,12 @@ function SampleDrill({ assigned = false }: { assigned?: boolean }) {
               </dd>
             </div>
           </>
-        ) : (
-          drill.estimatedMinutes !== null && (
-            <div>
-              <dt>Est. time</dt>
-              <dd>{drill.estimatedMinutes} min</dd>
-            </div>
-          )
+        )}
+        {drill.estimatedMinutes !== null && (
+          <div>
+            <dt>Est. per session</dt>
+            <dd>{drill.estimatedMinutes} min</dd>
+          </div>
         )}
       </dl>
       <PlayerDrillGuide protocol={drill} />

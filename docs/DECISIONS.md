@@ -306,5 +306,9 @@ The coach values short-game tracking and the players want to choose what to prac
 
 The emulator acknowledged a revocation while WebKit waited for a roster read that outlasted the confirmation check. Show the confirmed status in the current coach’s loaded roster pages as soon as the transaction resolves. Refresh the roster and rankings as before. A failed transaction leaves the roster untouched. Reopening a request still requires the existing review. This change affects feedback only and needs no Rules change or migration.
 
+### Estimated time for assigned practice on 2026-12-13
+
+The sample app makes short drills easy to find. A player deciding what fits before leaving the range can see the estimate per session under the assignment title. Assignments already include the exact protocol and may have no time estimate. The drill directory only carries titles, categories and version references. A library-wide time filter would need additional reads or a versioned change to the directory. Keep the current lookup cost and schema. No migration is needed.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
