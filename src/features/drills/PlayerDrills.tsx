@@ -11,6 +11,7 @@ import {
 } from "./PlayerDrillLists";
 import { PracticeBrowse } from "./PlayerPracticePresentation";
 import { playerPracticePath, playerSessionListPath } from "./playerDrillPaths";
+import { TourGuide } from "./TourGuide";
 import type { PlayerPracticeServices } from "./playerDrillWorkspace";
 import "./assignmentWorkspace.css";
 
@@ -19,6 +20,10 @@ export function PlayerDrills(services: PlayerPracticeServices) {
 
   return (
     <Routes>
+      <Route
+        path="tour"
+        element={<TourGuide practicePath={playerPracticePath} />}
+      />
       <Route
         index
         element={

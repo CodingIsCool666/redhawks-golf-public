@@ -1,10 +1,14 @@
 .practice-hub-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px 16px;
   margin-bottom: 15px;
+}
+
+.practice-hub-heading .text-link {
+  min-height: 44px;
 }
 
 .practice-hub-heading p {
@@ -659,12 +663,6 @@
 @media (max-width: 650px) {
   body:has(.player-session-editor) .workspace-subnav.player-navigation {
     display: none;
-  }
-}
-
-@media (max-width: 520px) {
-  .practice-hub-heading {
-    display: grid;
   }
 }
 

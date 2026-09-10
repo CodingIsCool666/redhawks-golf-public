@@ -61,6 +61,16 @@ The sign-in-free sample puts a fictional assignment on Home and opens the same P
 3. Can the coach distinguish a voluntary session from an assigned one and tell whether the player met the target on time? Check what the coach would do next.
 4. After nine holes, can the player save only a total, find the saved score and tell it apart from an official score? Record time, any missed taps and whether they recognized the sync status.
 
+## Tour stats in Practice
+
+The coach shared putting and approach charts on 2026-12-13. Practice opens a read-only guide for a player or coach, with the same guide in the fictional player sample. The segmented control separates putt length in feet from approach distance in yards. Putting bars have a common 0–100% scale and visible values. For an approach the two numbers across a row are mean distances left to the hole from different lies. The longer rows have their own disclosure because the population changes.
+
+- [PropGolf putting study](https://www.propgolf.app/blog/how-often-pga-tour-pros-make-putts), October 2026 update. Use the nearest-foot table from 1,034,466 putts. The supplied labels appear shifted. For example, 39.5% belongs to 10 feet. At 8 feet the reported make rate is 52.2%. Display missed putts as the complement of the displayed make rate. Do not treat an individual distance as a range.
+- [PropGolf wedge study](https://www.propgolf.app/blog/pga-tour-wedge-proximity-30-to-100-yards), October 2026. The supplied 30–100 yard values match the fairway column. Keep the rough column separate. The study spans 125,921 shots from 2021–26 including missed greens. This is the total sample across lies and distances.
+- [PropGolf approach study](https://www.propgolf.app/blog/pga-tour-approach-proximity-by-distance), September 2026. The chart’s longer ranges had overlapping endpoints and no matching source. Use representative fairway distances from a separate analysis of 556,612 regulation approaches on par 4s and 5s. Do not interpolate between distances.
+
+These are contextual figures. A player’s 100-yard proximity covers the first qualifying approach on a hole and can include different lies and shots inside 30 yards. A Tour comparison would need matching shot definitions. Keep player tracking quick and leave drill targets to the coach.
+
 ## Coach player profile
 
 The reference’s Team view identifies a player in a short row and gives the season its own view. Redhawks connects each row in the coach's comparison to two views of that player. Round stats keeps the selected scoring filters. Practice aligns measured scores beside the drill and date, and the coach can go straight from the profile to choosing a drill for that player.

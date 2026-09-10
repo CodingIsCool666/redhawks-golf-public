@@ -11,6 +11,9 @@ export function CoachPracticeNav() {
       <NavLink to={assignmentsPath} end>
         Assignments
       </NavLink>
+      <NavLink to={drillLibraryPath + "/tour"} end>
+        Tour stats
+      </NavLink>
     </nav>
   );
 }

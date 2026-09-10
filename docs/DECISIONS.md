@@ -310,5 +310,11 @@ The emulator acknowledged a revocation while WebKit waited for a roster read tha
 
 The sample app makes short drills easy to find. A player deciding what fits before leaving the range can see the estimate per session under the assignment title. Assignments already include the exact protocol and may have no time estimate. The drill directory only carries titles, categories and version references. A library-wide time filter would need additional reads or a versioned change to the directory. Keep the current lookup cost and schema. No migration is needed.
 
+### Tour stats reference on 2026-12-13
+
+The owner shared two charts from the coach. Several putting labels do not match the attributed study. Use selected, independently checked nearest-foot observations. The short approach table matches fairway data. Label the lie and keep the longer study separate. [Sources and scope](DESIGN_REFERENCE.md#tour-stats-in-practice)
+
+Use a static reference in Practice. A player can browse drills by skill without entering more data. Published shot pools and the team’s one-observation-per-hole method differ. Avoid personal grades or automatic suggestions. G6 still governs coach approval of practice targets. No data model, migration, access or provider changes.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
