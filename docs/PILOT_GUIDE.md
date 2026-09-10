@@ -13,6 +13,12 @@ Use this guide with fictional accounts for rehearsal. Before sharing it with the
 
 **Practice example.** A player finishes two sessions on time with 25 and 23 strokes. With a target of 24 strokes or fewer, both sessions count toward completion and one meets the target. This is a fictional example for rehearsal.
 
+### Coach review before assigning drills
+
+In **Practice → Drill library**, open each of the six sample drills. Mark **Keep**, **Edit** or **Skip** on your review sheet. Check whether the practice area supports the setup, whether a player could score it consistently and how much time one session takes. For a count, specify the attempts and minimum successes. For strokes, specify the maximum total. You can leave the target blank.
+
+Check the completion example above and confirm how to count late sessions. Players choose a skill from Stats. Automatic suggestions are off. Record the coach’s decisions about practice rules under [G6](DECISIONS.md#decisions-requiring-humancoach-approval) before the drill pilot. Keep names and player results out of the review.
+
 ## Player setup on iPhone
 
 1. Open the app address supplied by your coach in Safari. Open **Share**, choose **Add to Home Screen**, turn on **Open as Web App** if offered, then tap **Add**. Open Redhawks Golf from its Home Screen icon. [Apple’s iPhone installation guide](https://support.apple.com/en-ie/guide/iphone/iphea86e5236/27/ios/27)
@@ -21,12 +27,12 @@ Use this guide with fictional accounts for rehearsal. Before sharing it with the
 
 ## After a round or practice
 
-- **Rounds.** Tap **Log a round**, enter the date and course details, then choose **Total score** or **Hole by hole**. Enter the score and tap **Save round**. For an assigned tournament or qualifier, open its card after play to add your details. Tap **Save my scorecard** when you finish. The posted result appears once the coach confirms it.
+- **Rounds.** Tap **Log a round**, enter the date and course details, then choose **Total score** or **Hole by hole**. Tap **Continue to score**, enter the score and choose **Review round**, then **Save round**. For an assigned tournament or qualifier, open its card after play to add your details. Tap **Save my scorecard** when you finish. The posted result appears once the coach confirms it.
 - **Find a score.** On **Rounds**, tap the row showing **All types** and the season. Choose a season and round type. Open a scorecard and tap **Rounds** to return to those results. Earlier seasons are read-only. Open the filter row and tap **Reset filters** to return to the current season.
 - **Compare practice scores.** On **Home**, tap **9 holes** or **18 holes** under **Practice stats**. The newest total is highlighted. Stats opens the same length for the full season. Load earlier rounds if the screen says only part of the season is showing.
 - **Short game.** Record one observation per measure per hole when you have it. Mark an up-and-down **Made** when you hole out in two strokes or fewer from a recovery shot near the green. For the first approach from 100 yards or closer, record the feet remaining, or 0 if holed. From the first shot at 160 yards or closer, count every stroke through holing out, including penalties. Leave unknown observations blank.
 - **Choose a drill.** In **Stats**, open **Round-by-round trend** to compare results and see how many shots or chances you recorded. Tap **Short game drills** or **Approach drills** to browse. Use Back to return to the same filters.
-- **Assigned practice.** In **Practice**, open your coach’s assignment and read **How to practice**. Tap **Log session**, enter your score and date, then tap **Save session**. If you played after the due date, the result appears separately as late. Tap **View assignment** to check your progress.
+- **Assigned practice.** The time under a drill name in **Practice** is an estimate for one session. Open your coach’s assignment and read **How to practice**. Tap **Log session**, enter your score and date, then tap **Save session**. If you played after the due date, the result appears separately as late. Tap **View assignment** to check your progress.
 - **Drill library.** Tap a photo under **Browse by skill** or search by drill name. If you are completing work for your coach, choose **Open assignment** or find it in **Assignments**. **Log voluntary session** saves a separate practice result. **Sessions** shows which results were assigned and which were voluntary.
 - **Offline scores.** Start round setup while connected. Reopen a saved draft in the Home Screen app on the same device and account. If the round says **Waiting to sync**, reconnect and open the app to send it. Check for **Saved to the team** before signing out or clearing app data.
 
@@ -42,6 +48,6 @@ For a forgotten password, use **Forgot password?** on Sign in. Contact your coac
 
 ## Pilot release notes
 
-- Home shows the next assigned round, coach-assigned practice and recent scores. Practice includes a searchable library, drill instructions and session history.
+- Home shows the next assigned round, coach-assigned practice and recent scores. Practice includes a searchable library, drill instructions and session history. Short game and Approach in Stats link to drills. The session form flags late work before saving.
 - The coach can select entrants, confirm posted results, see each player’s score and practice history, and publish standings to the approved audience.
 - Start round setup online. The installed app can hold the draft through a connection loss. Round setup, coach tools and drill session submission require a connection. Finish syncing with the app open.
