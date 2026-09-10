@@ -1,0 +1,200 @@
+.tour-guide {
+  max-width: 810px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.tour-guide h1 {
+  margin-block: 0 14px;
+}
+.tour-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 30rem;
+  padding: 4px;
+  background: #eae9e4;
+  border-radius: 14px;
+}
+.tour-switch button {
+  min-height: 44px;
+  font-size: 0.94rem;
+  font-weight: 650;
+  color: var(--muted);
+  padding: 5px;
+  border-radius: 10px;
+}
+.tour-switch [aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(22 30 23 / 11%);
+}
+.tour-layout {
+  margin-block-start: 16px;
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.tour-data {
+  padding: 18px clamp(12px, 4cqi, 22px) 5px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 18px;
+}
+.tour-data h2 {
+  font-size: 1.18rem;
+  letter-spacing: -0.025em;
+}
+.tour-guide p,
+.tour-guide small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.tour-data p {
+  margin-top: 4px;
+}
+.tour-data table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 10px;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}
+.tour-data :is(td, th) {
+  padding: 8px 0;
+  text-align: right;
+}
+.tour-data tr > :first-child {
+  text-align: left;
+}
+.tour-data thead {
+  color: var(--muted);
+  font-size: 0.81rem;
+}
+.tour-data thead th {
+  font-weight: 600;
+}
+.tour-data tbody th {
+  font-weight: 650;
+}
+.tour-data tbody tr,
+.tour-data details {
+  border-top: 1px solid var(--line);
+}
+.tour-data tbody tr > :nth-child(2) {
+  font-weight: 700;
+}
+.tour-data tbody tr > :nth-child(3) {
+  color: var(--muted);
+}
+.tour-putts th:nth-child(2) {
+  width: 56%;
+}
+.tour-percent {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 10px;
+  color: var(--brand);
+}
+.tour-percent > span {
+  flex: 1;
+  height: 6px;
+  background: #eeeae7;
+  border-radius: 6px;
+}
+.tour-percent > span > span {
+  display: block;
+  border-radius: inherit;
+  height: 100%;
+  background: var(--brand);
+}
+.tour-percent strong {
+  min-width: 3.25em;
+}
+.tour-guide summary,
+.tour-library {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  font-size: 0.94rem;
+  font-weight: 680;
+  cursor: pointer;
+  color: var(--brand);
+}
+.tour-guide summary::-webkit-details-marker {
+  display: none;
+}
+.tour-guide svg {
+  flex-shrink: 0;
+}
+.tour-guide details[open] summary svg {
+  transform: rotate(180deg);
+}
+.tour-guide details p {
+  padding-bottom: 9px;
+}
+.tour-context {
+  padding: 0 3px;
+}
+.tour-library {
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--brand);
+  color: white;
+  margin-bottom: 16px;
+}
+.tour-context small {
+  display: block;
+  font-size: 0.8rem;
+}
+@container (width >= 41rem) {
+  .tour-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32%);
+    gap: 30px;
+  }
+  .tour-switch {
+    max-width: calc(68% - 30px);
+  }
+  .tour-context {
+    padding: 5px 0;
+  }
+}
+@container (width < 19rem) {
+  .tour-data table {
+    font-size: 0.86rem;
+  }
+  .tour-data thead {
+    font-size: 0.77rem;
+  }
+  .tour-putts th:nth-child(2) {
+    width: auto;
+  }
+  .tour-percent > span {
+    display: none;
+  }
+  .tour-data :is(td, th) {
+    padding-inline: 2px;
+  }
+}
+@container (width < 14rem) {
+  .tour-switch {
+    grid-template-columns: 1fr;
+  }
+  .tour-data {
+    padding-inline: 7px;
+  }
+  .tour-data table {
+    font-size: 0.78rem;
+    overflow-wrap: normal;
+  }
+  .tour-data thead {
+    font-size: 0.7rem;
+  }
+  .tour-percent strong {
+    min-width: 0;
+  }
+}

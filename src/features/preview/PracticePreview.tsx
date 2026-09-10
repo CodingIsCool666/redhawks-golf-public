@@ -18,6 +18,7 @@ import {
 } from "../drills/PlayerPracticePresentation";
 import { formatDrillTarget } from "../drills/assignmentPresentation";
 import { drillCategoryLabels } from "../drills/drillPresentation";
+import { TourGuide } from "../drills/TourGuide";
 import { MissingPage } from "./MissingPage";
 import { PageHeading } from "./PageHeading";
 import { formatSampleDate, sampleSeason } from "./sampleData";
@@ -37,6 +38,10 @@ export function PracticePreview() {
   const [search, setSearch] = useState("");
   return (
     <Routes>
+      <Route
+        path="tour"
+        element={<TourGuide practicePath={samplePracticePath} />}
+      />
       <Route
         element={
           <PracticeBrowse

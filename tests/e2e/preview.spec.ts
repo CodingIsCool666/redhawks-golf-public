@@ -309,6 +309,18 @@ test("the offline shell precaches only same-origin static assets", async ({
   );
   expect(photoTypes).toEqual(practicePhotos.map(() => "image/webp"));
   await page.goto("/preview/player/practice");
+  await page.getByRole("link", { name: "Tour stats" }).click();
+  await expect(
+    page.getByRole("row", { name: "8 ft 52.2% 47.8%" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Approach", exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("row", { name: "90–100 yd 18.8 ft 33.9 ft" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Approach drills" }).click();
+  await expect(page.getByLabel("Search drills")).toHaveValue("Approach");
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
   await page.getByRole("link", { name: "Putting 2 drills" }).click();
   await page.getByRole("link", { name: "Three-foot putting circle" }).click();
   await expect(

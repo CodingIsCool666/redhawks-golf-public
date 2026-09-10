@@ -22,6 +22,7 @@ export function isPlayerDrillPath(path: string) {
   if (
     [
       playerPracticePath,
+      playerPracticePath + "/tour",
       playerDrillLibraryPath,
       playerSessionListPath,
     ].includes(path)

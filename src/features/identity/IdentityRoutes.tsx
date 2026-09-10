@@ -92,6 +92,9 @@ const CoachRankingPreview = lazy(async () => ({
 const CoachDrillLibrary = lazy(async () => ({
   default: (await import("../drills/CoachDrillLibrary")).CoachDrillLibrary,
 }));
+const TourGuide = lazy(async () => ({
+  default: (await import("../drills/TourGuide")).TourGuide,
+}));
 const CoachAssignments = lazy(async () => ({
   default: (await import("../drills/CoachAssignments")).CoachAssignments,
 }));
@@ -109,6 +112,7 @@ const memberPaths = new Set([
   "/coach/rankings",
   "/coach/events",
   "/coach/practice",
+  "/coach/practice/tour",
   "/coach/members",
   "/coach/courses",
   "/coach/settings",
@@ -639,6 +643,18 @@ function AuthorizedWorkspace({
                     library={drills}
                     results={drillResults}
                   />
+                </Suspense>
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/practice/tour"
+            element={
+              isCoach ? (
+                <Suspense fallback={<p role="status">Opening Tour stats…</p>}>
+                  <TourGuide practicePath="/coach/practice" coach />
                 </Suspense>
               ) : (
                 denied()

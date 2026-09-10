@@ -36,6 +36,14 @@ test("coach publishes a drill to selected players and manages the assignment", a
   await expect(
     page.getByRole("heading", { name: "Drill library" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Tour stats" }).click();
+  await expect(
+    page.getByRole("row", { name: "10 ft 39.5% 60.5%" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Putting drills" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("link", { name: "Drill library", exact: true }).click();
   if (!phone) {
     await page.getByRole("link", { name: "Assignments", exact: true }).click();
     await expect(
@@ -299,6 +307,10 @@ test("a player logs a measured session, corrects it and removes it from history"
     page.getByRole("heading", { name: "Practice", exact: true }),
   ).toBeVisible();
   const inbox = page.getByRole("region", { name: "My assignments" });
+  await page.getByRole("link", { name: "Tour stats" }).click();
+  await page.getByRole("link", { name: "Putting drills" }).click();
+  await expect(page.getByLabel("Search drills")).toHaveValue("Putting");
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
   const coachAssignments = inbox.getByRole("region", {
     name: "From your coach",
   });

@@ -6,6 +6,7 @@ import {
   Crosshair,
   Flag,
   Map,
+  Ruler,
   Target,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -85,8 +86,13 @@ export function PracticeBrowse({
   return (
     <>
       <header className="practice-hub-heading">
-        <h1>Practice</h1>
-        <p>{season}</p>
+        <div>
+          <h1>Practice</h1>
+          <p>{season}</p>
+        </div>
+        <Link to={practicePath + "/tour"} className="text-link">
+          <Ruler size={18} aria-hidden="true" /> Tour stats
+        </Link>
       </header>
       <nav className="practice-view-nav" aria-label="Practice views">
         <NavLink to={practicePath} end>
