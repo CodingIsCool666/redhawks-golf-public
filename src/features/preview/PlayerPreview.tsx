@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { HomePracticeCard } from "../practice/HomePracticeCard";
 import { formatToPar, RoundScore } from "../practice/RoundScore";
+import { RecordedShortGame } from "../practice/ScorecardSummary";
 import { MissingPage } from "./MissingPage";
 import { PageHeading } from "./PageHeading";
 import {
@@ -206,8 +207,12 @@ export function SampleScorecard({ role }: { role: "player" | "coach" }) {
               <tr>
                 <th scope="col">Hole</th>
                 <th scope="col">Par</th>
-                <th scope="col">Strokes</th>
-                <th scope="col">To par</th>
+                <th scope="col" aria-label="Strokes">
+                  Score
+                </th>
+                <th scope="col" aria-label="To par">
+                  +/−
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -233,9 +238,12 @@ export function SampleScorecard({ role }: { role: "player" | "coach" }) {
           </table>
         ) : (
           <p className="panel-empty">
-            This score-only round has no hole-by-hole results.
+            {round.shortGame
+              ? "No hole-by-hole scores were recorded."
+              : "This score-only round has no hole-by-hole results."}
           </p>
         )}
+        {round.shortGame && <RecordedShortGame card={round.shortGame} />}
       </section>
     </>
   );

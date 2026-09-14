@@ -2,6 +2,10 @@
 
 Use this guide with fictional accounts for rehearsal. Before sharing it with the team, the school approves the app address, account eligibility, privacy notice, and support contact. [Pilot approvals](DECISIONS.md#decisions-requiring-humancoach-approval)
 
+## Try the sample without an account
+
+Open **View sample app** or go directly to `/preview/player/home`. Use only fictional data for this review. In **Practice → Tour stats**, switch between **Putting** and **Approach**, then open the matching drills. In **Stats**, compare **9 holes** with **18 holes**. Check **Team** for example standings. Choose **Coach view** for a sample roster and scorecards. The sample does not save changes. The signed-in workflows below require an authorized account.
+
 ## Coach quick start
 
 1. **Approve a player.** In **Team access**, match the name under **Join requests** to your roster. Approve the request and ask the player to check that Home opens.

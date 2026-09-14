@@ -312,7 +312,10 @@ async function publish(standings: Locator) {
 
 async function expectTie(table: Locator, name: string) {
   const row = table.getByRole("rowheader", { name, exact: true }).locator("..");
-  await expect(row.getByRole("cell").first()).toHaveText("1");
+  // The narrow layout repeats the column heading inside the cell for sighted readers.
+  const rank = row.getByRole("cell").first();
+  await expect(rank).toBeVisible();
+  await expect(rank).toHaveAccessibleName("1");
   await expect(
     row.getByRole("cell", { name: "2.0", exact: true }),
   ).toBeVisible();

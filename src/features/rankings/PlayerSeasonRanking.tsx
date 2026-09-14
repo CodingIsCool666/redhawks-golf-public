@@ -7,6 +7,7 @@ import type {
 } from "../../application/golf/playerRanking";
 import { demoTeamId } from "../../application/identity/repository";
 import type { RankingAudienceEntry } from "../../domain/golf/rankingPublication";
+import { GolfDate } from "../practice/ScorecardSummary";
 import "./player-ranking.css";
 
 const rankingMessage = {
@@ -14,6 +15,31 @@ const rankingMessage = {
   coachOnly: "Season standings are visible to coaches.",
   legacy: "Ask your coach to update this season’s publication.",
 };
+
+export function TeamSeason({
+  teamName,
+  season,
+}: {
+  teamName: string;
+  season: { name: string; startsOn: string; endsOn: string };
+}) {
+  return (
+    <section
+      className="player-team-season"
+      aria-labelledby="player-team-season-title"
+    >
+      <img src="/icons/icon-192.png" width="64" height="64" alt="" />
+      <div>
+        <p>{teamName}</p>
+        <h2 id="player-team-season-title">{season.name}</h2>
+        <p className="player-team-season-dates">
+          <GolfDate value={season.startsOn} /> to{" "}
+          <GolfDate value={season.endsOn} />
+        </p>
+      </div>
+    </section>
+  );
+}
 
 export function PlayerSeasonRanking({
   uid,
@@ -73,7 +99,7 @@ export function PlayerSeasonRanking({
   );
 }
 
-function RankingSnapshot({
+export function RankingSnapshot({
   ranking,
   uid,
   timeZone,
@@ -204,7 +230,10 @@ function RankingSnapshot({
                     key={entry.playerId}
                     data-current={entry.playerId === uid || undefined}
                   >
-                    <td>{entry.rank ?? "—"}</td>
+                    <td>
+                      <span aria-hidden="true">Rank</span>
+                      {entry.rank ?? "—"}
+                    </td>
                     <th scope="row">
                       {entry.displayName}{" "}
                       {entry.playerId === uid && (
@@ -214,8 +243,14 @@ function RankingSnapshot({
                         <span className="entry-hint">Provisional</span>
                       )}
                     </th>
-                    <td>{displayMean(entry)}</td>
-                    <td>{entry.roundsUsed}</td>
+                    <td>
+                      <span aria-hidden="true">Mean</span>
+                      {displayMean(entry)}
+                    </td>
+                    <td>
+                      <span aria-hidden="true">Rounds used</span>
+                      {entry.roundsUsed}
+                    </td>
                   </tr>
                 ))}
               </tbody>

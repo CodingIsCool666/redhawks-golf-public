@@ -101,6 +101,26 @@
   outline-color: white;
 }
 
+@media (max-width: 299px) {
+  .home-practice-content {
+    padding-inline: 12px;
+  }
+
+  .home-practice-content .home-practice-drill {
+    display: block;
+    font-size: 1.35rem;
+  }
+
+  .home-practice .home-practice-action {
+    padding-inline: 10px;
+    text-align: center;
+  }
+
+  .home-practice-action svg {
+    display: none;
+  }
+}
+
 .home-card {
   min-width: 0;
   padding: clamp(15px, 3vw, 23px);

@@ -536,7 +536,38 @@ h2 {
 
 .preview-scorecard-summary {
   align-items: center;
+  flex-wrap: wrap;
   padding: 18px 22px;
+}
+
+.detail-panel .recorded-stats {
+  padding: 12px clamp(12px, 4vw, 20px);
+  border-top: 1px solid var(--line);
+}
+
+.detail-panel .recorded-stats dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 300px) {
+  .preview-scorecard-summary {
+    padding: 12px;
+  }
+
+  .detail-panel .scorecard-table :is(th, td) {
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-panel .recorded-stats > div {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .detail-panel .recorded-stats dd {
+    text-align: start;
+  }
 }
 
 .preview-scorecard-summary h2 {
@@ -1140,7 +1171,10 @@ h2 {
   }
 
   .player-workspace .mobile-nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .player-workspace .mobile-nav .nav-link {
+    padding-inline: 1px;
   }
 
   .page-heading {

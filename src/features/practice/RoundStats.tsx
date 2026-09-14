@@ -6,6 +6,7 @@ import type {
 } from "../../application/golf/repositories";
 import { golfMetrics } from "../../domain/golf/metrics";
 import { recentGolfDates } from "../../domain/golf/values";
+import { playerDrillLibraryPath } from "../drills/playerDrillPaths";
 import { ScoringMeasures } from "./ScoringMeasures";
 import { useScoringHistory } from "./useScoringHistory";
 import type { ScoringKind } from "./useScoringHistory";
@@ -127,9 +128,12 @@ export function RoundStats({
             <ScoringMeasures
               metrics={metrics}
               length={length}
-              onBrowseDrills={
+              drills={
                 onBrowseDrills
-                  ? () => onBrowseDrills({ kind, length, period })
+                  ? {
+                      libraryPath: playerDrillLibraryPath,
+                      onOpen: () => onBrowseDrills({ kind, length, period }),
+                    }
                   : undefined
               }
             />
@@ -261,7 +265,7 @@ export function ScoringNotes({
   );
 }
 
-function LengthFilter({
+export function LengthFilter({
   length,
   setLength,
 }: {

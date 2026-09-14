@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  ChartNoAxesColumnIncreasing,
   ClipboardList,
   House,
   LayoutDashboard,
@@ -14,6 +15,12 @@ const playerLinks = [
   { label: "Home", to: "/preview/player/home", icon: House },
   { label: "Practice", to: samplePracticePath, icon: Target },
   { label: "Rounds", to: "/preview/player/rounds", icon: ClipboardList },
+  {
+    label: "Stats",
+    to: "/preview/player/stats",
+    icon: ChartNoAxesColumnIncreasing,
+  },
+  { label: "Team", to: "/preview/player/team", icon: UsersRound },
 ];
 const coachLinks = [
   { label: "Overview", to: "/preview/coach/overview", icon: LayoutDashboard },
@@ -109,10 +116,14 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
             </div>
           </div>
         </header>
+        <Navigation
+          links={links}
+          className={isCoach ? "mobile-nav" : "mobile-nav player-navigation"}
+          label={label}
+        />
         <main className="workspace-content" id="main-content" tabIndex={-1}>
           <Outlet />
         </main>
-        <Navigation links={links} className="mobile-nav" label={label} />
       </div>
     </div>
   );

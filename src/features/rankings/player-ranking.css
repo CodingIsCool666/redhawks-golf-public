@@ -66,6 +66,10 @@
   margin-block-end: 12px;
 }
 
+.team-ranking h2 + .entry-hint {
+  margin-block-end: 12px;
+}
+
 .player-ranking-score {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
@@ -118,6 +122,7 @@
 
 .player-ranking-standings {
   margin-block-start: 19px;
+  container-type: inline-size;
 }
 
 .player-ranking-standings h3 {
@@ -202,7 +207,7 @@
 }
 
 .player-rank-column {
-  width: clamp(39px, 8vw, 64px);
+  width: clamp(3rem, 8vw, 64px);
 }
 
 .player-mean-column {
@@ -235,15 +240,59 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--line);
   }
+}
 
-  .player-ranking-standings :is(th, td) {
-    padding-inline: 4px;
-    overflow-wrap: anywhere;
+.player-ranking-standings td > span {
+  display: none;
+}
+
+@container (max-width: 18.75rem) {
+  .player-ranking-standings thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
 
-  .player-rank-column,
-  .player-mean-column,
-  .player-rounds-column {
-    width: 20%;
+  .player-ranking-standings colgroup {
+    display: none;
+  }
+
+  .player-ranking-standings tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 6px;
+    padding: 10px 8px;
+  }
+
+  .player-ranking-standings tbody :is(td, th) {
+    padding: 0;
+    text-align: start;
+  }
+
+  .player-ranking-standings tbody th {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  .player-ranking-standings td > span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+}
+
+@container (max-width: 12rem) {
+  .player-ranking-standings tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player-ranking-standings tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
   }
 }

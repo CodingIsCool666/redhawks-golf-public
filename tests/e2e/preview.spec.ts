@@ -24,6 +24,12 @@ test.describe("first-route downloads", () => {
       .getByRole("link", { name: "Drill library", exact: true })
       .click();
     await expect(page.getByLabel("Search drills")).toBeVisible();
+    await page.getByRole("link", { name: "Stats", exact: true }).click();
+    await expect(page.getByLabel("Scoring summary")).toBeVisible();
+    await page.getByRole("link", { name: "Team", exact: true }).click();
+    await expect(
+      page.getByRole("table", { name: "Current published team standings" }),
+    ).toBeVisible();
     expect(downloads).toEqual([]);
 
     await page.unroute(authBundle);
@@ -31,6 +37,67 @@ test.describe("first-route downloads", () => {
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
     expect(downloads).toEqual([expect.stringMatching(authBundle)]);
   });
+});
+
+test("sample player can follow a skill from Stats to Practice and inspect separate team standings", async ({
+  page,
+}) => {
+  await page.goto("/preview/player/home");
+  const navigation = page.getByRole("navigation", {
+    name: "Player navigation",
+  });
+  await expect(navigation.getByRole("link")).toHaveText([
+    "Home",
+    "Practice",
+    "Rounds",
+    "Stats",
+    "Team",
+  ]);
+  await navigation.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByLabel("Scoring summary")).toContainText("43.0");
+  await expect(page.getByText("3 of 6 chances")).toBeVisible();
+  await expect(page.getByText("16.0 ft", { exact: true })).toBeVisible();
+  await expect(page.getByText("5 recorded shots")).toBeVisible();
+  await expect(page.getByText("4 of 7 chances")).toBeVisible();
+  await page.getByRole("link", { name: "Short game drills" }).click();
+  await expect(page.getByLabel("Search drills")).toHaveValue("Short game");
+  await page.goBack();
+  await page.getByRole("button", { name: "18 holes" }).click();
+  await expect(page.getByLabel("Scoring summary")).toContainText("82.0");
+  await expect(
+    page.getByText("Add short-game stats on a scorecard to see them here."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Approach drills" }).click();
+  await expect(page.getByLabel("Search drills")).toHaveValue("Approach");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "18 holes" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await navigation.getByRole("link", { name: "Team" }).click();
+  const table = page.getByRole("table", {
+    name: "Current published team standings",
+  });
+  await expect(
+    table.getByRole("row", { name: "2 Avery Brooks You 79.5 6" }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole("row", { name: /Morgan Ellis Provisional/ }),
+  ).toBeVisible();
+  await page.getByText("Ranking rules").click();
+  await expect(
+    page.getByText(/18-hole tournament and qualifier results/),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "125%";
+  });
+  const current = table.getByRole("row", { name: "2 Avery Brooks You 79.5 6" });
+  await expect(current.getByRole("rowheader")).toBeVisible();
+  await expect(current.getByText("Rounds used")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
 });
 
 test("player can open the featured scorecard and return to round history", async ({
@@ -53,6 +120,21 @@ test("player can open the featured scorecard and return to round history", async
   await expect(
     scorecard.getByRole("row", { name: "Total 36 42 +6" }),
   ).toBeVisible();
+  await expect(page.getByLabel("Recorded short-game stats")).toContainText(
+    "14.0 ft",
+  );
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 206, height: 830 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "125%";
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(206);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  if (original) await page.setViewportSize(original);
   await page
     .getByRole("link", { name: "Practice rounds", exact: true })
     .click();
@@ -214,6 +296,8 @@ test("layouts fit a narrow phone and handle missing routes", async ({
     "/preview/player/home",
     "/preview/coach/overview",
     "/preview/player/rounds/cedar-bluff-9",
+    "/preview/player/stats",
+    "/preview/player/team",
     "/preview/player/practice",
     "/preview/player/practice/library",
     "/preview/player/practice/assignments/sample-up-and-down",
@@ -308,6 +392,14 @@ test("the offline shell precaches only same-origin static assets", async ({
     practicePhotos,
   );
   expect(photoTypes).toEqual(practicePhotos.map(() => "image/webp"));
+  await page.goto("/preview/player/team");
+  await expect(
+    page.getByRole("table", { name: "Current published team standings" }),
+  ).toBeVisible();
+  await page.goto("/preview/player/stats");
+  await expect(
+    page.getByRole("application", { name: "Strokes by round" }),
+  ).toBeVisible();
   await page.goto("/preview/player/practice");
   await page.getByRole("link", { name: "Tour stats" }).click();
   await expect(
