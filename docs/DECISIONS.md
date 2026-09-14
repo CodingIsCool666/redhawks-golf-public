@@ -316,5 +316,11 @@ The owner shared two charts from the coach. Several putting labels do not match 
 
 Use a static reference in Practice. A player can browse drills by skill without entering more data. Published shot pools and the team’s one-observation-per-hole method differ. Avoid personal grades or automatic suggestions. G6 still governs coach approval of practice targets. No data model, migration, access or provider changes.
 
+### School review on 2026-12-13
+
+The owner reported coach and school approval to try the site before team rollout. Use a temporary Firebase Hosting preview channel on the existing Spark rehearsal project. Share fictional examples only. Keep the live channel, access grants, database and billing unchanged. A preview link can be opened by anyone who has it.
+
+Use the same five player tabs in the public sample. Stats calculates from the sample scorecards. Team illustrates a separate publication under an example policy. Neither view reads team data. The example does not select a ranking policy for the team. Confirm the school’s owner, privacy, roster, account and support details and the coach’s specific policies before recording real student information. No schema change or migration.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

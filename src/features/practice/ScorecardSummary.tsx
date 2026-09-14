@@ -1,6 +1,6 @@
 import type { CourseSnapshot } from "../../domain/golf/course";
 import { shortGameMetrics } from "../../domain/golf/metrics";
-import type { PracticeDetail } from "../../domain/golf/round";
+import type { PracticeDetail, ShortGameCard } from "../../domain/golf/round";
 import { holeKey } from "../../domain/golf/values";
 import { scoreToParLabel } from "./RoundScore";
 import {
@@ -33,9 +33,6 @@ export function ScorecardSummary({
   course: CourseSnapshot;
 }) {
   const relativeLabel = scoreToParLabel(detail.reportedGross, course.parTotal);
-  const shortGame = detail.shortGame
-    ? shortGameMetrics(Object.values(detail.shortGame))
-    : null;
   return (
     <div className="scorecard-summary">
       <dl className="scorecard-total">
@@ -79,25 +76,30 @@ export function ScorecardSummary({
       ) : (
         <QuickSummary
           counts={detail.counts}
-          hasShortGame={shortGame !== null}
+          hasShortGame={Boolean(detail.shortGame)}
         />
       )}
-      {shortGame && (
-        <dl className="recorded-stats" aria-label="Recorded short-game stats">
-          {shortGameMeasures
-            .filter((key) => shortGame[key].value !== null)
-            .map((key) => (
-              <div key={key}>
-                <dt>{shortGameLabels[key]}</dt>
-                <dd>
-                  {formatMetric(shortGame[key])} ·{" "}
-                  {shortGameCoverage(shortGame[key])}
-                </dd>
-              </div>
-            ))}
-        </dl>
-      )}
+      {detail.shortGame && <RecordedShortGame card={detail.shortGame} />}
     </div>
+  );
+}
+
+export function RecordedShortGame({ card }: { card: ShortGameCard }) {
+  const shortGame = shortGameMetrics(Object.values(card));
+  return (
+    <dl className="recorded-stats" aria-label="Recorded short-game stats">
+      {shortGameMeasures
+        .filter((key) => shortGame[key].value !== null)
+        .map((key) => (
+          <div key={key}>
+            <dt>{shortGameLabels[key]}</dt>
+            <dd>
+              {formatMetric(shortGame[key])} ·{" "}
+              {shortGameCoverage(shortGame[key])}
+            </dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 

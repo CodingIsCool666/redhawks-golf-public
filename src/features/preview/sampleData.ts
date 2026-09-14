@@ -1,3 +1,5 @@
+import type { ShortGameCard } from "../../domain/golf/round";
+
 type SampleHole = { number: number; par: number; strokes: number };
 
 export type SampleRound = {
@@ -11,6 +13,7 @@ export type SampleRound = {
   par: number;
   gross: number;
   holes?: SampleHole[];
+  shortGame?: ShortGameCard;
 };
 
 export const sampleSeason = "Fall 2026";
@@ -45,6 +48,12 @@ export const featuredRound = {
   par: cedarHoles.reduce((total, hole) => total + hole.par, 0),
   gross: cedarHoles.reduce((total, hole) => total + hole.strokes, 0),
   holes: cedarHoles,
+  shortGame: {
+    h01: { upAndDown: true, proximityFeet: 6, strokesInside160: 3 },
+    h04: { upAndDown: false, proximityFeet: 24, strokesInside160: 4 },
+    h05: { upAndDown: null, proximityFeet: 12, strokesInside160: 3 },
+    h07: { upAndDown: true, proximityFeet: null, strokesInside160: 3 },
+  },
 } satisfies SampleRound;
 
 export const sampleRounds: SampleRound[] = [
@@ -92,6 +101,11 @@ export const sampleRounds: SampleRound[] = [
     tee: "Blue tees",
     par: 36,
     gross: 44,
+    shortGame: {
+      h11: { upAndDown: false, proximityFeet: 30, strokesInside160: 4 },
+      h13: { upAndDown: true, proximityFeet: 8, strokesInside160: 3 },
+      h18: { upAndDown: false, proximityFeet: null, strokesInside160: 4 },
+    },
   },
   {
     id: "cameron-meadow-creek-18",

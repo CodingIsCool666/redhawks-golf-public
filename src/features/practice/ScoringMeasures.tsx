@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { AppErrorBoundary } from "../../app/AppErrorBoundary";
 import type { golfMetrics, Metric } from "../../domain/golf/metrics";
-import { playerDrillLibraryPath } from "../drills/playerDrillPaths";
 import { PracticeSkillTile } from "../drills/PracticeSkillTile";
 import { GolfDate } from "./ScorecardSummary";
 import {
@@ -14,16 +13,17 @@ import {
 import type { ShortGameMeasure } from "./measureDisplay";
 
 type RoundMetrics = ReturnType<typeof golfMetrics>;
+type DrillLinks = { libraryPath: string; onOpen?: () => void };
 const ScoreTrendChart = lazy(() => import("./ScoreTrendChart"));
 
 export function ScoringMeasures({
   metrics,
   length,
-  onBrowseDrills,
+  drills,
 }: {
   metrics: RoundMetrics;
   length: 9 | 18;
-  onBrowseDrills?: () => void;
+  drills?: DrillLinks;
 }) {
   const best = metrics.bestRounds[0];
   return (
@@ -51,7 +51,7 @@ export function ScoringMeasures({
             <dd>{metrics.roundCount}</dd>
           </div>
         </dl>
-        <ShortGameStats metrics={metrics} onBrowseDrills={onBrowseDrills} />
+        <ShortGameStats metrics={metrics} drills={drills} />
       </div>
       <p className="sr-only" role="status">
         Showing {metrics.roundCount} {length}-hole{" "}
@@ -113,10 +113,10 @@ export function ScoringMeasures({
 
 function ShortGameStats({
   metrics,
-  onBrowseDrills,
+  drills,
 }: {
   metrics: RoundMetrics;
-  onBrowseDrills?: () => void;
+  drills?: DrillLinks;
 }) {
   const [showTrend, setShowTrend] = useState(false);
   const [selected, setSelected] = useState<ShortGameMeasure | null>(null);
@@ -258,14 +258,14 @@ function ShortGameStats({
           </details>
         </>
       )}
-      {onBrowseDrills && (
+      {drills && (
         <nav className="stats-drills" aria-label="Browse drills by skill">
           {(["shortGame", "approach"] as const).map((category) => (
             <PracticeSkillTile
               key={category}
               category={category}
-              libraryPath={playerDrillLibraryPath}
-              onOpen={onBrowseDrills}
+              libraryPath={drills.libraryPath}
+              onOpen={drills.onOpen}
             />
           ))}
         </nav>

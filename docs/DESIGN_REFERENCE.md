@@ -61,6 +61,10 @@ The sign-in-free sample puts a fictional assignment on Home and opens the same P
 3. Can the coach distinguish a voluntary session from an assigned one and tell whether the player met the target on time? Check what the coach would do next.
 4. After nine holes, can the player save only a total, find the saved score and tell it apart from an official score? Record time, any missed taps and whether they recognized the sync status.
 
+### Trying the five player tabs
+
+Open the fictional player sample and switch between Home, Practice, Rounds, Stats and Team. Follow the two nine-hole cards into Stats. Five measured approaches contribute to the 16.0 ft average. Changing to 18 holes shows a total with no short-game observations. The skill links stay in the sample and Back restores the selected length. The Team example illustrates what a shared publication looks like, including the current player and a provisional entry. At larger text sizes, standings put each name above the labeled values so columns stay distinct.
+
 ## Tour stats in Practice
 
 The coach shared putting and approach charts on 2026-12-13. Practice opens a read-only guide for a player or coach, with the same guide in the fictional player sample. The segmented control separates putt length in feet from approach distance in yards. Putting bars have a common 0–100% scale and visible values. For an approach the two numbers across a row are mean distances left to the hole from different lies. The longer rows have their own disclosure because the population changes.

@@ -12,12 +12,15 @@ import {
   SampleScorecard,
 } from "../features/preview/PlayerPreview";
 import { WorkspaceLayout } from "./WorkspaceLayout";
+import "../features/practice/practice.css";
 
 const PracticePreview = lazy(() =>
   import("../features/preview/PracticePreview").then(({ PracticePreview }) => ({
     default: PracticePreview,
   })),
 );
+const SampleStats = lazy(() => import("../features/preview/SampleStats"));
+const SampleTeam = lazy(() => import("../features/preview/SampleTeam"));
 
 export function PreviewApp() {
   return (
@@ -38,6 +41,22 @@ export function PreviewApp() {
         <Route
           path="rounds/:roundId"
           element={<SampleScorecard role="player" />}
+        />
+        <Route
+          path="stats"
+          element={
+            <Suspense fallback={<p role="status">Opening Stats…</p>}>
+              <SampleStats />
+            </Suspense>
+          }
+        />
+        <Route
+          path="team"
+          element={
+            <Suspense fallback={<p role="status">Opening Team…</p>}>
+              <SampleTeam />
+            </Suspense>
+          }
         />
         <Route path="*" element={<MissingPage />} />
       </Route>

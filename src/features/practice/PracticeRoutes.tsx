@@ -16,7 +16,10 @@ import type { SeasonExportService } from "../../application/golf/seasonExport";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { localGolfDate } from "../../domain/golf/values";
-import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
+import {
+  PlayerSeasonRanking,
+  TeamSeason,
+} from "../rankings/PlayerSeasonRanking";
 import { DraftScore } from "./DraftScore";
 import { PlayerHomeOverview } from "./PlayerHomeOverview";
 import { PlayerRoundHistory } from "./PlayerRoundHistory";
@@ -334,27 +337,10 @@ export function PracticeRoutes({
               </header>
               {active && !access.isError && (
                 <div className="player-team-overview">
-                  <section
-                    className="player-team-season"
-                    aria-labelledby="player-team-season-title"
-                  >
-                    <img
-                      src="/icons/icon-192.png"
-                      width="64"
-                      height="64"
-                      alt=""
-                    />
-                    <div>
-                      <p>{active.team.name}</p>
-                      <h2 id="player-team-season-title">
-                        {active.season.name}
-                      </h2>
-                      <p className="player-team-season-dates">
-                        <GolfDate value={active.season.startsOn} /> to{" "}
-                        <GolfDate value={active.season.endsOn} />
-                      </p>
-                    </div>
-                  </section>
+                  <TeamSeason
+                    teamName={active.team.name}
+                    season={active.season}
+                  />
                   <PlayerSeasonRanking
                     key={routeKey}
                     uid={uid}
