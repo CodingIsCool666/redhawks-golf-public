@@ -184,9 +184,11 @@ export function IdentityRoutes({
         >
           Try again
         </button>
-        <Link className="text-link" to="/preview/player/home">
-          View sample app
-        </Link>
+        {import.meta.env.MODE === "emulator" && (
+          <Link className="text-link" to="/preview/player/home">
+            View sample app
+          </Link>
+        )}
       </IdentityFrame>
     );
   }

@@ -2,7 +2,13 @@
 
 Use this guide with fictional accounts for rehearsal. Before sharing it with the team, the school approves the app address, account eligibility, privacy notice, and support contact. [Pilot approvals](DECISIONS.md#decisions-requiring-humancoach-approval)
 
-## Try the sample without an account
+## First coach on the team site
+
+1. Open [Create an account](https://golf.example.test/register) with your school staff email. Choose **Send verification email**, open the link in your inbox, then return and choose **I’ve verified my email**.
+2. Stop before requesting player access. Confirm the email address directly with the administrator. Keep your password and verification link private. The administrator checks the verified account and assigns the first coach role separately.
+3. After the administrator confirms setup, sign in again. In **Settings → Manage seasons**, start the first season. Check the course library and drill library before inviting players. Use the approved roster and school support process.
+
+## Try the sample without an account in the emulator
 
 Open **View sample app** or go directly to `/preview/player/home`. Use only fictional data for this review. In **Practice → Tour stats**, switch between **Putting** and **Approach**, then open the matching drills. In **Stats**, compare **9 holes** with **18 holes**. Check **Team** for example standings. Choose **Coach view** for a sample roster and scorecards. The sample does not save changes. The signed-in workflows below require an authorized account.
 
@@ -19,7 +25,7 @@ Open **View sample app** or go directly to `/preview/player/home`. Use only fict
 
 ### Coach review before assigning drills
 
-In **Practice → Drill library**, open each of the six sample drills. Mark **Keep**, **Edit** or **Skip** on your review sheet. Check whether the practice area supports the setup, whether a player could score it consistently and how much time one session takes. For a count, specify the attempts and minimum successes. For strokes, specify the maximum total. You can leave the target blank.
+In the rehearsal, open each of the six sample drills under **Practice → Drill library**. Mark **Keep**, **Edit** or **Skip** on your review sheet. The team library starts empty. Use **New drill** to add approved drills. Check whether the practice area supports the setup, whether a player could score it consistently and how much time one session takes. For a count, specify the attempts and minimum successes. For strokes, specify the maximum total. You can leave the target blank.
 
 Check the completion example above and confirm how to count late sessions. Players choose a skill from Stats. Automatic suggestions are off. Record the coach’s decisions about practice rules under [G6](DECISIONS.md#decisions-requiring-humancoach-approval) before the drill pilot. Keep names and player results out of the review.
 

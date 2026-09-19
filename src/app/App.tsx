@@ -12,7 +12,7 @@ export function App({
 }) {
   return (
     <Routes>
-      <Route path={previewRoutePath} element={preview} />
+      {preview && <Route path={previewRoutePath} element={preview} />}
       <Route path="*" element={account} />
     </Routes>
   );

@@ -27,7 +27,7 @@
     ],
     "rewrites": [
       {
-        "regex": "^/(preview|player|coach)(/.*)?$",
+        "regex": "^/(player|coach)(/.*)?$",
         "destination": "/index.html"
       },
       {

@@ -7,7 +7,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import firebaseConfig from "./firebase.json" with { type: "json" };
 import { readFirebaseEnvironment } from "./src/infrastructure/firebase/firebaseEnvironment.ts";
 
-const hostingConfig: Plugin = {
+const hostingConfig = (sample: boolean): Plugin => ({
   name: "redhawks-hosting-config",
   apply: "build",
   async writeBundle({ dir }, bundle) {
@@ -21,6 +21,12 @@ const hostingConfig: Plugin = {
       .sort();
     const hosting = {
       ...firebaseConfig.hosting,
+      rewrites: [
+        ...firebaseConfig.hosting.rewrites,
+        ...(sample
+          ? [{ regex: "^/preview(/.*)?$", destination: "/index.html" }]
+          : []),
+      ],
       public: basename(output),
       headers: [
         ...firebaseConfig.hosting.headers,
@@ -40,56 +46,56 @@ const hostingConfig: Plugin = {
       `${JSON.stringify({ hosting }, null, 2)}\n`,
     );
   },
-};
-
-const config = {
-  plugins: [
-    react(),
-    tailwindcss(),
-    hostingConfig,
-    VitePWA({
-      registerType: "prompt",
-      manifest: {
-        id: "/",
-        name: "Redhawks Golf",
-        short_name: "Redhawks Golf",
-        start_url: "/",
-        scope: "/",
-        display: "standalone",
-        theme_color: "#f7f6f2",
-        background_color: "#f7f6f2",
-        icons: [
-          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          {
-            src: "/icons/icon-maskable-512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
-      workbox: {
-        globPatterns: ["**/*.{css,html,js,png,webp,webmanifest,woff2}"],
-        globIgnores: ["**/404.html"],
-        navigateFallback: "/index.html",
-        navigateFallbackDenylist: [
-          /^\/__\//,
-          /^\/auth\/action(?:\/|$)/,
-          /^\/(?:assets|icons)(?:[/?]|$)/,
-          /^\/404\.html(?:\?|$)/,
-          /^\/dm-sans-license\.txt(?:\?|$)/,
-        ],
-        clientsClaim: true,
-        cleanupOutdatedCaches: true,
-      },
-    }),
-  ],
-  server: { host: "127.0.0.1", strictPort: true },
-  preview: { host: "127.0.0.1", strictPort: true },
-};
+});
 
 export default defineConfig(({ mode, command }) => {
+  const config = {
+    plugins: [
+      react(),
+      tailwindcss(),
+      hostingConfig(mode === "emulator"),
+      VitePWA({
+        registerType: "prompt",
+        manifest: {
+          id: "/",
+          name: "Redhawks Golf",
+          short_name: "Redhawks Golf",
+          start_url: "/",
+          scope: "/",
+          display: "standalone",
+          theme_color: "#f7f6f2",
+          background_color: "#f7f6f2",
+          icons: [
+            { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+            {
+              src: "/icons/icon-maskable-512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ["**/*.{css,html,js,png,webp,webmanifest,woff2}"],
+          globIgnores: ["**/404.html"],
+          navigateFallback: "/index.html",
+          navigateFallbackDenylist: [
+            /^\/__\//,
+            /^\/auth\/action(?:\/|$)/,
+            /^\/(?:assets|icons)(?:[/?]|$)/,
+            /^\/404\.html(?:\?|$)/,
+            /^\/dm-sans-license\.txt(?:\?|$)/,
+          ],
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
+        },
+      }),
+    ],
+    server: { host: "127.0.0.1", strictPort: true },
+    preview: { host: "127.0.0.1", strictPort: true },
+  };
+
   if (mode !== "hosted") return config;
 
   if (

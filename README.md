@@ -1,6 +1,6 @@
 # Redhawks Golf
 
-Redhawks Golf is a private, installable team golf app in development. The local
+Redhawks Golf is a private, installable team golf app. The
 app supports verified sign-in, coach approval, a course library, and practice
 rounds. Approved players can log a total or a hole-by-hole scorecard and see
 their stats. They can also submit scorecards for assigned tournament and
@@ -21,7 +21,8 @@ The coach can withdraw a ranking or change who can see the next publication.
 **Settings** lets coaches review and start a new season while preserving the
 previous season’s records. Players can export their own history and coaches
 can export an approved season package.
-**View sample app** opens the fictional preview without sign-in. Players can
+
+In emulator builds, **View sample app** opens the fictional preview without sign-in. Players can
 explore a coach assignment, select a skill photo to filter the drill library,
 and open sample sessions and scorecards. Coaches can switch to the sample
 roster and round history. See the [design notes](docs/DESIGN_REFERENCE.md)
@@ -74,6 +75,7 @@ npm run test
 npm run test:rules
 npm run test:integration
 npm run test:hosting
+npm run test:release
 npm run build
 npx playwright install chromium webkit
 npm run test:e2e
@@ -99,6 +101,8 @@ npm run build:hosted
 npm run preview -- --mode hosted --port 4185
 ```
 
+For a team release, use the approved HTTPS origin and run only `npm run build:hosted`.
+Hosted builds omit the sample workspace. Keep the team configuration out of local testing and CI.
 The build writes `.artifacts/hosted` and its matching
 `.artifacts/hosted.firebase.json`. Keep them together when preparing a release.
 The configuration gives the build's hashed files long cache lifetimes.
