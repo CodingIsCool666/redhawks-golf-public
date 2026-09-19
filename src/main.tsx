@@ -76,13 +76,17 @@ async function openApp(config: FirebaseEnvironment) {
   getFirebasePreviewEndpoint(config, window.location.origin);
   const loadAccount = () => prepareAccount(config);
   const isPreview =
+    import.meta.env.MODE === "emulator" &&
     matchPath(previewRoutePath, window.location.pathname) !== null;
   const AccountAccess = isPreview
     ? lazy(loadAccount)
     : (await loadAccount()).default;
-  const PreviewApp = isPreview
-    ? (await preparePreview()).default
-    : lazy(preparePreview);
+  const PreviewApp =
+    import.meta.env.MODE !== "emulator"
+      ? null
+      : isPreview
+        ? (await preparePreview()).default
+        : lazy(preparePreview);
 
   root.render(
     <StrictMode>
@@ -90,7 +94,10 @@ async function openApp(config: FirebaseEnvironment) {
         <ServiceWorkerUpdates>
           <BrowserRouter>
             <Suspense fallback={<OpeningApp />}>
-              <App account={<AccountAccess />} preview={<PreviewApp />} />
+              <App
+                account={<AccountAccess />}
+                preview={PreviewApp && <PreviewApp />}
+              />
             </Suspense>
           </BrowserRouter>
         </ServiceWorkerUpdates>

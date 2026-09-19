@@ -64,6 +64,12 @@ export function AccountForm({
 
   return (
     <IdentityFrame title={title}>
+      {registering && (
+        <p className="identity-copy">
+          Use your team-approved email. Verify it, then request access from your
+          coach.
+        </p>
+      )}
       <form
         className="identity-form"
         aria-describedby={error ? "account-form-error" : undefined}
@@ -126,9 +132,11 @@ export function AccountForm({
             Back to sign in
           </Link>
         )}
-        <Link className="text-link" to="/preview/player/home">
-          View sample app
-        </Link>
+        {import.meta.env.MODE === "emulator" && (
+          <Link className="text-link" to="/preview/player/home">
+            View sample app
+          </Link>
+        )}
       </div>
       {mode === "login" && <InstallHelp />}
     </IdentityFrame>

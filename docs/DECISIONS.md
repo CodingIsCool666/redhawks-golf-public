@@ -326,5 +326,9 @@ Use the same five player tabs in the public sample. Stats calculates from the sa
 
 **ADR-071, 2026-12-13.** During the school preview, a missing script returned the app shell with HTTP 200 even though the emulator returned 404. The negative glob in ADR-065 behaved differently on Hosting. Rewrite only player, coach, preview and account paths to the shell. Add new top-level routes to both the Hosting configuration and the route tests. Direct network requests for unknown paths outside those groups return the file error page. Keep ADR-069’s generated cache headers. Restore a matching static version and Hosting configuration together for rollback. No change to Rules or stored data.
 
+### Separate the team site from fictional practice data
+
+**ADR-072, 2026-12-13.** The owner authorized the team deployment and requested a clean start with the coach as first member. Use a fresh Spark project and leave the isolated rehearsal intact. Restrict ADR-071's sample routes to emulator builds and exclude sample code and fixtures from hosted bundles. Verify the release with a dummy configuration in CI. Registration order confers no privileges. Provision the first coach only after the administrator matches the verified account to the staff identity confirmed by the owner. No schema changes or record migration. Roll back with a matching team build and configuration, keeping the database and project unchanged.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
