@@ -322,5 +322,9 @@ The owner reported coach and school approval to try the site before team rollout
 
 Use the same five player tabs in the public sample. Stats calculates from the sample scorecards. Team illustrates a separate publication under an example policy. Neither view reads team data. The example does not select a ranking policy for the team. Confirm the school’s owner, privacy, roster, account and support details and the coach’s specific policies before recording real student information. No schema change or migration.
 
+### Routing on Firebase Hosting
+
+**ADR-071, 2026-12-13.** During the school preview, a missing script returned the app shell with HTTP 200 even though the emulator returned 404. The negative glob in ADR-065 behaved differently on Hosting. Rewrite only player, coach, preview and account paths to the shell. Add new top-level routes to both the Hosting configuration and the route tests. Direct network requests for unknown paths outside those groups return the file error page. Keep ADR-069’s generated cache headers. Restore a matching static version and Hosting configuration together for rollback. No change to Rules or stored data.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

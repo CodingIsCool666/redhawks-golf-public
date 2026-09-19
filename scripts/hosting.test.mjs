@@ -36,11 +36,20 @@ test("root and pasted coach and player links revalidate the app shell", async ()
   for (const path of [
     "/",
     "/index.html",
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/verify-email",
+    "/join",
+    "/pending",
+    "/access-revoked",
+    "/preview",
+    "/preview/player/practice/tour?view=approach",
     "/coach/members",
     "/coach/players/sample-player/practice",
     "/player/stats",
     "/preview/player/practice/assignments/sample-up-and-down",
-    "/unknown-route",
+    "/preview/unknown-route",
   ]) {
     const response = await get(path);
     assert.equal(response.status, 200, path);
@@ -122,9 +131,11 @@ test("asset errors return a file error page with a dedicated cache rule", async 
     ["/assets", "no-store"],
     ["/assets/", "no-store"],
     ["/assets/missing-QwErTy12.js", "no-store"],
+    ["/assets/subfolder/missing.js", "no-store"],
     ["/icons", "no-cache"],
     ["/icons/", "no-cache"],
     ["/icons/missing-check.png", "no-cache"],
+    ["/unknown-route", "no-cache"],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 404, path);
@@ -137,8 +148,9 @@ test("asset errors return a file error page with a dedicated cache rule", async 
 test("the generated Hosting configuration stays out of the app payload", async () => {
   for (const path of ["/firebase.json", "/dist.firebase.json"]) {
     const response = await get(path);
+    assert.equal(response.status, 404);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html/);
-    assert.equal(await response.text(), index);
+    assert.match(await response.text(), /File unavailable/);
   }
   const worker = await get("/sw.js");
   assert.doesNotMatch(await worker.text(), /firebase\.json/);

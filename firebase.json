@@ -26,7 +26,14 @@
       }
     ],
     "rewrites": [
-      { "source": "!/@(assets|icons){,/**}", "destination": "/index.html" }
+      {
+        "regex": "^/(preview|player|coach)(/.*)?$",
+        "destination": "/index.html"
+      },
+      {
+        "regex": "^/(login|register|forgot-password|verify-email|join|pending|access-revoked)/?$",
+        "destination": "/index.html"
+      }
     ]
   },
   "emulators": {
