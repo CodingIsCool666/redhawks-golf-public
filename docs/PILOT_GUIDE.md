@@ -4,7 +4,7 @@ Use this guide with fictional accounts for rehearsal. Before sharing it with the
 
 ## First coach on the team site
 
-1. Open [Create an account](https://golf.example.test/register) with your school staff email. Choose **Send verification email**, open the link in your inbox, then return and choose **I’ve verified my email**.
+1. Open [Create an account](https://golf.example.test/register) with your school-approved address. On **Verify your email**, choose **Send verification email**. Look for a message with “Verify your email” in the subject. Check Spam in the same mailbox if needed. Open the link, then return to the app and choose **I’ve verified my email**.
 2. Stop before requesting player access. Confirm the email address directly with the administrator. Keep your password and verification link private. The administrator checks the verified account and assigns the first coach role separately.
 3. After the administrator confirms setup, sign in again. In **Settings → Manage seasons**, start the first season. Check the course library and drill library before inviting players. Use the approved roster and school support process.
 
@@ -14,7 +14,7 @@ Open **View sample app** or go directly to `/preview/player/home`. Use only fict
 
 ## Coach quick start
 
-1. **Approve a player.** In **Team access**, match the name under **Join requests** to your roster. Approve the request and ask the player to check that Home opens.
+1. **Invite and approve players.** In **Team access → Invite players**, enter a name and email, or use **Paste roster** for up to 60 players. Paste one name and email per line, separated by a comma or tab. Save, then choose **Copy signup link** and share it through your usual team channel. No invitation emails go out automatically. Players must verify the address you entered. Return to **Team access** and use **Refresh** if needed. Check the name under **Join requests** before approving. Ask the player to check that Home opens.
 2. **Assign practice.** In **Practice**, open a drill and choose **Assign drill**. Select players, set the required sessions, target and dates, then choose **Publish assignment**. Open the drill under **Assignments** to compare **On time**, **Late** and **Target met**. Select **Dates** to check individual results.
 3. **Choose entrants.** In **Performance**, compare the same round type and number of holes. Check the sample sizes. Add missing tees in **Course library**. In **Events**, create the event and add the date and tee. In **Round entries**, choose the players. Select **Review selection**, check the setup, then choose **Confirm and lock** and **Create missing slots**.
 4. **Confirm scores.** Open **Results to confirm** in Performance or the round in Events. Enter posted outcomes and scores after play. Leave pending results blank. Choose **Review results**, check the posted sheet and confirm. To correct a score, open **Result history**. If **Correction saved** appears but the score fails to load, choose **Load saved correction**.
@@ -22,6 +22,12 @@ Open **View sample app** or go directly to `/preview/player/home`. Use only fict
 6. **Export a season.** In **Settings → Export data**, choose the season and format. Select **Prepare download**. Check the record count and any skipped records, then choose **Download CSV** or **Download JSON**. Save the file in the approved school location. Use **Manage seasons** for rollover.
 
 **Practice example.** A player finishes two sessions on time with 25 and 23 strokes. With a target of 24 strokes or fewer, both sessions count toward completion and one meets the target. This is a fictional example for rehearsal.
+
+### Fix an invitation or a season date
+
+Choose **Withdraw** to cancel an unused invitation. To correct the name or address, withdraw it and invite the player again. If a player already submitted a request, decline and reopen it before inviting them again. A cancelled request also needs a new invitation. Revoking an active player is a separate roster action. Coach accounts are set up separately by the administrator.
+
+In **Settings → Manage seasons → Current season**, choose **Edit dates**, adjust either date and choose **Save dates**. Ask players to sync first and make changes between practices. Keep all existing rounds, event dates, drill assignments and sessions within the season. If another coach changed the dates, cancel and review the current dates. Archived seasons stay read-only.
 
 ### Coach review before assigning drills
 
@@ -32,7 +38,7 @@ Check the completion example above and confirm how to count late sessions. Playe
 ## Player setup on iPhone
 
 1. Open the app address supplied by your coach in Safari. Open **Share**, choose **Add to Home Screen**, turn on **Open as Web App** if offered, then tap **Add**. Open Redhawks Golf from its Home Screen icon. [Apple’s iPhone installation guide](https://support.apple.com/en-ie/guide/iphone/iphea86e5236/27/ios/27)
-2. Select **Create an account** with your approved email. Open the verification email, return to the app and tap **I’ve verified my email**. Enter the name your coach recognizes, tap **Request access**, and wait for approval.
+2. Create an account with the exact address your coach invited. Select **Send verification email**. Check Spam if needed. Open the link, return to the app and tap **I’ve verified my email**. If you already have an account, sign in. Check your name, tap **Request access**, and wait for approval. If the name is wrong or your invitation is missing, contact your coach.
 3. Once Home opens, go to **Settings → Offline access** while connected. Wait for **App files ready for offline use** before taking the app to a course with poor reception.
 
 ## After a round or practice
@@ -49,7 +55,7 @@ Check the completion example above and confirm how to count late sessions. Playe
 
 ## Privacy notice for school review
 
-Redhawks Golf requires a verified email for team access. Coaches use the name on a join request to match a player to the roster. The app keeps team access records, scores, optional scorecards, assigned practice and session results so players and coaches can track progress and prepare for competition. Firebase handles sign-in and stores the team records. An unfinished scorecard can remain on the device until it is sent or removed.
+Redhawks Golf requires a verified email for team access. Coaches enter a roster name and email to invite a player. The app stores the name and a code computed from the email to match the verified account. Firebase Auth keeps the email itself. The app keeps team access records, scores, optional scorecards, assigned practice and session results so players and coaches can track progress and prepare for competition. Firebase handles sign-in and stores the team records. An unfinished scorecard can remain on the device until it is sent or removed.
 
 Players can see their own scores and practice records. Authorized coaches can review team records and export approved season data. Published standings are visible only to the audience the coach selects within the school-approved policy. Team access depends on active membership. The school designates who can administer the project, how long records and exports are kept, and where families can ask to see or correct their information.
 

@@ -18,7 +18,7 @@ date, record a session and review results. Coaches can assign drills to
 selected players and follow their progress.
 **Team** holds the published standings, scoring policy and publication dates.
 The coach can withdraw a ranking or change who can see the next publication.
-**Settings** lets coaches review and start a new season while preserving the
+**Settings** lets coaches edit current season dates and start a new season while preserving the
 previous season’s records. Players can export their own history and coaches
 can export an approved season package.
 
@@ -58,11 +58,12 @@ seeding keeps existing accounts, passwords and drill revisions.
 Sign in as `coach@example.test` to review requests, manage templates in
 **Course library**, schedule rounds in **Events**, or manage drills and
 assign them to selected players in **Practice**. The verified
-`player@example.test` account can request access. After approval, **Practice**
+`player@example.test` account can request access once invited through
+**Team access → Invite players**. After approval, **Practice**
 shows the player's assignments, drill library and saved sessions. Players can
 compare their latest and best scores for each drill version. Coaches can see who
 completed an assignment, review session dates and check how often players met the
-target. To try enrollment, register a fictional account and use the verification
+target. To try enrollment, invite and register a fictional account and use the verification
 link printed by the Auth emulator.
 
 ## Verify the preview
