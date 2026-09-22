@@ -99,11 +99,20 @@ export const rosterSchema = z.strictObject({
   active: z.boolean(),
 });
 
+export const inviteIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const invitationSchema = z.strictObject({
+  ...audit,
+  inviteId: inviteIdSchema,
+  displayName: displayNameSchema,
+});
+export type Invitation = z.infer<typeof invitationSchema>;
+
 export const joinRequestSchema = z
   .strictObject({
     ...audit,
     uid: id,
     displayName: displayNameSchema,
+    inviteId: inviteIdSchema.optional(),
     status: z.enum(["pending", "approved", "denied", "cancelled", "reset"]),
     decidedBy: id.nullable(),
     decidedAt: instant.nullable(),
