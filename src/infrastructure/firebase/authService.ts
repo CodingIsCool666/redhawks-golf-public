@@ -10,7 +10,11 @@ import {
 } from "firebase/auth";
 import type { Auth } from "firebase/auth";
 
-export type AuthSession = { uid: string; emailVerified: boolean };
+export type AuthSession = {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+};
 
 export function createAuthService(auth: Auth) {
   function currentUser() {
@@ -25,7 +29,13 @@ export function createAuthService(auth: Auth) {
         (user) =>
           // Firestore verifies the token independently before any team access.
           receive(
-            user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
+            user
+              ? {
+                  uid: user.uid,
+                  email: user.email,
+                  emailVerified: user.emailVerified,
+                }
+              : null,
           ),
         failed,
       );

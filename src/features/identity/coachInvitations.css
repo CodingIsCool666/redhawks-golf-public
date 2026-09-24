@@ -1,0 +1,113 @@
+.invite-panel {
+  margin-bottom: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invite-heading,
+.invite-fields:not([hidden]) {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.invite-heading,
+.invite-notice,
+.invite-form {
+  padding: 16px;
+}
+.invite-heading h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.invite-panel .muted {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.invite-form,
+.invite-notice {
+  border-top: 1px solid var(--line);
+}
+.invite-form fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  border: 0;
+  padding: 0;
+}
+.invite-form legend {
+  font-weight: 650;
+  padding-bottom: 10px;
+}
+.invite-mode {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  background: var(--line);
+  padding: 3px;
+  border-radius: 11px;
+}
+.invite-mode button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 650;
+  min-height: 44px;
+  color: var(--muted);
+}
+.invite-mode [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0001;
+}
+.invite-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 225px;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+.invite-form :is(input, textarea) {
+  display: block;
+  min-height: 46px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 450;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--muted) 70%, var(--surface));
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.invite-panel button {
+  white-space: normal;
+  max-width: 100%;
+  min-height: 44px;
+}
+.invite-panel :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.invite-notice[role="status"] {
+  color: var(--focus);
+  font-weight: 600;
+}
+@media (max-width: 450px) {
+  .invite-heading .access-row-actions,
+  .invite-form .access-row-actions {
+    width: 100%;
+  }
+  .invite-heading .button,
+  .invite-form .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

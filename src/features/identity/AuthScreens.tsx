@@ -66,8 +66,8 @@ export function AccountForm({
     <IdentityFrame title={title}>
       {registering && (
         <p className="identity-copy">
-          Use your team-approved email. Verify it, then request access from your
-          coach.
+          Team access is invite only. Use the exact email your coach invited.
+          Already registered? Sign in instead.
         </p>
       )}
       <form
@@ -199,7 +199,9 @@ export function VerifyEmail({ auth }: { auth: AuthService }) {
       if (action === "send") {
         await auth.sendVerification();
         setCooldown(true);
-        setMessage("Verification email sent. Open the link, then return here.");
+        setMessage(
+          "Verification email sent. Check your inbox and Spam folder. Open the link, then return here.",
+        );
       } else if (!(await auth.refreshVerification())) {
         setMessage(
           "Open the link in your verification email, then check again.",
@@ -217,8 +219,8 @@ export function VerifyEmail({ auth }: { auth: AuthService }) {
   return (
     <IdentityFrame title="Verify your email">
       <p className="identity-copy">
-        Use the verification link to confirm your email before requesting team
-        access.
+        Choose Send verification email, then open the link in your inbox. Check
+        Spam if it’s missing.
       </p>
       {message && (
         <p className="identity-copy" role="status">

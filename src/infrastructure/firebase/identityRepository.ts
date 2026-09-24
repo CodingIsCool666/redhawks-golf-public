@@ -17,6 +17,7 @@ import type { z } from "zod";
 import {
   demoTeamId,
   SeasonChangeError,
+  InvitationError,
 } from "../../application/identity/repository";
 import { unpublishedRankingState } from "../../domain/golf/rankingPublication";
 import { documentIdSchema } from "../../domain/golf/values";
@@ -26,7 +27,7 @@ import type {
   SeasonEntry,
 } from "../../application/identity/repository";
 import {
-  displayNameSchema,
+  invitationSchema,
   joinRequestSchema,
   memberSchema,
   rosterSchema,
@@ -36,6 +37,9 @@ import {
 } from "../../domain/identity/schemas";
 import { decodeIdentity, readIdentity } from "./identityConverters";
 
+import { editSeasonDates } from "./seasonDates";
+import { inviteLimit } from "../../domain/identity/invitations";
+import type { Invitation } from "../../domain/identity/schemas";
 const pageSize = 25;
 
 class IdentityConflict extends Error {
@@ -45,6 +49,17 @@ class IdentityConflict extends Error {
   }
 }
 
+function currentInvite(live: Invitation | null, expected: Invitation) {
+  if (
+    !live ||
+    live.inviteId !== expected.inviteId ||
+    live.createdAt !== expected.createdAt ||
+    live.displayName !== expected.displayName
+  )
+    throw new InvitationError(
+      "This invitation changed. Refresh and check team access.",
+    );
+}
 export function createIdentityRepository(
   db: Firestore,
   teamId = demoTeamId,
@@ -98,7 +113,11 @@ export function createIdentityRepository(
         try {
           receive({
             status: "ready",
-            value: readIdentity(snapshot, schema, true),
+            value: readIdentity(
+              snapshot,
+              schema,
+              collectionName !== "invitations",
+            ),
           });
         } catch {
           receive({ status: "unavailable" });
@@ -123,7 +142,11 @@ export function createIdentityRepository(
     );
     return {
       entries: page.docs.map((snapshot) =>
-        decodeIdentity(snapshot.data(), schema, snapshot.id),
+        decodeIdentity(
+          snapshot.data(),
+          schema,
+          collectionName === "invitations" ? undefined : snapshot.id,
+        ),
       ),
       nextCursor:
         page.size === pageSize ? (page.docs.at(-1)?.id ?? null) : null,
@@ -150,6 +173,58 @@ export function createIdentityRepository(
       });
     },
     listSeasons,
+    editSeasonDates: (input) => editSeasonDates(teamRef, listSeasons, input),
+    watchInvitation: (id, receive) =>
+      watch("invitations", id, invitationSchema, receive),
+    listInvitations: (cursor) =>
+      listPage("invitations", cursor, invitationSchema),
+    async invitePlayers(coachUid, entries) {
+      if (
+        !entries.length ||
+        entries.length > inviteLimit ||
+        new Set(entries.map((row) => row.inviteId)).size !== entries.length
+      )
+        throw new InvitationError(
+          "Check the roster size and remove duplicate addresses.",
+        );
+      const invites = entries.map((row) =>
+        invitationSchema.parse({
+          ...row,
+          createdBy: coachUid,
+          createdAt: 0,
+          updatedAt: 0,
+          schemaVersion: 1,
+        }),
+      );
+      await runTransaction(db, async (tx) => {
+        const refs = invites.map((item) =>
+          recordRef("invitations", item.inviteId),
+        );
+        const existing = await Promise.all(refs.map((ref) => tx.get(ref)));
+        const duplicate = existing.findIndex((doc) => doc.exists());
+        if (duplicate !== -1)
+          throw new InvitationError(
+            `Row ${duplicate + 1} already has an open invitation. Remove that row and try again.`,
+          );
+        refs.forEach((ref, i) =>
+          tx.set(ref, {
+            ...invites[i],
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }),
+        );
+      });
+    },
+    async withdrawInvitation(invitation) {
+      const ref = recordRef("invitations", invitation.inviteId);
+      await runTransaction(db, async (tx) => {
+        currentInvite(
+          readIdentity(await tx.get(ref), invitationSchema),
+          invitation,
+        );
+        tx.delete(ref);
+      });
+    },
     async startSeason({ uid, id, values, expectedActiveSeasonId }) {
       const input = seasonInputSchema.parse(values);
       const nextId = documentIdSchema.parse(id);
@@ -233,8 +308,9 @@ export function createIdentityRepository(
         true,
       );
     },
-    async submitRequest(uid, name) {
-      const displayName = displayNameSchema.parse(name.trim());
+    async submitRequest(uid, invitation) {
+      const { displayName, inviteId } = invitationSchema.parse(invitation);
+      const invite = recordRef("invitations", inviteId);
       const ref = recordRef("joinRequests", uid);
       await runTransaction(db, async (transaction) => {
         const existing = readIdentity(
@@ -242,7 +318,13 @@ export function createIdentityRepository(
           joinRequestSchema,
           true,
         );
+        currentInvite(
+          readIdentity(await transaction.get(invite), invitationSchema),
+          invitation,
+        );
+        transaction.delete(invite);
         const requested = {
+          inviteId,
           displayName,
           status: "pending",
           decidedBy: null,
@@ -326,6 +408,7 @@ export function createIdentityRepository(
           return;
         }
 
+        if (!request.inviteId) throw new IdentityConflict();
         const member = readIdentity(
           await transaction.get(memberRef),
           memberSchema,

@@ -64,6 +64,9 @@ async function requestRevocation() {
       <CoachMembers
         uid="coach"
         repository={{
+          listInvitations: async () => ({ entries: [], nextCursor: null }),
+          invitePlayers: vi.fn(),
+          withdrawInvitation: vi.fn(),
           listRoster,
           revokePlayer,
           reviewRequest: vi.fn(),

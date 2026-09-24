@@ -226,6 +226,7 @@ export function IdentityRoutes({
       <VerifiedAccess
         key={state.session.uid}
         uid={state.session.uid}
+        email={state.session.email}
         returnTo={returnTo}
         auth={auth}
         loadTeamRepositories={loadTeamRepositories}
@@ -243,12 +244,14 @@ function CheckingTeamAccess() {
 }
 
 function VerifiedAccess({
+  email,
   uid,
   returnTo,
   auth,
   loadTeamRepositories,
 }: {
   uid: string;
+  email: string | null;
   returnTo: string | undefined;
   auth: AuthService;
   loadTeamRepositories: () => Promise<TeamRepositories>;
@@ -340,6 +343,7 @@ function VerifiedAccess({
   }
   return (
     <ApplicantAccess
+      email={email}
       uid={uid}
       revoked={state.value?.status === "revoked"}
       repository={repository}
