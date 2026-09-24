@@ -7,6 +7,7 @@ import { useState } from "react";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 
+import { CoachInvitations } from "./CoachInvitations";
 const labels = {
   pending: "Pending",
   approved: "Approved",
@@ -24,7 +25,13 @@ export function CoachMembers({
   uid: string;
   repository: Pick<
     IdentityRepository,
-    "listRoster" | "listRequests" | "reviewRequest" | "revokePlayer"
+    | "listInvitations"
+    | "invitePlayers"
+    | "withdrawInvitation"
+    | "listRoster"
+    | "listRequests"
+    | "reviewRequest"
+    | "revokePlayer"
   >;
 }) {
   const queryClient = useQueryClient();
@@ -32,6 +39,7 @@ export function CoachMembers({
   const scope = ["identity", demoTeamId, uid];
   const requests = useInfiniteQuery({
     queryKey: [...scope, "joinRequests"],
+    refetchOnMount: "always",
     queryFn: ({ pageParam }) => repository.listRequests(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -87,6 +95,7 @@ export function CoachMembers({
     (request) => request.status === "pending" || request.status === "denied",
   );
   const rerun = () => {
+    void queryClient.invalidateQueries({ queryKey: [...scope, "invitations"] });
     void requests.refetch();
     void roster.refetch();
   };
@@ -125,9 +134,12 @@ export function CoachMembers({
       )}
       {update.isSuccess && (
         <p className="access-result" role="status">
-          Team access updated.
+          {update.variables.action === "reset"
+            ? "Request reopened. Add a new invitation so the player can apply."
+            : "Team access updated."}
         </p>
       )}
+      <CoachInvitations uid={uid} repository={repository} />
       <div className="access-grid">
         <section className="panel" aria-labelledby="join-requests-heading">
           <div className="panel-heading">
@@ -151,7 +163,11 @@ export function CoachMembers({
                 <li className="access-row" key={request.uid}>
                   <div>
                     <strong>{request.displayName}</strong>
-                    <p className="muted">{labels[request.status]}</p>
+                    <p className="muted">
+                      {request.status === "pending" && !request.inviteId
+                        ? "Previous request · Decline and reopen, then invite again"
+                        : labels[request.status]}
+                    </p>
                   </div>
                   <div className="access-row-actions">
                     {request.status === "pending" ? (
@@ -159,7 +175,7 @@ export function CoachMembers({
                         <button
                           className="button button-primary"
                           aria-label={"Approve " + request.displayName}
-                          disabled={update.isPending}
+                          disabled={update.isPending || !request.inviteId}
                           onClick={() =>
                             update.mutate({
                               uid: request.uid,

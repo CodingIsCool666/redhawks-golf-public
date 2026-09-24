@@ -211,28 +211,62 @@ test("coach approval permits practice logging and revocation closes access", asy
   await expect(
     page.getByRole("heading", { name: "Request team access" }),
   ).toBeVisible();
-  await page.getByLabel("Name your coach recognizes").fill(name);
-  await page.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByText(/No invitation for this address/)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Request pending" }),
-  ).toBeVisible();
-  await page.goto("/player/home");
-  await expect(
-    page.getByRole("heading", { name: "Request pending" }),
-  ).toBeVisible();
-
+    page.getByRole("button", { name: "Request access" }),
+  ).toHaveCount(0);
   const coachContext = await browser.newContext({
     baseURL,
     viewport: { width: 1440, height: 900 },
   });
   try {
     const coach = await coachContext.newPage();
+    coach.setDefaultTimeout(15_000);
     await coach.goto("/coach/members");
     await fillCredentials(coach, "coach@example.test", password);
     await coach.getByRole("button", { name: "Sign in" }).click();
     await expect(
       coach.getByRole("heading", { name: "Team access" }),
     ).toBeVisible();
+    await coach.setViewportSize({ width: 320, height: 730 });
+    const spare = "Sample reserve " + applicant.slice(0, 8);
+    await coach.getByRole("button", { name: "Invite players" }).click();
+    await coach.getByRole("button", { name: "Paste roster" }).click();
+    await coach.getByLabel("Names and emails").fill(spare + "\t" + email);
+    await coach.getByRole("button", { name: "Save invitations" }).click();
+    await expect(page.getByText(spare, { exact: true })).toBeVisible();
+    await coach
+      .getByRole("button", { name: "Withdraw invitation for " + spare })
+      .click();
+    await coach.getByRole("button", { name: "Confirm withdrawal" }).click();
+    await expect(
+      page.getByText(/No invitation for this address/),
+    ).toBeVisible();
+    await coach.getByRole("button", { name: "Invite players" }).click();
+    await coach.getByLabel("Player name").fill(name);
+    await coach.getByLabel("Player email").fill(email.toUpperCase());
+    expect(
+      await coach.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await coach
+      .getByRole("button", { name: "Save invitation", exact: true })
+      .click();
+    await expect(
+      coach.getByRole("button", { name: "Withdraw invitation for " + name }),
+    ).toBeVisible();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Request access" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Request pending" }),
+    ).toBeVisible();
+    await page.goto("/player/home");
+    await expect(
+      page.getByRole("heading", { name: "Request pending" }),
+    ).toBeVisible();
+
+    await coach.setViewportSize({ width: 1440, height: 900 });
     await coach.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(coach).toHaveURL(/\/coach\/settings$/);
     await expect(

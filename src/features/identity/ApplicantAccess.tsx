@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+
 import { Navigate, useLocation } from "react-router-dom";
 import type { IdentityRepository } from "../../application/identity/repository";
-import { displayNameSchema } from "../../domain/identity/schemas";
+import type { Invitation } from "../../domain/identity/schemas";
+import { invitationKey } from "../../domain/identity/invitations";
 import type { AuthService } from "../../infrastructure/firebase/authService";
 import { SignOutButton } from "./AuthScreens";
 import { IdentityFrame } from "./IdentityFrame";
 import { useIdentityRecord } from "./useIdentityRecord";
 
 export function ApplicantAccess({
+  email,
   uid,
   revoked,
   repository,
   auth,
 }: {
+  email: string | null;
   uid: string;
   revoked: boolean;
   repository: IdentityRepository;
@@ -54,29 +57,20 @@ export function ApplicantAccess({
       request?.status === "cancelled" ||
       (!revoked && request === null));
 
-  async function updateRequest(action: "submit" | "cancel", name?: string) {
+  async function updateRequest(
+    action: "submit" | "cancel",
+    invite?: Invitation,
+  ) {
     setBusy(true);
     setError("");
     try {
       if (action === "cancel") await repository.cancelRequest(uid);
-      else if (name !== undefined) await repository.submitRequest(uid, name);
+      else if (invite) await repository.submitRequest(uid, invite);
     } catch {
       setError("Team access couldn’t be updated. Refresh and try again.");
     } finally {
       setBusy(false);
     }
-  }
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const input = new FormData(event.currentTarget).get("displayName");
-    const name = displayNameSchema.safeParse(
-      typeof input === "string" ? input.trim() : "",
-    );
-    if (!name.success) {
-      setError("Enter the name your coach knows you by.");
-      return;
-    }
-    void updateRequest("submit", name.data);
   }
 
   if (state.status === "loading" && !revoked) {
@@ -133,7 +127,7 @@ export function ApplicantAccess({
         <>
           <p className="identity-copy">
             Your coach can review your request. This screen updates after
-            approval.
+            approval. If you cancel, you’ll need a new invitation.
           </p>
           <button
             className="button button-secondary"
@@ -146,34 +140,17 @@ export function ApplicantAccess({
       )}
       {(denied || (revoked && !pending && !canApply)) && (
         <p className="identity-copy">
-          Ask your coach to reopen your request if you should have access.
+          Ask your coach to reopen your request and issue a new invitation.
         </p>
       )}
       {canApply && (
-        <form
-          className="identity-form"
-          aria-describedby={error ? "join-request-error" : undefined}
-          onSubmit={submit}
-        >
-          <label>
-            Name your coach recognizes
-            <input
-              name="displayName"
-              type="text"
-              required
-              maxLength={80}
-              autoComplete="name"
-              defaultValue={request?.displayName ?? ""}
-            />
-          </label>
-          <button
-            className="button button-primary"
-            type="submit"
-            disabled={busy}
-          >
-            {busy ? "Sending…" : "Request access"}
-          </button>
-        </form>
+        <CheckInvitation
+          key={email}
+          email={email}
+          repository={repository}
+          busy={busy}
+          submit={(invite) => void updateRequest("submit", invite)}
+        />
       )}
       {state.status === "ready" &&
         !pending &&
@@ -196,5 +173,90 @@ export function ApplicantAccess({
         />
       </div>
     </IdentityFrame>
+  );
+}
+
+function CheckInvitation({
+  email,
+  ...props
+}: {
+  email: string | null;
+  repository: IdentityRepository;
+  busy: boolean;
+  submit: (invitation: Invitation) => void;
+}) {
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    if (email)
+      void invitationKey(email).then(
+        (id) => {
+          if (current) setKey(id);
+        },
+        () => {
+          if (current) setKey("");
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [email]);
+  if (!email || key === "")
+    return (
+      <p role="alert">Your verified address is unavailable. Sign in again.</p>
+    );
+  if (!key) return <p role="status">Checking your invitation…</p>;
+  return <InvitationDetails id={key} {...props} />;
+}
+
+function InvitationDetails({
+  id,
+  repository,
+  busy,
+  submit,
+}: {
+  id: string;
+  repository: IdentityRepository;
+  busy: boolean;
+  submit: (invitation: Invitation) => void;
+}) {
+  const { state, retry } = useIdentityRecord(id, repository.watchInvitation);
+  if (state.status === "loading" || busy)
+    return (
+      <p role="status">
+        {busy ? "Sending request…" : "Checking your invitation…"}
+      </p>
+    );
+  if (state.status === "unavailable")
+    return (
+      <>
+        <p role="alert">Can’t check your invitation right now.</p>
+        <button className="button button-secondary" onClick={retry}>
+          Try again
+        </button>
+      </>
+    );
+  const invite = state.value;
+  if (!invite)
+    return (
+      <p className="identity-copy" role="status">
+        No invitation for this address yet. Ask your coach to invite the email
+        you verified, or sign in with your invited address.
+      </p>
+    );
+  return (
+    <div className="identity-form">
+      <p>
+        Your coach invited <strong>{invite.displayName}</strong>. If that’s you,
+        send your request to join the roster.
+      </p>
+      <button
+        type="button"
+        className="button button-primary"
+        onClick={() => submit(invite)}
+      >
+        Request access
+      </button>
+    </div>
   );
 }
