@@ -239,6 +239,12 @@ test("an unfinished assignment can be recovered from a fresh coach session", asy
     await expect(
       page.getByRole("definition").filter({ hasText: /^No target$/ }),
     ).toBeVisible();
+    // This shared fixture must be voluntary again for the next player's session.
+    await page
+      .getByRole("button", { name: "Close assignment", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Confirm close" }).click();
+    await expect(page.getByText("Closed", { exact: true })).toBeVisible();
   }
 });
 
