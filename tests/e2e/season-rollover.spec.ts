@@ -79,6 +79,27 @@ test("E12 rolls over the active season and keeps the archived score read-only", 
     await page.getByRole("link", { name: "Manage seasons" }).click();
     const current = page.getByRole("region", { name: "Current season" });
     await expect(current).toContainText("Fall 2026");
+    await page.setViewportSize({ width: 320, height: 740 });
+    await current.getByRole("button", { name: "Edit dates" }).click();
+    const originalStart = await current.getByLabel("Start date").inputValue();
+    const originalEnd = await current.getByLabel("End date").inputValue();
+    await current.getByLabel("Start date").fill("2026-08-01");
+    await current.getByLabel("End date").fill("2026-12-31");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await current.getByRole("button", { name: "Save dates" }).click();
+    await expect(page.getByText("Season dates updated.")).toBeVisible();
+    await page.reload();
+    await current.getByRole("button", { name: "Edit dates" }).click();
+    await expect(current.getByLabel("Start date")).toHaveValue("2026-08-01");
+    await expect(current.getByLabel("End date")).toHaveValue("2026-12-31");
+    await current.getByLabel("Start date").fill(originalStart);
+    await current.getByLabel("End date").fill(originalEnd);
+    await current.getByRole("button", { name: "Save dates" }).click();
+    await expect(page.getByText("Season dates updated.")).toBeVisible();
     for (const viewport of [
       { width: 206, height: 700 },
       { width: 320, height: 780 },

@@ -9,7 +9,7 @@ import {
 } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
 import { seasonInputSchema } from "../../domain/identity/schemas";
-import type { SeasonInput } from "../../domain/identity/schemas";
+import type { Season, SeasonInput } from "../../domain/identity/schemas";
 import "./coachSeasons.css";
 
 const format = new Intl.DateTimeFormat("en-US", {
@@ -39,6 +39,11 @@ export function CoachSeasons({
   identity: IdentityRepository;
 }) {
   const cache = useQueryClient();
+  const [editing, setEditing] = useState<{
+    id: string;
+    expected: Season;
+  } | null>(null);
+  const [savedDates, setSavedDates] = useState(false);
   const [values, setValues] = useState<SeasonInput>(blankSeason);
   const [review, setReview] = useState<Review | null>(null);
   const [acknowledged, setAcknowledged] = useState<Review | null>(null);
@@ -81,6 +86,7 @@ export function CoachSeasons({
     event.preventDefault();
     if (!calendar.data) return;
     setFormError("");
+    setSavedDates(false);
     start.reset();
     const input = seasonInputSchema.safeParse(values);
     if (!input.success) {
@@ -126,6 +132,11 @@ export function CoachSeasons({
         </Link>
         <h1>Seasons</h1>
       </header>
+      {savedDates && (
+        <p role="status" className="season-confirmation">
+          Season dates updated.
+        </p>
+      )}
       {acknowledged && (
         <p className="season-confirmation" role="status">
           {acknowledged.values.name} started.
@@ -157,6 +168,33 @@ export function CoachSeasons({
               <div className="season-current-detail">
                 <strong>{current.name}</strong>
                 <p>{dateRange(current)}</p>
+                {editing ? (
+                  <DateEditor
+                    {...editing}
+                    identity={identity}
+                    finish={(saved) => {
+                      setEditing(null);
+                      setSavedDates(saved);
+                      void calendar.refetch();
+                    }}
+                  />
+                ) : (
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={!!review}
+                    onClick={() => {
+                      const id = calendar.data?.team.activeSeasonId;
+                      if (id) {
+                        setEditing({ id, expected: current });
+                        setAcknowledged(null);
+                        setSavedDates(false);
+                      }
+                    }}
+                  >
+                    Edit dates
+                  </button>
+                )}
               </div>
             ) : (
               <p>Start your first season to open scoring and team practice.</p>
@@ -164,6 +202,7 @@ export function CoachSeasons({
           </section>
           <section
             className="panel season-panel"
+            style={editing ? { display: "none" } : undefined}
             aria-labelledby="new-season-title"
           >
             {review ? (
@@ -311,5 +350,117 @@ export function CoachSeasons({
         </div>
       )}
     </div>
+  );
+}
+
+function DateEditor({
+  id,
+  expected,
+  identity,
+  finish,
+}: {
+  id: string;
+  expected: Season;
+  identity: IdentityRepository;
+  finish: (saved: boolean) => void;
+}) {
+  const cache = useQueryClient();
+  const [startsOn, setStart] = useState(expected.startsOn);
+  const [endsOn, setEnd] = useState(expected.endsOn);
+  const valid = seasonInputSchema.safeParse({
+    name: expected.name,
+    startsOn,
+    endsOn,
+  }).success;
+  const unchanged =
+    startsOn === expected.startsOn && endsOn === expected.endsOn;
+  const shrink = startsOn > expected.startsOn || endsOn < expected.endsOn;
+  const save = useMutation({
+    networkMode: "always",
+    mutationFn: async () => {
+      if (!navigator.onLine) throw new Error("Offline");
+      await identity.editSeasonDates({ id, expected, startsOn, endsOn });
+    },
+    onSuccess: async () => {
+      await cache.invalidateQueries();
+      finish(true);
+    },
+  });
+  return (
+    <form
+      className="season-form date-correction"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && !unchanged && !save.isPending) save.mutate();
+      }}
+    >
+      <div className="season-date-fields">
+        <label>
+          Start date
+          <input
+            type="date"
+            required
+            value={startsOn}
+            disabled={save.isPending}
+            onChange={(e) => {
+              save.reset();
+              setStart(e.target.value);
+            }}
+          />
+        </label>
+        <label>
+          End date
+          <input
+            type="date"
+            required
+            min={startsOn || undefined}
+            value={endsOn}
+            disabled={save.isPending}
+            onChange={(e) => {
+              save.reset();
+              setEnd(e.target.value);
+            }}
+          />
+        </label>
+      </div>
+      {!valid ? (
+        <p role="alert" className="identity-error">
+          Choose valid dates. The end date must be on or after the start date.
+        </p>
+      ) : shrink ? (
+        <p className="muted">
+          Ask players to sync their rounds first. We’ll check for saved activity
+          outside the new dates.
+        </p>
+      ) : (
+        <p className="muted">
+          Your rounds, practice and standings stay in this season.
+        </p>
+      )}
+      {save.isError && (
+        <p role="alert" className="identity-error">
+          {save.error instanceof SeasonChangeError
+            ? save.error.message
+            : "Couldn’t confirm the new dates. Check your connection and try again."}
+        </p>
+      )}
+      <div className="season-actions">
+        <button
+          className="button button-primary"
+          type="submit"
+          disabled={save.isPending || unchanged || !valid}
+        >
+          {save.isPending ? "Checking dates…" : "Save dates"}
+        </button>
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={save.isPending}
+          onClick={() => finish(false)}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
