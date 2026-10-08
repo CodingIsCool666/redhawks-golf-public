@@ -342,5 +342,13 @@ Use the same five player tabs in the public sample. Stats calculates from the sa
 
 Install additive indexes first, then Rules and the matching bundle. Existing members and historical requests remain readable. A legacy pending request lacks invitation proof. Decline and reopen it, or have the applicant cancel, then invite and resubmit. No bulk migration. To roll back, disable new enrollment writes if necessary and retain the invitation checks. Restore matching client and rules without reopening uninvited enrollment. Keep stored scores intact and reverse an incorrect date edit through the same reviewed flow.
 
+### ADR-076 · Tournament schedule and team lineups · 2026-12-13
+
+The owner requested an active-team schedule with named assignments and approved release after testing. The old Home card depends on a private score slot. Players need to see selection before scoring setup is final. Keep the official lock and coach-only entry record. Use existing tournament metadata and add one small team-readable lineup per scheduled round. Publishing it early allows changes until confirmation. Confirmation posts the final list atomically. No roster, result, private entry or contact document becomes team-readable. No automatic selection.
+
+Use only current-season tournament queries, bounded pages, and a direct lookup per round. A separate calendar copy would require synchronizing cancellations, renames and date changes. Only names and opaque player IDs are shared for lineup matching. The adapter takes names from roster records and checks active membership for new selections. Rules constrain shape, audience and lock agreement. Coaches remain responsible for the names they publish. Treat published names as team data. A lineup describes selections, not attendance or results.
+
+Deploy additive Rules before Hosting. Existing events need no migration. Coaches can post an older confirmed lineup from its entries page. An older client can still lock an unpublished round, but cannot contradict a published selection. Refresh old clients before changing selections. To roll back, restore the prior client and Rules, retain lineup documents privately and reconcile their IDs with confirmed entries before re-enabling. No change to official slots, billing or indexes.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.

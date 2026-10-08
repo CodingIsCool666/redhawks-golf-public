@@ -30,7 +30,11 @@ The reference uses teal for navigation and lime for the most important action. R
 
 ## Home and navigation
 
-The reference dedicates most of its first screen to the team photo and action. Our players also need to log a total quickly. The header keeps Log a round visible and the photo carries the assignment and due date. The full title stays on the assignment card in Practice. The next round shows the course and hole count next to a calendar countdown. Unsent drafts take priority over the photo.
+The reference puts the next tournament directly under a golfer photograph with a strong right-aligned countdown. Give the player that hierarchy with the Redhawks photo, a single practice action and an overlapping white card. On Schedule, show date, course, named lineup and an explicit Playing indicator in addition to red. Order rounds by date, with upcoming first and a personal filter. Coaches select players manually and see the difference between announcing a lineup and locking scoring. Preserve the five tabs, opaque safe top inset, visible focus and reduced motion.
+
+Check 320×740, 375×812, 402×874, 844×390 and 1440×900. Verify long names, text scaling, touch targets and the last row above navigation. Present a loading status during fetch, a useful season or unposted message for empty data, retry on failure, a review note on incomplete records, and a confirmation on successful coach writes. Nonmembers stay in the access flow. Never show prior-user selections after account changes.
+
+The photo carries the assignment and due date. The full title stays on the assignment card in Practice. Home shows up to five names per date with the player first. Schedule and Log a round sit side by side under Next up. On short phones the photo shrinks to keep those controls in reach. Unsent drafts take priority over the photo.
 
 The reference uses the second screen of Home for a compact table of results. Redhawks uses this space for the player's own scores. Course rows open the original cards. The rows below them show how the last few nine-hole or 18-hole totals compare, with the newest at the right in team red. Tapping anywhere on a row opens that length in practice Stats. This works even if a player only recorded a total and has no tournament results.
 
