@@ -1,3 +1,4 @@
+import { invitationKey } from "../../src/domain/identity/invitations";
 import { readFile } from "node:fs/promises";
 import {
   assertFails,
@@ -128,12 +129,116 @@ function client(uid: string, verified = true) {
   testApps.push(app);
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
   connectFirestoreEmulator(db, "127.0.0.1", 8080, {
-    mockUserToken: { sub: uid, email_verified: verified },
+    mockUserToken: {
+      sub: uid,
+      email: uid + "@Example.Test",
+      email_verified: verified,
+    },
   });
   return db;
 }
 
+async function invite(uid: string, displayName: string, team = "demo-team") {
+  const coach = createIdentityRepository(client("coach"), team);
+  const inviteId = await invitationKey(uid + "@example.test");
+  await coach.invitePlayers("coach", [{ inviteId, displayName }]);
+  const issued = (await coach.listInvitations(null)).entries.find(
+    (entry) => entry.inviteId === inviteId,
+  );
+  if (!issued) throw new Error("Missing test invite");
+  return issued;
+}
 describe("membership authorization", () => {
+  it("saves a full roster atomically and lists every invitation once", async () => {
+    if (!environment) throw new Error("Rules test setup failed.");
+    const teamId = "roster-fixture";
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const suffix of ["", "/members/coach"]) {
+        const sample = await getDoc(doc(db, "teams/demo-team" + suffix));
+        const data = sample.data();
+        if (!data) throw new Error("Missing fictional team fixture.");
+        await setDoc(doc(db, "teams/" + teamId + suffix), data);
+      }
+    });
+    const coach = createIdentityRepository(client("coach"), teamId);
+    const entries = await Promise.all(
+      Array.from({ length: 60 }, async (_, index) => ({
+        displayName: "Sample player " + index,
+        inviteId: await invitationKey("roster" + index + "@example.test"),
+      })),
+    );
+    await coach.invitePlayers("coach", entries);
+    await expect(
+      coach.invitePlayers("coach", [
+        {
+          displayName: "Extra",
+          inviteId: await invitationKey("extra@example.test"),
+        },
+        ...entries.slice(0, 1),
+      ]),
+    ).rejects.toThrow(/already has an open invitation/);
+    const first = await coach.listInvitations(null);
+    const second = await coach.listInvitations(first.nextCursor);
+    const last = await coach.listInvitations(second.nextCursor);
+    expect(last.nextCursor).toBeNull();
+    const actual = [...first.entries, ...second.entries, ...last.entries];
+    expect(actual.map((row) => row.inviteId).sort()).toEqual(
+      entries.map((row) => row.inviteId).sort(),
+    );
+  });
+
+  it("binds one invitation to a verified email, exact name and atomic request", async () => {
+    const uid = "invited-user";
+    const player = client(uid);
+    const other = client("another-user");
+    const key = await invitationKey(uid + "@example.test");
+    const path = "teams/demo-team/invitations/" + key;
+    const ref = doc(player, path);
+    const request = doc(player, "teams/demo-team/joinRequests", uid);
+    const pending = {
+      schemaVersion: 1,
+      displayName: "Sample Invite",
+      uid,
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      status: "pending",
+      decidedAt: null,
+      decidedBy: null,
+    };
+    await assertFails(setDoc(request, pending));
+    await assertFails(setDoc(request, { ...pending, inviteId: key }));
+    await assertFails(setDoc(ref, { ...pending, inviteId: key }));
+    const invitation = await invite(uid, pending.displayName);
+    await assertFails(getDocFromServer(doc(other, path)));
+    await assertFails(getDocFromServer(doc(client(uid, false), path)));
+    await assertFails(
+      getDocs(
+        query(collection(player, "teams/demo-team/invitations"), limit(1)),
+      ),
+    );
+    await assertFails(deleteDoc(ref));
+    await assertFails(setDoc(request, { ...pending, inviteId: key }));
+    const wrong = writeBatch(player);
+    wrong.delete(ref);
+    wrong.set(request, { ...pending, displayName: "Wrong", inviteId: key });
+    await assertFails(wrong.commit());
+    await expect(
+      createIdentityRepository(other).submitRequest("another-user", invitation),
+    ).rejects.toThrow();
+    await createIdentityRepository(player).submitRequest(uid, invitation);
+    expect((await getDocFromServer(ref)).exists()).toBe(false);
+    await createIdentityRepository(player).cancelRequest(uid);
+    await assertFails(
+      updateDoc(request, { status: "pending", updatedAt: serverTimestamp() }),
+    );
+    const fresh = await invite(uid, pending.displayName);
+    await createIdentityRepository(client("coach")).withdrawInvitation(fresh);
+    await expect(
+      createIdentityRepository(player).submitRequest(uid, fresh),
+    ).rejects.toThrow();
+  });
   it("keeps user preferences private and rejects identity fields", async () => {
     const uid = "fixture-profile-owner";
     const owner = client(uid);
@@ -205,7 +310,7 @@ describe("membership authorization", () => {
 
     await createIdentityRepository(applicant).submitRequest(
       uid,
-      "Sample Applicant",
+      await invite(uid, "Sample Applicant"),
     );
     const provisioned = doc(applicant, "teams/demo-team/joinRequests", uid);
     expect((await getDocFromServer(provisioned)).get("status")).toBe("pending");
@@ -241,7 +346,7 @@ describe("membership authorization", () => {
     );
 
     const repository = createIdentityRepository(player);
-    await repository.submitRequest(uid, "Sample Player");
+    await repository.submitRequest(uid, await invite(uid, "Sample Player"));
     expect((await getDocFromServer(ref)).get("status")).toBe("pending");
     await assertFails(
       updateDoc(ref, {
@@ -270,7 +375,10 @@ describe("membership authorization", () => {
     const uid = "atomic-applicant";
     const player = client(uid);
     const coach = client("coach");
-    await createIdentityRepository(player).submitRequest(uid, "Sample Entrant");
+    await createIdentityRepository(player).submitRequest(
+      uid,
+      await invite(uid, "Sample Entrant"),
+    );
     const decision = {
       status: "approved",
       decidedBy: "coach",
@@ -339,7 +447,10 @@ describe("membership authorization", () => {
     const coach = client("coach");
     const playerRepository = createIdentityRepository(player);
     const coachRepository = createIdentityRepository(coach);
-    await playerRepository.submitRequest(uid, "Sample Reapplicant");
+    await playerRepository.submitRequest(
+      uid,
+      await invite(uid, "Sample Reapplicant"),
+    );
     await coachRepository.reviewRequest("coach", uid, "approved");
     await assertFails(
       updateDoc(doc(coach, "teams/demo-team/members", uid), {
@@ -368,7 +479,10 @@ describe("membership authorization", () => {
       }),
     );
     await coachRepository.reviewRequest("coach", uid, "reset");
-    await playerRepository.submitRequest(uid, "Sample Reapplicant");
+    await playerRepository.submitRequest(
+      uid,
+      await invite(uid, "Sample Reapplicant"),
+    );
     await coachRepository.reviewRequest("coach", uid, "approved");
     expect(
       (await getDocFromServer(doc(player, "teams/demo-team/roster", uid))).get(
@@ -433,7 +547,7 @@ describe("membership authorization", () => {
     const coachRepository = createIdentityRepository(coach, teamId);
     await createIdentityRepository(player, teamId).submitRequest(
       uid,
-      "Sample Season Player",
+      await invite(uid, "Sample Season Player", teamId),
     );
     await coachRepository.reviewRequest("coach", uid, "approved");
     const team = doc(coach, "teams", teamId);
@@ -473,6 +587,46 @@ describe("membership authorization", () => {
       practice,
     );
 
+    const season = doc(team, "seasons", fixtureSeason);
+    const expected = (await coachRepository.getTeamContext()).season!;
+    const edit = {
+      id: fixtureSeason,
+      expected,
+      startsOn: "2026-08-19",
+      endsOn: "2026-11-29",
+    };
+    await assertFails(
+      updateDoc(doc(player, season.path), {
+        startsOn: edit.startsOn,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    for (const invalid of [
+      { startsOn: "2026-02-30" },
+      { endsOn: "2026-08-01" },
+      { name: "Other" },
+      { createdBy: "another" },
+    ])
+      await assertFails(
+        updateDoc(season, { ...invalid, updatedAt: serverTimestamp() }),
+      );
+    await expect(
+      coachRepository.editSeasonDates({ ...edit, endsOn: "2026-08-22" }),
+    ).rejects.toMatchObject({ code: "activity" });
+    await coachRepository.editSeasonDates(edit);
+    expect((await getDocFromServer(season)).data()).toMatchObject({
+      startsOn: edit.startsOn,
+      endsOn: edit.endsOn,
+      status: "active",
+    });
+    await expect(
+      coachRepository.editSeasonDates({ ...edit, startsOn: "2026-08-17" }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await coachRepository.editSeasonDates({
+      ...edit,
+      ...fall,
+      expected: (await coachRepository.getTeamContext()).season!,
+    });
     const rollover = (
       db: typeof coach,
       actor: string,
@@ -528,6 +682,12 @@ describe("membership authorization", () => {
     ).toEqual(unpublishedRankingState);
     await assertFails(
       updateDoc(archived, { status: "active", updatedAt: serverTimestamp() }),
+    );
+    await assertFails(
+      updateDoc(archived, {
+        endsOn: "2026-11-29",
+        updatedAt: serverTimestamp(),
+      }),
     );
     await assertFails(deleteDoc(archived));
 
