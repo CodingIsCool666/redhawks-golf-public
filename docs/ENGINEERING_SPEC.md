@@ -207,6 +207,7 @@ Firestore document IDs are strings, not display names; UID from Auth; random UUI
 /teams/{teamId}/events/{eventId}
 /teams/{teamId}/eventRounds/{eventRoundId}
 /teams/{teamId}/eventRoundEntries/{eventRoundId} # coach-only expected entries
+/teams/{teamId}/tournamentLineups/{eventRoundId} # ADR-076 shared selections
 /teams/{teamId}/rounds/{roundId}          # canonical private score + detail
 /teams/{teamId}/rounds/{roundId}/corrections/{correctionId}
 /teams/{teamId}/drills/{drillId}
@@ -244,6 +245,9 @@ All docs have `schemaVersion:1`; unless otherwise stated audit metadata `created
 | event | seasonId, name, type:`tournament|qualifier`, format:`individualStrokePlay`, status:`open|closed|cancelled` | Coach owned, no unsupported formats in ranking |
 | eventRound | eventId, seasonId, sequence, playedOn, courseSnapshot, setupLockedAt nullable, status:`open|closed|cancelled` | Coach owned; lock default setup before slot creation and audit scoring corrections on the affected slots |
 | eventRoundEntries | expectedPlayerIds (unique, bounded), confirmedAt, confirmedBy | Coach-only, actual expected entries verified separately from created slots; no score fields |
+| tournamentLineups | schemaVersion 1, playerIds, displayNames, updatedAt | One ordered list of 1–60 unique IDs paired by position with roster names. Current-season tournament only. A coach can publish, replace or withdraw before lock. Locked IDs must match official entries. |
+
+ADR-076 supersedes the previous upcoming card and coach-only calendar list restriction for current-season tournaments. Active verified members may list tournament metadata for the active season and bounded rounds of those events, then get individual posted lineups. Never list rosters or private entries for teammates. Home prioritizes the earliest open tournament round on or after the team date with the player's ID. Show today or calendar days remaining. Retain access to the player's own assigned scorecards. The Schedule page includes unassigned, past, cancelled and multi-round tournaments. Never infer a selection from a display name, a cancelled round or a missing document. Mark incomplete data and suppress uncertain countdowns. Do not persist the schedule.
 | correction | roundId, resultRevision, oldResult, newResult, oldSnapshot nullable, newSnapshot nullable, oldPlayedOn, newPlayedOn, reason, correctedBy, correctedAt | Coach creates only, immutable; snapshot pair present for tee/setup corrections; date fields capture the before and after values; linked atomically to official correction |
 
 Season date range inclusive; archived seasons read-only to players except explicitly permitted detail correction policy (default no new submissions; coach may make audited corrections). Coach may backdate within configured season; reject future completed dates in UI, enforce what rules can safely validate; no UTC-midnight off-by-one. Round stores `groupAtPlay` optionally copied from roster by coach for historical group filtering; if null, do not infer historical group from current roster. For V1 ranking group filter default team-wide and current group labeled as such if used; do not silently rewrite historical group.
