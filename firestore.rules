@@ -362,9 +362,49 @@ service cloud.firestore {
         && createdNow(data);
     }
 
+    function currentTournament(teamId, event) {
+      return event.type == 'tournament' && event.seasonId == get(rankingTeamPath(teamId)).data.activeSeasonId;
+    }
+
+    function tournamentRound(teamId, round) {
+      let event = get(/databases/$(database)/documents/teams/$(teamId)/events/$(round.eventId));
+      return currentTournament(teamId, event.data);
+    }
+
+    function lineupPath(teamId, roundId) {
+      return /databases/$(database)/documents/teams/$(teamId)/tournamentLineups/$(roundId);
+    }
+
+    function currentLineupRound(teamId, id) {
+      let round = get(/databases/$(database)/documents/teams/$(teamId)/eventRounds/$(id));
+      return round != null && tournamentRound(teamId, round.data);
+    }
+
+    function validLineup(data) {
+      let ids = data.playerIds;
+      let names = data.displayNames;
+      return exact(data, ['schemaVersion','updatedAt','playerIds','displayNames'])
+        && data.schemaVersion == 1 && data.updatedAt == request.time
+        && ids is list && intBetween(ids.size(), 1, 60) && validExpectedIds(ids)
+        && names is list && names.size() == ids.size()
+        && names.join('\n').split('\n') == names
+        && names.join('\n').matches('^[^\r\n\t]{1,80}(\n[^\r\n\t]{1,80})*$');
+    }
+
+    function canPublishLineup(teamId, id, ids) {
+      let round = getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRounds/$(id)).data;
+      let event = getAfter(/databases/$(database)/documents/teams/$(teamId)/events/$(round.eventId)).data;
+      return currentTournament(teamId, event) && event.seasonId == round.seasonId
+        && (round.setupLockedAt == null
+          ? (round.status == 'open' && event.status == 'open')
+          : (ids != null && getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRoundEntries/$(id)).data.expectedPlayerIds == ids));
+    }
+
     function hasEntryConfirmation(teamId, roundId) {
       let entries = getAfter(/databases/$(database)/documents/teams/$(teamId)/eventRoundEntries/$(roundId));
+      let lineup = getAfter(lineupPath(teamId, roundId));
       return entries != null && entries.data.confirmedAt == request.time
+        && (lineup == null || lineup.data.playerIds == entries.data.expectedPlayerIds)
         && entries.data.confirmedBy == request.auth.uid;
     }
 
@@ -1421,7 +1461,7 @@ service cloud.firestore {
 
       match /events/{id} {
         allow get: if active(teamId);
-        allow list: if coach(teamId) && bounded();
+        allow list: if bounded() && (coach(teamId) || (active(teamId) && currentTournament(teamId, resource.data)));
         allow create: if coach(teamId) && eventId(id) && validEvent(request.resource.data)
           && request.resource.data.status == 'open' && createdNow(request.resource.data)
           && activeSeason(teamId, request.resource.data.seasonId, null);
@@ -1434,7 +1474,7 @@ service cloud.firestore {
 
       match /eventRounds/{id} {
         allow get: if active(teamId);
-        allow list: if coach(teamId) && bounded();
+        allow list: if bounded() && (coach(teamId) || (active(teamId) && tournamentRound(teamId, resource.data)));
         allow create: if coach(teamId) && eventId(id) && validEventRound(request.resource.data)
           && request.resource.data.status == 'open' && request.resource.data.setupLockedAt == null
           && createdNow(request.resource.data) && openEventForRound(teamId, request.resource.data)
@@ -1452,6 +1492,13 @@ service cloud.firestore {
               && changedOnly(['setupLockedAt', 'updatedAt']) && hasEntryConfirmation(teamId, id))
             || (eventStatusTransition(resource.data.status, request.resource.data.status)
               && changedOnly(['status', 'updatedAt'])));
+      }
+
+      match /tournamentLineups/{id} {
+        allow get: if active(teamId) && currentLineupRound(teamId, id);
+        allow create, update: if coach(teamId) && validLineup(request.resource.data)
+          && canPublishLineup(teamId, id, request.resource.data.playerIds);
+        allow delete: if coach(teamId) && canPublishLineup(teamId, id, null);
       }
 
       match /eventRoundEntries/{id} {

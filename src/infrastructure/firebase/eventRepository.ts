@@ -27,6 +27,7 @@ import {
   eventRoundInputSchema,
   eventStatusSchema,
   expectedPlayerIdsSchema,
+  lineupSchema,
   maxEventEntries,
 } from "../../domain/golf/event";
 import type { GolfEventRound } from "../../domain/golf/event";
@@ -40,6 +41,7 @@ import {
 } from "../../domain/golf/values";
 import {
   memberSchema,
+  rosterSchema,
   seasonSchema,
   teamSchema,
 } from "../../domain/identity/schemas";
@@ -122,6 +124,45 @@ export function createEventRepository(
   const entriesRef = (id: string) =>
     doc(teamRef, "eventRoundEntries", eventIdSchema.parse(id));
   const slots = collection(teamRef, "rounds");
+  const lineupRef = (id: string) =>
+    doc(teamRef, "tournamentLineups", eventIdSchema.parse(id));
+
+  async function writeLineup(
+    tx: Transaction,
+    roundId: string,
+    ids: string[],
+    version: number | null,
+    locked = false,
+  ) {
+    const ref = lineupRef(roundId);
+    const current = readIdentity(await tx.get(ref), lineupSchema);
+    requireVersion(current, version);
+    if (!ids.length) {
+      if (current) tx.delete(ref);
+      return;
+    }
+    const displayNames = await Promise.all(
+      ids.map(async (id) => {
+        const person = readIdentity(
+          await tx.get(doc(teamRef, "roster", id)),
+          rosterSchema,
+          true,
+        );
+        if (!person || (!locked && !person.active))
+          throw new GolfRepositoryError(
+            "ineligible",
+            "Check that each selected player is on the roster.",
+          );
+        return person.displayName;
+      }),
+    );
+    tx.set(ref, {
+      schemaVersion: 1,
+      playerIds: ids,
+      displayNames,
+      updatedAt: serverTimestamp(),
+    });
+  }
 
   async function requireSeason(
     transaction: Transaction,
@@ -217,6 +258,59 @@ export function createEventRepository(
   }
 
   return {
+    listTournaments(seasonId, cursor) {
+      return readPage(
+        query(
+          events,
+          where("seasonId", "==", documentIdSchema.parse(seasonId)),
+          where("type", "==", "tournament"),
+          orderBy(documentId()),
+          limit(pageSize),
+          ...(cursor ? [startAfter(eventIdSchema.parse(cursor))] : []),
+        ),
+        firestoreEvent,
+        (last) => last.id,
+      );
+    },
+    async getLineup(id) {
+      return readIdentity(await getDocFromServer(lineupRef(id)), lineupSchema);
+    },
+    async postLineup(id, playerIds, roundVersion, lineupVersion) {
+      const ids = playerIds.length
+        ? expectedPlayerIdsSchema.parse(playerIds).sort()
+        : [];
+      await runTransaction(db, async (tx) => {
+        const round = await requireRound(tx, id);
+        requireVersion(round, roundVersion);
+        const locked = round.setupLockedAt !== null;
+        if (locked) {
+          const saved = await tx.get(entriesRef(id));
+          if (
+            !saved.exists() ||
+            !sameGolfPayload(
+              firestoreEventEntries(saved.data()).expectedPlayerIds,
+              ids,
+            )
+          )
+            throw new GolfRepositoryError(
+              "conflict",
+              "Use the confirmed entries for this lineup.",
+            );
+          await requireSeason(tx, round.seasonId);
+        } else {
+          const event = await requireOpenSetup(tx, round);
+          if (event.type !== "tournament")
+            throw new GolfRepositoryError(
+              "ineligible",
+              "Only tournaments have shared lineups.",
+            );
+          await Promise.all(
+            ids.map((player) => requireActivePlayer(tx, player)),
+          );
+        }
+        await writeLineup(tx, id, ids, lineupVersion, locked);
+      });
+    },
     listEvents(seasonId, cursor) {
       return readPage(
         query(
@@ -441,7 +535,13 @@ export function createEventRepository(
       return snapshot.exists() ? firestoreEventEntries(snapshot.data()) : null;
     },
 
-    async confirmRoundEntries(uid, roundId, playerIds, baseUpdatedAt) {
+    async confirmRoundEntries(
+      uid,
+      roundId,
+      playerIds,
+      baseUpdatedAt,
+      lineupVersion = null,
+    ) {
       const expectedPlayerIds = expectedPlayerIdsSchema.parse(playerIds).sort();
       const ref = entriesRef(roundId);
       await runTransaction(db, async (transaction) => {
@@ -471,12 +571,20 @@ export function createEventRepository(
             "This round is locked and its confirmed entrant list is unavailable.",
           );
         }
-        await requireOpenSetup(transaction, round);
+        const event = await requireOpenSetup(transaction, round);
         await Promise.all(
           expectedPlayerIds.map((playerId) =>
             requireActivePlayer(transaction, playerId),
           ),
         );
+        if (event.type === "tournament") {
+          await writeLineup(
+            transaction,
+            roundId,
+            expectedPlayerIds,
+            lineupVersion,
+          );
+        }
         transaction.set(ref, {
           schemaVersion: 1,
           expectedPlayerIds,

@@ -155,7 +155,11 @@ beforeAll(async () => {
 
 const slotEventId = "slot-fixture-event";
 
-async function seedSlotRound(roundId: string, seasonId = fixtureSeason) {
+async function seedSlotRound(
+  roundId: string,
+  seasonId = fixtureSeason,
+  type = "qualifier",
+) {
   if (!environment) throw new Error("Rules emulator unavailable.");
   await environment.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -170,7 +174,7 @@ async function seedSlotRound(roundId: string, seasonId = fixtureSeason) {
       ...audit,
       name: "Fictional Stroke Play",
       seasonId,
-      type: "qualifier",
+      type,
       format: "individualStrokePlay",
       status: "open",
     });
@@ -184,6 +188,16 @@ async function seedSlotRound(roundId: string, seasonId = fixtureSeason) {
       setupLockedAt: null,
       status: "open",
     });
+    if (type === "tournament")
+      for (const uid of [player, other]) {
+        await setDoc(doc(db, "teams", team, "roster", uid), {
+          ...audit,
+          uid,
+          displayName: uid === player ? "Sample Player" : "Another Player",
+          group: "varsity",
+          active: true,
+        });
+      }
   });
   const db = dbFor(coach);
   const events = createEventRepository(db, team);
@@ -525,6 +539,88 @@ it("limits assigned-round access and protects coach results while players save d
     reopened.updatedAt,
   );
   await assertFails(updateDoc(ownerRef, { ...patch, detailRevision: 3 }));
+});
+
+it("shares current tournament selections without sharing private entrants or scores", async () => {
+  const id = "shared-lineup";
+  const { db, events, round } = await seedSlotRound(
+    id,
+    fixtureSeason,
+    "tournament",
+  );
+  const viewer = dbFor(player);
+  const calendar = createEventRepository(viewer, team);
+  const lineup = (source: typeof db) =>
+    doc(source, "teams", team, "tournamentLineups", id);
+  expect(
+    (await calendar.listTournaments(fixtureSeason, null)).records.map(
+      (item) => item.id,
+    ),
+  ).toContain(round.eventId);
+  expect((await calendar.listRounds(round.eventId, null)).records[0]?.id).toBe(
+    id,
+  );
+  await assertFails(calendar.listTournaments("golf-archive", null));
+  const qualifier = await seedSlotRound("private-qualifier");
+  await assertFails(calendar.listRounds(qualifier.round.eventId, null));
+  await assertFails(calendar.getLineup(qualifier.round.id));
+  expect(await calendar.getLineup(id)).toBeNull();
+  const payload = {
+    schemaVersion: 1,
+    updatedAt: serverTimestamp(),
+    playerIds: [other],
+    displayNames: ["Another Player"],
+  };
+  await assertFails(setDoc(lineup(viewer), payload));
+  await assertFails(setDoc(lineup(db), { ...payload, email: "not shared" }));
+  await assertFails(
+    setDoc(lineup(db), { ...payload, displayNames: ["A", "B"] }),
+  );
+  await assertFails(
+    setDoc(lineup(db), { ...payload, displayNames: [{ private: 1 }] }),
+  );
+  await events.postLineup(id, [other], round.updatedAt, null);
+  const initial = await calendar.getLineup(id);
+  expect(initial?.displayNames).toEqual(["Another Player"]);
+  if (!initial) throw new Error("Expected a lineup");
+  await assertFails(deleteDoc(lineup(viewer)));
+  for (const user of [
+    dbFor(player, false),
+    dbFor("golf-revoked"),
+    dbFor("foreign-coach"),
+  ])
+    await assertFails(getDocFromServer(lineup(user)));
+  await assertFails(
+    getDocFromServer(doc(viewer, "teams", team, "roster", other)),
+  );
+  await assertFails(
+    getDocsFromServer(
+      query(collection(viewer, "teams", team, "tournamentLineups"), limit(2)),
+    ),
+  );
+  await expect(
+    events.postLineup(id, [player], round.updatedAt, null),
+  ).rejects.toMatchObject({ code: "conflict" });
+  await events.postLineup(id, [], round.updatedAt, initial.updatedAt);
+  expect(await calendar.getLineup(id)).toBeNull();
+  await events.postLineup(id, [player], round.updatedAt, null);
+  const updated = await calendar.getLineup(id);
+  await events.confirmRoundEntries(
+    coach,
+    id,
+    [player, other],
+    round.updatedAt,
+    updated?.updatedAt,
+  );
+  expect((await calendar.getLineup(id))?.displayNames).toEqual([
+    "Another Player",
+    "Sample Player",
+  ]);
+  await assertFails(
+    getDocFromServer(doc(viewer, "teams", team, "eventRoundEntries", id)),
+  );
+  await assertFails(setDoc(lineup(db), payload));
+  await assertFails(deleteDoc(lineup(db)));
 });
 
 function entriesPayload(expectedPlayerIds: unknown[]) {

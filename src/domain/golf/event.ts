@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { displayNameSchema } from "../identity/schemas";
 import { courseSnapshotSchema, segmentKeySchema } from "./course";
 import type { OfficialRound } from "./round";
 import {
@@ -21,6 +22,16 @@ export const expectedPlayerIdsSchema = z
     (ids) => new Set(ids).size === ids.length,
     "Choose each player once.",
   );
+
+export const lineupSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    playerIds: expectedPlayerIdsSchema,
+    displayNames: z.array(displayNameSchema).min(1).max(maxEventEntries),
+    updatedAt: instantSchema,
+  })
+  .refine((data) => data.playerIds.length === data.displayNames.length);
+export type TournamentLineup = z.infer<typeof lineupSchema>;
 
 const eventInputFields = { name: trimmedText(120), type: eventTypeSchema };
 export const eventInputSchema = z.strictObject(eventInputFields);
