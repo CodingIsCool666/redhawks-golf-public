@@ -6,6 +6,7 @@ import type {
   EventStatus,
   GolfEvent,
   GolfEventRound,
+  TournamentLineup,
 } from "../../domain/golf/event";
 import type {
   Course,
@@ -122,6 +123,17 @@ export interface OfficialRoundRepository {
 }
 
 export interface EventRepository {
+  listTournaments(
+    seasonId: string,
+    cursor: string | null,
+  ): Promise<GolfPage<GolfEvent, string>>;
+  getLineup(roundId: string): Promise<TournamentLineup | null>;
+  postLineup(
+    roundId: string,
+    ids: readonly string[],
+    roundVersion: number,
+    lineupVersion: number | null,
+  ): Promise<void>;
   listEvents(
     seasonId: string,
     cursor: EventCursor | null,
@@ -162,6 +174,7 @@ export interface EventRepository {
     roundId: string,
     playerIds: readonly string[],
     baseUpdatedAt: number,
+    lineupVersion?: number | null,
   ): Promise<void>;
   getConfirmedRoundSetup(
     roundId: string,
