@@ -22,6 +22,7 @@ import type { Firestore } from "firebase/firestore";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { publishDrillAssignment } from "../../src/application/golf/assignments";
+import { loadSchedule } from "../../src/application/golf/schedule";
 import { officialRoundId } from "../../src/domain/golf/values";
 import { createCourseLibrary } from "../../src/infrastructure/firebase/courseLibrary";
 import { createDrillAssignments } from "../../src/infrastructure/firebase/drillAssignments";
@@ -102,6 +103,13 @@ async function seedSource(db: ReturnType<RulesTestContext["firestore"]>) {
       revokedBy: null,
     });
   }
+  batch.set(doc(root, "roster", player), {
+    ...audit,
+    uid: player,
+    displayName: "Fictional player",
+    group: "unassigned",
+    active: true,
+  });
   batch.set(doc(root, "rankingPolicies", "recovery-gross"), {
     schemaVersion: 1,
     version: 1,
@@ -166,6 +174,34 @@ async function createSeasonRecords(coachDb: Firestore, playerDb: Firestore) {
   );
   const setup = await events.getRound(eventRound);
   if (!setup) throw new Error("The recovery fixture setup is missing.");
+  const schedule = () =>
+    loadSchedule(
+      createEventRepository(playerDb, team),
+      createOfficialRoundRepository(playerDb, team, clock),
+      fixtureSeason,
+      player,
+    );
+  await events.postLineup(eventRound, [player], setup.updatedAt, null);
+  const posted = await events.getLineup(eventRound);
+  if (!posted) throw new Error("Lineup was not posted.");
+  expect(await schedule()).toMatchObject({
+    incomplete: false,
+    items: [
+      {
+        selected: true,
+        scorecardId: null,
+        players: [{ name: "Fictional player", self: true }],
+      },
+    ],
+  });
+  await expect(
+    events.postLineup(eventRound, [], setup.updatedAt, null),
+  ).rejects.toMatchObject({ code: "conflict" });
+  await events.postLineup(eventRound, [], setup.updatedAt, posted.updatedAt);
+  expect((await schedule()).items[0]).toMatchObject({
+    selected: false,
+    players: [],
+  });
   await events.confirmRoundEntries(
     coach,
     eventRound,
@@ -173,6 +209,11 @@ async function createSeasonRecords(coachDb: Firestore, playerDb: Firestore) {
     setup.updatedAt,
   );
   await events.createOfficialSlot(coach, eventRound, player);
+  expect((await schedule()).items[0]).toMatchObject({
+    selected: true,
+    scorecardId: officialRoundId(event, eventRound, player),
+    players: [{ name: "Fictional player", self: true }],
+  });
   const official = createOfficialRoundRepository(coachDb, team, clock);
   const slot = officialRoundId(event, eventRound, player);
   await official.confirmResult(coach, slot, {

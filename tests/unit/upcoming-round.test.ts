@@ -1,9 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { AssignedRound, EventStatus } from "../../src/domain/golf/event";
-import {
-  daysUntilRound,
-  readUpcomingRound,
-} from "../../src/features/practice/upcomingRound";
+import { loadSchedule } from "../../src/application/golf/schedule";
+import { daysUntilRound, scheduleGroups } from "../../src/domain/golf/schedule";
 import { fixtureSeason, fixtureSnapshot } from "../fixtures/golf";
 
 const player = "sample-player";
@@ -85,73 +83,140 @@ function fixture(
   };
 }
 
-it("finds the earliest assigned open round and skips a cancelled event", async () => {
+function pages(rounds: AssignedRound[]) {
+  const events = {
+    listTournaments: vi.fn().mockResolvedValue({
+      records: rounds.map((r) => r.event),
+      invalidCount: 0,
+      nextCursor: null,
+    }),
+    listRounds: vi.fn().mockImplementation(async (id: string) => ({
+      records: rounds.filter((r) => r.event.id === id).map((r) => r.eventRound),
+      invalidCount: 0,
+      nextCursor: null,
+    })),
+    getLineup: vi.fn().mockResolvedValue(null),
+  };
+  const official = {
+    listOfficialRounds: vi.fn().mockResolvedValue({
+      records: rounds.map((r) => r.slot),
+      invalidCount: 0,
+      nextCursor: null,
+    }),
+  };
+  return { events, official };
+}
+
+it("retains personal links to older confirmed rounds and skips cancellations", async () => {
   const past = fixture("2026-12-09");
-  const cancelled = fixture("2026-12-10", "cancelled");
+  const cancelled = fixture(today, "cancelled");
   const first = fixture("2026-12-11");
   const later = fixture("2026-12-20");
-  const official = {
-    listPlayerSlots: vi.fn().mockResolvedValue({
-      records: [later.slot, first.slot, cancelled.slot, past.slot],
-      nextCursor: { playedOn: past.slot.playedOn, id: past.slot.id },
-      invalidCount: 0,
-    }),
-    getAssignedRound: vi
-      .fn()
-      .mockResolvedValueOnce(cancelled)
-      .mockResolvedValueOnce(first),
-  };
-  await expect(
-    readUpcomingRound(official, player, fixtureSeason, today),
-  ).resolves.toEqual({
-    status: "scheduled",
-    round: first,
-  });
-  expect(official.listPlayerSlots).toHaveBeenCalledWith(
-    player,
+  const { events, official } = pages([later, first, cancelled, past]);
+  const { items, incomplete } = await loadSchedule(
+    events,
+    official,
     fixtureSeason,
+    player,
+  );
+  expect(incomplete).toBe(false);
+  expect(scheduleGroups(items, today).next).toMatchObject({
+    id: first.eventRound.id,
+    scorecardId: first.slot.id,
+    players: [],
+    selected: true,
+  });
+  expect(official.listOfficialRounds).toHaveBeenCalledWith(
+    fixtureSeason,
+    "tournament",
+    player,
     null,
   );
-  expect(official.getAssignedRound.mock.calls).toEqual([
-    [player, cancelled.slot.id],
-    [player, first.slot.id],
-  ]);
 });
 
-it("withholds an upcoming date when the page leaves today's assignments unreviewed", async () => {
-  const round = fixture(today);
-  const official = {
-    listPlayerSlots: vi.fn().mockResolvedValue({
-      records: [round.slot],
-      nextCursor: { playedOn: today, id: round.slot.id },
-      invalidCount: 0,
-    }),
-    getAssignedRound: vi.fn(),
-  };
-  await expect(
-    readUpcomingRound(official, player, fixtureSeason, today),
-  ).resolves.toEqual({ status: "review" });
-  expect(official.getAssignedRound).not.toHaveBeenCalled();
-});
-
-it("keeps incomplete reads separate from an empty schedule", async () => {
-  const round = fixture(today);
-  const official = {
-    listPlayerSlots: vi.fn().mockResolvedValue({
-      records: [round.slot],
-      nextCursor: null,
-      invalidCount: 0,
-    }),
-    getAssignedRound: vi.fn().mockResolvedValue(null),
-  };
-  await expect(
-    readUpcomingRound(official, player, fixtureSeason, today),
-  ).resolves.toEqual({ status: "review" });
-  official.getAssignedRound.mockResolvedValue({
-    ...round,
-    eventRound: { ...round.eventRound, status: "closed" },
+it("checks the entire calendar and the player's paged scorecards before picking a date", async () => {
+  const earlier = fixture(today);
+  const later = fixture("2026-12-12");
+  const { events, official } = pages([earlier]);
+  events.listTournaments.mockResolvedValueOnce({
+    records: [later.event],
+    nextCursor: later.event.id,
+    invalidCount: 0,
   });
-  await expect(
-    readUpcomingRound(official, player, fixtureSeason, today),
-  ).resolves.toEqual({ status: "empty" });
+  events.listRounds.mockResolvedValueOnce({
+    records: [later.eventRound],
+    nextCursor: null,
+    invalidCount: 0,
+  });
+  const cursor = { playedOn: later.slot.playedOn, id: later.slot.id };
+  official.listOfficialRounds.mockResolvedValueOnce({
+    records: [later.slot],
+    nextCursor: cursor,
+    invalidCount: 0,
+  });
+  const { items, incomplete } = await loadSchedule(
+    events,
+    official,
+    fixtureSeason,
+    player,
+  );
+  expect(incomplete).toBe(false);
+  expect(scheduleGroups(items, today).next?.id).toBe(earlier.eventRound.id);
+  expect(events.listTournaments).toHaveBeenLastCalledWith(
+    fixtureSeason,
+    later.event.id,
+  );
+  expect(official.listOfficialRounds).toHaveBeenLastCalledWith(
+    fixtureSeason,
+    "tournament",
+    player,
+    cursor,
+  );
+});
+
+it("flags incomplete pages and prevents wrong-owner scorecard links", async () => {
+  const round = fixture(today);
+  const { events, official } = pages([round]);
+  events.listRounds.mockResolvedValueOnce({
+    records: [],
+    invalidCount: 1,
+    nextCursor: null,
+  });
+  expect(await loadSchedule(events, official, fixtureSeason, player)).toEqual({
+    items: [],
+    incomplete: true,
+  });
+  const calendar = await loadSchedule(
+    events,
+    official,
+    fixtureSeason,
+    "different-player",
+  );
+  expect(calendar.incomplete).toBe(true);
+  expect(calendar.items[0]).toMatchObject({
+    selected: false,
+    scorecardId: null,
+  });
+});
+
+it("shows published names to an unselected teammate without matching by name", async () => {
+  const { events, official } = pages([fixture(today)]);
+  official.listOfficialRounds.mockResolvedValue({
+    records: [],
+    invalidCount: 0,
+    nextCursor: null,
+  });
+  events.getLineup.mockResolvedValue({
+    schemaVersion: 1,
+    updatedAt: 1,
+    playerIds: ["other"],
+    displayNames: ["Sample player"],
+  });
+  const { items } = await loadSchedule(events, official, fixtureSeason, player);
+  expect(items[0]).toMatchObject({
+    selected: false,
+    scorecardId: null,
+    players: [{ name: "Sample player", self: false }],
+  });
+  expect(scheduleGroups(items, today).next).toBeUndefined();
 });
