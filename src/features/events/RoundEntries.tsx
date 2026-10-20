@@ -19,6 +19,7 @@ import type {
   EventRoundEntries,
   GolfEvent,
   GolfEventRound,
+  TournamentLineup,
 } from "../../domain/golf/event";
 import type { OfficialRound } from "../../domain/golf/round";
 import { eventIdSchema, sameGolfPayload } from "../../domain/golf/values";
@@ -157,6 +158,10 @@ export function RoundEntries({
             today={today}
             event={event.data}
             round={round.data}
+            share={
+              activeSeasonId === round.data.seasonId &&
+              event.data.type === "tournament"
+            }
             editable={
               activeSeasonId === round.data.seasonId &&
               event.data.status === "open" &&
@@ -174,6 +179,7 @@ export function RoundEntries({
 }
 
 function EntryWorkspace({
+  share,
   uid,
   events,
   identity,
@@ -188,6 +194,7 @@ function EntryWorkspace({
 }: EntryServices &
   ResultServices & {
     event: GolfEvent;
+    share: boolean;
     round: GolfEventRound;
     editable: boolean;
     refreshingSetup: boolean;
@@ -198,11 +205,43 @@ function EntryWorkspace({
     queryFn: () => events.getRoundEntries(round.id),
     refetchOnMount: "always",
   });
-  if (entries.isPending)
+  const lineupKey = [
+    ...eventsKey(uid),
+    "lineup",
+    round.id,
+    round.setupLockedAt,
+  ];
+  const client = useQueryClient();
+  const lineup = useQuery({
+    queryKey: lineupKey,
+    queryFn: () => events.getLineup(round.id),
+    enabled: share,
+    refetchOnMount: "always",
+  });
+  const posting = useMutation({
+    mutationFn: (ids: string[]) =>
+      events.postLineup(
+        round.id,
+        ids,
+        round.updatedAt,
+        lineup.data?.updatedAt ?? null,
+      ),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: lineupKey });
+    },
+  });
+  if (entries.isPending || (share && lineup.isPending))
     return (
       <p className="event-empty" role="status">
         Loading entrants…
       </p>
+    );
+  if (share && lineup.isError)
+    return (
+      <EntriesLoadError
+        message="The team lineup couldn’t be checked."
+        retry={() => void lineup.refetch()}
+      />
     );
   if (entries.isError)
     return (
@@ -231,18 +270,47 @@ function EntryWorkspace({
   }
   if (entries.data) {
     return (
-      <SlotGrid
-        entries={entries.data}
-        uid={uid}
-        events={events}
-        identity={identity}
-        official={official}
-        courses={courses}
-        today={today}
-        event={event}
-        round={round}
-        editable={editable}
-      />
+      <>
+        {share && (
+          <div className="lineup-notice">
+            {lineup.data ? (
+              <p role="status">Confirmed lineup posted to the team schedule.</p>
+            ) : (
+              <>
+                <p>This round was locked before its lineup was shared.</p>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={posting.isPending}
+                  onClick={() => {
+                    if (entries.data)
+                      posting.mutate(entries.data.expectedPlayerIds);
+                  }}
+                >
+                  Post confirmed lineup
+                </button>
+                {posting.isError && (
+                  <p role="alert">
+                    Couldn’t post this lineup. Check the roster and try again.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        <SlotGrid
+          entries={entries.data}
+          uid={uid}
+          events={events}
+          identity={identity}
+          official={official}
+          courses={courses}
+          today={today}
+          event={event}
+          round={round}
+          editable={editable}
+        />
+      </>
     );
   }
   if (!editable)
@@ -254,6 +322,12 @@ function EntryWorkspace({
     );
   return (
     <SelectEntrants
+      key={lineup.data?.updatedAt ?? "new"}
+      lineup={share ? lineup.data : undefined}
+      post={(ids) => posting.mutate(ids)}
+      posting={posting.isPending}
+      postFailed={posting.isError}
+      posted={posting.isSuccess}
       uid={uid}
       events={events}
       identity={identity}
@@ -263,11 +337,23 @@ function EntryWorkspace({
 }
 
 function SelectEntrants({
+  lineup,
+  post,
+  posting,
+  postFailed,
+  posted,
   uid,
   events,
   identity,
   round,
-}: EntryServices & { round: GolfEventRound }) {
+}: EntryServices & {
+  round: GolfEventRound;
+  lineup?: TournamentLineup | null;
+  post: (ids: string[]) => void;
+  posting: boolean;
+  postFailed: boolean;
+  posted: boolean;
+}) {
   const client = useQueryClient();
   const roster = useInfiniteQuery({
     queryKey: ["identity", demoTeamId, uid, "roster"],
@@ -276,7 +362,7 @@ function SelectEntrants({
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const [selected, setSelected] = useState<ReadonlySet<string>>(
-    () => new Set(),
+    () => new Set(lineup?.playerIds),
   );
   const [reviewing, setReviewing] = useState(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -293,6 +379,12 @@ function SelectEntrants({
         a.uid.localeCompare(b.uid, "en-US"),
     );
   const chosen = players.filter((player) => selected.has(player.uid));
+  const changed = !sameGolfPayload(
+    [...selected].sort(),
+    lineup?.playerIds ?? [],
+  );
+  const missing = selected.size !== chosen.length;
+  const [withdraw, setWithdraw] = useState(false);
   const savedSetup = useMutation({
     mutationFn: () => events.getConfirmedRoundSetup(round.id),
     onSuccess: async (saved) => {
@@ -314,7 +406,13 @@ function SelectEntrants({
   });
   const mutation = useMutation({
     mutationFn: () =>
-      events.confirmRoundEntries(uid, round.id, [...selected], round.updatedAt),
+      events.confirmRoundEntries(
+        uid,
+        round.id,
+        [...selected],
+        round.updatedAt,
+        lineup?.updatedAt,
+      ),
     onSuccess: () => savedSetup.mutate(),
   });
   if (mutation.isSuccess) {
@@ -368,8 +466,78 @@ function SelectEntrants({
         ref={selectHeading}
         tabIndex={-1}
       >
-        Select entrants
+        {lineup === undefined ? "Select entrants" : "Tournament lineup"}
       </h2>
+      {lineup !== undefined && !reviewing && (
+        <div className="lineup-notice">
+          {lineup ? (
+            <p>
+              <strong>On the team schedule</strong>
+              <br />
+              {lineup.displayNames.join(", ")}
+            </p>
+          ) : (
+            <p>
+              Choose players to share their names on the team schedule. You can
+              change the lineup until you lock entries.
+            </p>
+          )}
+          {lineup &&
+            (withdraw ? (
+              <div className="event-actions">
+                <button
+                  className="button button-secondary"
+                  disabled={posting}
+                  onClick={() => post([])}
+                >
+                  Confirm withdrawal
+                </button>
+                <button
+                  className="text-link"
+                  disabled={posting}
+                  onClick={() => setWithdraw(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                className="text-link"
+                disabled={posting}
+                onClick={() => setWithdraw(true)}
+              >
+                Withdraw lineup
+              </button>
+            ))}
+          {posted && !changed && (
+            <p role="status">
+              {lineup ? "Lineup posted." : "Lineup withdrawn."}
+            </p>
+          )}
+          {postFailed && (
+            <p role="alert">
+              Couldn’t save. Reload to check for changes before trying again.
+            </p>
+          )}
+          {missing && (
+            <p role="status">
+              {roster.hasNextPage
+                ? "Load more players below to check the whole lineup."
+                : "A selected player is no longer active."}
+              {!roster.hasNextPage && (
+                <button
+                  className="text-link"
+                  onClick={() =>
+                    setSelected(new Set(chosen.map((player) => player.uid)))
+                  }
+                >
+                  Remove inactive selections
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      )}
       {reviewing ? (
         <div className="event-form-panel entry-confirm-panel">
           <h3 ref={reviewHeading} tabIndex={-1}>
@@ -378,6 +546,8 @@ function SelectEntrants({
           <p className="event-hint">
             Confirm when your list is final. This locks the entrants, round
             date, tee and round number.
+            {lineup !== undefined &&
+              " This also posts the final lineup to the team schedule."}
           </p>
           <ul className="entry-review-list">
             {chosen.map((player) => (
@@ -431,8 +601,9 @@ function SelectEntrants({
                     type="checkbox"
                     checked={selected.has(player.uid)}
                     disabled={
-                      !selected.has(player.uid) &&
-                      selected.size >= maxEventEntries
+                      posting ||
+                      (!selected.has(player.uid) &&
+                        selected.size >= maxEventEntries)
                     }
                     onChange={(change) => {
                       const checked = change.target.checked;
@@ -472,13 +643,27 @@ function SelectEntrants({
             <p className="event-hint" aria-live="polite">
               {selected.size} selected
             </p>
+            {lineup !== undefined && (
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={posting || !chosen.length || missing || !changed}
+                onClick={() => post([...selected])}
+              >
+                {posting ? "Saving…" : lineup ? "Update lineup" : "Post lineup"}
+              </button>
+            )}
             <button
               type="button"
-              className="button button-primary"
-              disabled={selected.size === 0}
+              className={
+                lineup === undefined
+                  ? "button button-primary"
+                  : "button button-secondary"
+              }
+              disabled={selected.size === 0 || posting || missing}
               onClick={() => setReviewing(true)}
             >
-              Review selection
+              {lineup === undefined ? "Review selection" : "Review & lock"}
             </button>
           </div>
         </div>

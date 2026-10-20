@@ -533,9 +533,15 @@ function EventSetup({
                       <Link
                         className="text-link"
                         to={roundEntriesPath(event.id, round.id)}
-                        aria-label={`Round ${round.sequence} entries`}
                       >
-                        Round entries{" "}
+                        {event.type === "tournament"
+                          ? round.setupLockedAt === null
+                            ? "Assign players"
+                            : "Lineup & scores"
+                          : "Round entries"}{" "}
+                        <span className="sr-only">
+                          Round {round.sequence} entries
+                        </span>
                         <ArrowRight size={15} aria-hidden="true" />
                       </Link>
                       {editable && !rename && !roundEditor && (

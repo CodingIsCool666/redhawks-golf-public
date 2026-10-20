@@ -57,8 +57,8 @@
 .event-schedule,
 .event-settings-panel,
 .event-form-panel {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  border-radius: var(--card-radius);
   background: var(--surface);
 }
 
