@@ -9,6 +9,7 @@ import { MissingPage } from "../features/preview/MissingPage";
 import {
   PlayerHome,
   PlayerRounds,
+  SampleCalendar,
   SampleScorecard,
 } from "../features/preview/PlayerPreview";
 import { WorkspaceLayout } from "./WorkspaceLayout";
@@ -29,6 +30,7 @@ export function PreviewApp() {
       <Route path="player" element={<WorkspaceLayout role="player" />}>
         <Route index element={<Navigate to="home" replace />} />
         <Route path="home" element={<PlayerHome />} />
+        <Route path="schedule" element={<SampleCalendar />} />
         <Route
           path="practice/*"
           element={

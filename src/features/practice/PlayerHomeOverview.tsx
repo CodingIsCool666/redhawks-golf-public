@@ -9,7 +9,7 @@ import type {
   PracticeRepository,
 } from "../../application/golf/repositories";
 import { golfMetrics } from "../../domain/golf/metrics";
-import { localGolfDate } from "../../domain/golf/values";
+import { TournamentSchedule } from "../events/TournamentSchedule";
 import { playerPracticePath } from "../drills/playerDrillPaths";
 import {
   practiceQueryScope,
@@ -22,8 +22,7 @@ import { usePracticeHistory } from "./PracticeHistory";
 import { RoundScore } from "./RoundScore";
 import { GolfDate } from "./ScorecardSummary";
 import { formatMetric } from "./measureDisplay";
-import { officialRoundKey } from "./practiceQueryKeys";
-import { daysUntilRound, readUpcomingRound } from "./upcomingRound";
+
 import { useScoringHistory } from "./useScoringHistory";
 
 type SeasonContext = { uid: string; seasonId: string; timeZone: string };
@@ -38,6 +37,7 @@ export function PlayerHomeOverview({
   practice,
   ranking,
   routeKey,
+  seasonName,
 }: SeasonContext & {
   assignments: DrillAssignments;
   events: EventRepository;
@@ -45,16 +45,25 @@ export function PlayerHomeOverview({
   practice: PracticeRepository;
   ranking: PlayerRankingReader;
   routeKey: string;
+  seasonName: string;
 }) {
   return (
     <div className="player-home-overview">
-      <div className="player-home-columns">
-        <HomePractice uid={uid} seasonId={seasonId} assignments={assignments} />
-        <HomeUpcomingRound
+      <div className="home-feature">
+        <HomePractice
+          uid={uid}
+          seasonId={seasonId}
+          assignments={assignments}
+          seasonName={seasonName}
+        />
+        <TournamentSchedule
+          home
           uid={uid}
           seasonId={seasonId}
           timeZone={timeZone}
+          seasonName={seasonName}
           official={official}
+          events={events}
         />
       </div>
       <div className="player-home-columns">
@@ -89,7 +98,11 @@ function HomePractice({
   uid,
   seasonId,
   assignments,
-}: Omit<SeasonContext, "timeZone"> & { assignments: DrillAssignments }) {
+  seasonName,
+}: Omit<SeasonContext, "timeZone"> & {
+  assignments: DrillAssignments;
+  seasonName: string;
+}) {
   const preview = useQuery({
     queryKey: [...practiceQueryScope(uid, seasonId), "home-assignment"],
     queryFn: async () => {
@@ -112,96 +125,10 @@ function HomePractice({
   });
   return (
     <HomePracticeCard
+      seasonName={seasonName}
       assignment={preview.isSuccess ? preview.data : null}
       to={playerPracticePath}
     />
-  );
-}
-
-function HomeUpcomingRound({
-  uid,
-  seasonId,
-  timeZone,
-  official,
-}: SeasonContext & { official: OfficialRoundRepository }) {
-  const today = localGolfDate(new Date(), timeZone);
-  const upcoming = useQuery({
-    queryKey: [...officialRoundKey(uid), "upcoming", seasonId, today],
-    queryFn: () => readUpcomingRound(official, uid, seasonId, today),
-    retry: false,
-    refetchOnMount: "always",
-  });
-  const round =
-    upcoming.isSuccess && upcoming.data.status === "scheduled"
-      ? upcoming.data.round
-      : null;
-  const days = round ? daysUntilRound(today, round.slot.playedOn) : null;
-  return (
-    <section
-      className="home-card home-upcoming"
-      aria-labelledby="home-upcoming-title"
-    >
-      <header className="home-card-header">
-        <h2 id="home-upcoming-title">Next assigned round</h2>
-        <Link className="text-link" to="/player/rounds">
-          All rounds <ChevronRight size={16} aria-hidden="true" />
-        </Link>
-      </header>
-      {upcoming.isPending && (
-        <p className="entry-hint" role="status">
-          {upcoming.isPaused
-            ? "Reconnect to check upcoming rounds."
-            : "Checking for upcoming rounds…"}
-        </p>
-      )}
-      {upcoming.isError && (
-        <p className="entry-hint" role="alert">
-          The upcoming round couldn’t be loaded.{" "}
-          <button className="text-link" onClick={() => void upcoming.refetch()}>
-            Try again
-          </button>
-        </p>
-      )}
-      {upcoming.data?.status === "empty" && !upcoming.isError && (
-        <p className="entry-hint">You have no upcoming assigned rounds.</p>
-      )}
-      {upcoming.data?.status === "review" && !upcoming.isError && (
-        <p className="entry-hint">Open Rounds to review your assignments.</p>
-      )}
-      {round && days !== null && (
-        <Link
-          className="home-next-round"
-          to={"/player/rounds/" + round.slot.id}
-        >
-          <span className="home-event-name">
-            <strong>{round.event.name}</strong>
-            <small>
-              <time dateTime={round.slot.playedOn}>
-                {new Date(
-                  round.slot.playedOn + "T00:00:00Z",
-                ).toLocaleDateString("en-US", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  timeZone: "UTC",
-                })}
-              </time>{" "}
-              · {round.slot.courseSnapshot.length} holes
-            </small>
-            <small>{round.slot.courseSnapshot.courseName}</small>
-          </span>
-          <span className="home-round-countdown">
-            {days === 0 ? (
-              "Today"
-            ) : (
-              <>
-                <strong>{days}</strong> {days === 1 ? "day" : "days"}
-              </>
-            )}
-          </span>
-        </Link>
-      )}
-    </section>
   );
 }
 

@@ -22,6 +22,7 @@ import {
 } from "../rankings/PlayerSeasonRanking";
 import { DraftScore } from "./DraftScore";
 import { PlayerHomeOverview } from "./PlayerHomeOverview";
+import { TournamentSchedule } from "../events/TournamentSchedule";
 import { PlayerRoundHistory } from "./PlayerRoundHistory";
 import { RoundStats, type ScoringSelection } from "./RoundStats";
 import { RoundSetup } from "./RoundSetup";
@@ -89,6 +90,7 @@ export function PracticeRoutes({
     if (
       !localOnly &&
       (teamView === "/player/home" ||
+        teamView === "/player/schedule" ||
         teamView === "/player/rounds" ||
         teamView === "/player/stats" ||
         teamView === "/player/team" ||
@@ -177,15 +179,13 @@ export function PracticeRoutes({
           path="home"
           element={
             <>
-              <header className="practice-heading player-home-heading">
-                <div>
-                  {active && (
-                    <p className="practice-overline">{active.season.name}</p>
-                  )}
-                  <h1>My team</h1>
-                </div>
-                {active && <LogRoundLink secondary />}
-              </header>
+              <h1
+                className={
+                  active && !access.isError ? "sr-only" : "practice-heading"
+                }
+              >
+                My team
+              </h1>
               {!localOnly && access.isPending && (
                 <p role="status">Loading your team…</p>
               )}
@@ -214,6 +214,7 @@ export function PracticeRoutes({
               <DraftList uid={uid} drafts={drafts} />
               {active && !access.isError && (
                 <PlayerHomeOverview
+                  seasonName={active.season.name}
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}
@@ -329,11 +330,53 @@ export function PracticeRoutes({
           }
         />
         <Route
+          path="schedule"
+          element={
+            active && !access.isError ? (
+              <TournamentSchedule
+                uid={uid}
+                events={events}
+                official={official}
+                seasonId={active.seasonId}
+                timeZone={active.team.timezone}
+                seasonName={active.season.name}
+              />
+            ) : (
+              <section className="standalone-status">
+                <h1>Tournament schedule</h1>
+                <p role="status">
+                  {localOnly
+                    ? "Reconnect to check your schedule."
+                    : access.isPending
+                      ? "Checking the season…"
+                      : access.isError
+                        ? "Couldn’t load the season."
+                        : "Your coach hasn’t started a season yet."}
+                </p>
+                {access.isError && !localOnly && (
+                  <button
+                    className="text-link"
+                    onClick={() => void access.refetch()}
+                  >
+                    Try again
+                  </button>
+                )}
+                <Link className="text-link" to="/player/home">
+                  Back home
+                </Link>
+              </section>
+            )
+          }
+        />
+        <Route
           path="team"
           element={
             <>
               <header className="practice-heading player-team-heading">
                 <h1>Team</h1>
+                <Link className="button button-secondary" to="/player/schedule">
+                  Schedule <ArrowRight size={16} aria-hidden="true" />
+                </Link>
               </header>
               {active && !access.isError && (
                 <div className="player-team-overview">
