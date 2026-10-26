@@ -1,13 +1,7 @@
-.practice-heading.player-home-heading {
-  column-gap: 10px;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
 .player-home-overview {
   display: grid;
   gap: clamp(16px, 2.5vw, 24px);
-  margin-block-start: 22px;
+  margin-block-start: 0;
 }
 
 .player-home-columns {
@@ -20,8 +14,9 @@
   isolation: isolate;
   display: grid;
   align-items: end;
-  min-height: clamp(284px, 82vw, 348px);
-  border-radius: 18px;
+  min-height: clamp(330px, 95vw, 416px);
+  border-radius: 26px;
+  padding-bottom: 0;
   overflow: clip;
   background: #283729;
   color: white;
@@ -43,25 +38,25 @@
   gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
-  padding: 82px clamp(20px, 4vw, 32px) clamp(20px, 4vw, 28px);
+  padding: 112px clamp(20px, 5vw, 36px) calc(24px + var(--overlap));
   background: linear-gradient(
     transparent,
-    rgb(10 15 13 / 10%) 25px,
-    rgb(10 15 13 / 59%) 84px,
-    rgb(10 15 13 / 90%)
+    rgb(10 15 13 / 10%) 34px,
+    rgb(8 13 20 / 65%) 109px,
+    rgb(8 13 20 / 95%)
   );
 }
 
 .home-practice-content h2,
 .home-practice-content .home-practice-drill {
-  font-size: clamp(1.8rem, 4.4vw, 2.3rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.05rem, 7.4vw, 2.85rem);
+  font-weight: 835;
+  letter-spacing: -0.045em;
   line-height: 1.12;
 }
 
 .home-practice-content .home-practice-label {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   line-height: 1.4;
   font-weight: 680;
   letter-spacing: 0.13em;
@@ -88,13 +83,13 @@
   padding-inline: 20px;
   font-size: 0.96rem;
   border-radius: 100px;
-  background: white;
-  color: var(--brand-hover);
+  background: var(--brand);
+  color: white;
   white-space: normal;
 }
 
 .home-practice .home-practice-action:hover {
-  background: var(--brand-soft);
+  background: var(--brand-hover);
 }
 
 .home-practice-action:focus-visible {
@@ -124,8 +119,8 @@
 .home-card {
   min-width: 0;
   padding: clamp(15px, 3vw, 23px);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  box-shadow: var(--card-shadow);
+  border-radius: var(--card-radius);
   background: var(--surface);
 }
 
@@ -147,61 +142,6 @@
   min-height: 44px;
 }
 
-.home-upcoming {
-  display: grid;
-  align-content: center;
-  gap: 6px;
-  padding-top: 10px;
-}
-
-.home-upcoming .home-card-header {
-  gap: 0 6px;
-}
-
-.home-upcoming h2 {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.home-next-round {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(10px, 3vw, 18px);
-  min-height: 62px;
-}
-
-.home-round-countdown {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 4px 3px 4px clamp(13px, 3vw, 20px);
-  border-inline-start: 1px solid var(--line);
-  color: var(--brand);
-  font-size: 0.88rem;
-  font-weight: 660;
-  line-height: 1.1;
-}
-
-.home-round-countdown strong {
-  font-size: 2rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-}
-
-.home-event-name {
-  display: grid;
-  gap: 3px;
-  overflow-wrap: anywhere;
-}
-
-.home-event-name strong {
-  font-size: clamp(1.16rem, 3.1vw, 1.45rem);
-  letter-spacing: -0.025em;
-  line-height: 1.25;
-}
-
-.home-event-name small,
 .home-score-list span:first-child small,
 .home-tournament-average small {
   color: var(--muted);
@@ -371,8 +311,7 @@
 
 @media (hover: hover) {
   .home-score-list a:hover,
-  .home-stats-row a:hover,
-  .home-next-round:hover {
+  .home-stats-row a:hover {
     color: var(--brand);
   }
 }
@@ -383,17 +322,7 @@
   }
 
   .home-practice {
-    min-height: 310px;
-  }
-
-  .home-upcoming {
-    gap: 18px;
-    padding-top: 20px;
-  }
-
-  .home-next-round {
-    border-top: 1px solid var(--line);
-    padding-top: 22px;
+    min-height: 360px;
   }
 }
 
@@ -401,24 +330,5 @@
   .home-practice > img {
     top: -9%;
     height: 109%;
-  }
-}
-
-@media (max-width: 350px) {
-  .player-home-heading .button {
-    padding-inline: 10px;
-  }
-}
-
-@media (max-width: 300px) {
-  .home-next-round {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-round-countdown {
-    display: flex;
-    padding: 0;
-    border: 0;
-    align-items: baseline;
   }
 }

@@ -297,15 +297,36 @@ test("switching player tabs restores the heading and the primary action", async 
       .toBeGreaterThan(50);
     await tabs.getByRole("link", { name: tab, exact: true }).click();
     await expect(page.getByRole("main")).toBeFocused();
-    await expect(
-      page.getByRole("heading", {
-        name: tab === "Home" ? "My team" : "Rounds",
-        exact: true,
-      }),
-    ).toBeInViewport();
-    await expect(
-      page.getByRole("link", { name: "Log a round" }),
-    ).toBeInViewport();
+    if (tab === "Home") {
+      await expect(
+        page.getByRole("heading", { name: "My team", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Practice", exact: true }),
+      ).toBeInViewport();
+      await expect(
+        page.getByRole("link", { name: "Open practice" }),
+      ).toBeInViewport();
+    } else {
+      await expect(
+        page.getByRole("heading", { name: "Rounds", exact: true }),
+      ).toBeInViewport();
+    }
+    const log = page.getByRole("link", { name: "Log a round" });
+    await expect(log).toBeInViewport();
+    await expect
+      .poll(() =>
+        log.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          );
+        }),
+      )
+      .toBe(true);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   }
 });

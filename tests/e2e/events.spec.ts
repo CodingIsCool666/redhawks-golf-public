@@ -157,10 +157,16 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     page.getByRole("heading", { name: "Round 1 entries" }),
   ).toBeVisible();
   const coachEntriesPath = new URL(page.url()).pathname;
-  const review = page.getByRole("button", { name: "Review selection" });
+  const review = page.getByRole("button", { name: "Review & lock" });
   await expect(review).toBeDisabled();
   await page.getByRole("checkbox", { name: /Sample Player/ }).check();
+  await page.getByRole("button", { name: "Post lineup" }).click();
+  const lineup = page.locator(".lineup-notice");
+  await expect(lineup).toContainText("Sample Player");
+  await expect(lineup).not.toContainText("Sample Entrant");
   await page.getByRole("checkbox", { name: /Sample Entrant/ }).check();
+  await page.getByRole("button", { name: "Update lineup" }).click();
+  await expect(lineup).toContainText("Sample Entrant");
   await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("select-entrants.png"),
@@ -261,6 +267,21 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     playedDate,
   );
   const upcomingPath = await upcoming.getAttribute("href");
+  await expect(nextRound).toContainText("Sample Entrant");
+  await page.getByRole("link", { name: "Schedule", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Tournament schedule" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "My tournaments" }).click();
+  const myTournament = page
+    .getByRole("listitem")
+    .filter({ hasText: renamed })
+    .filter({ hasText: "Sample Entrant" })
+    .first();
+  await expect(myTournament).toContainText("Sample Player (you)");
+  await expect(myTournament).toContainText("Playing");
+  await page.getByRole("link", { name: "Back home" }).click();
+  await expect(upcoming).toBeVisible();
   const practice = page.getByRole("region", { name: "Recent practice scores" });
   await expect(practice.getByRole("listitem")).toHaveCount(3);
   await expect(practice.getByText(/9 holes/).first()).toBeVisible();

@@ -1,0 +1,402 @@
+.home-feature,
+.home-calendar,
+.season-calendar,
+.calendar-preview,
+.schedule-info {
+  min-width: 0;
+}
+.home-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  --overlap: 46px;
+}
+.home-calendar {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  margin-top: calc(-1 * var(--overlap));
+  position: relative;
+}
+.next-card,
+.schedule-list,
+.calendar-empty {
+  background: var(--surface);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  overflow-wrap: anywhere;
+}
+.next-card {
+  padding: 6px clamp(16px, 4vw, 23px) 17px;
+  min-height: 136px;
+  box-shadow:
+    0 6px 22px rgb(24 28 38 / 0.085),
+    0 1px 3px rgb(24 28 38 / 0.04);
+}
+.next-card header,
+.calendar-preview header,
+.calendar-toolbar,
+.schedule-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.next-card header h2,
+.season-calendar > header p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--brand);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 800;
+}
+.next-card header .text-link {
+  color: var(--muted);
+  font-size: 0.81rem;
+}
+.next-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.next-link > div > strong,
+.next-empty strong {
+  display: block;
+  font-size: clamp(1.28rem, 4.7vw, 1.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin-bottom: 7px;
+  font-weight: 790;
+}
+.next-link p,
+.schedule-info p,
+.next-empty p,
+.next-card > p,
+.schedule-notice {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.next-count {
+  color: var(--brand);
+  border-inline-start: 1px solid var(--line);
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 770;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 5px 0 5px 15px;
+  min-width: 3.75rem;
+}
+.next-count b {
+  font-size: 0.92rem;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.next-count strong {
+  display: block;
+  font-size: 2.45rem;
+  font-weight: 830;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.06em;
+}
+.next-card > .schedule-names {
+  border-top: 1px solid var(--line);
+  margin-top: 13px;
+  padding-top: 11px;
+  font-size: 0.85rem;
+}
+.schedule-names strong {
+  color: var(--brand);
+  font-weight: 740;
+}
+.schedule-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.schedule-actions a {
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  text-align: center;
+  border-radius: 17px;
+  font-size: 0.95rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.schedule-actions svg {
+  color: var(--brand);
+  stroke-width: 2.1;
+}
+.calendar-preview h2,
+.season-calendar section h2 {
+  font-size: 1.19rem;
+  letter-spacing: -0.03em;
+  font-weight: 760;
+}
+.calendar-preview header {
+  margin-bottom: 4px;
+}
+.season-calendar {
+  max-width: 760px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.season-calendar > header h1 {
+  font-size: clamp(1.88rem, 6vw, 2.5rem);
+  line-height: 1.08;
+  font-weight: 820;
+  letter-spacing: -0.048em;
+  margin-top: 6px;
+}
+.calendar-toolbar {
+  margin-top: -12px;
+  margin-bottom: 14px;
+}
+.calendar-toolbar a {
+  color: var(--muted);
+}
+.calendar-filter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 17px;
+  background: var(--control-track);
+  gap: 2px;
+  margin: 21px 0;
+}
+.calendar-filter button {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 680;
+  min-height: 44px;
+  border-radius: 14px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.calendar-filter button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 2px 6px #15192116;
+}
+.season-calendar section {
+  margin-top: 26px;
+}
+.season-calendar section h2 {
+  margin-bottom: 10px;
+}
+.calendar-empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 30px;
+  color: var(--muted);
+}
+.schedule-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 19px clamp(14px, 3vw, 22px);
+}
+.schedule-row:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+.schedule-row:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.schedule-row + .schedule-row {
+  border-top: 1px solid var(--line);
+}
+.schedule-row[data-selected="true"] {
+  background: linear-gradient(105deg, var(--brand-soft), var(--surface) 96%);
+  box-shadow: inset 3px 0 var(--brand);
+}
+.schedule-date {
+  display: grid;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.3;
+  font-weight: 620;
+}
+.schedule-date span:first-child {
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.schedule-date b {
+  font-size: 1.68rem;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  font-weight: 790;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-row[data-selected="true"] .schedule-date :is(b, span:first-child) {
+  color: var(--brand);
+}
+.schedule-title {
+  margin-bottom: 4px;
+}
+.schedule-title h3 {
+  font-size: 1.04rem;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 1.23;
+}
+.playing,
+.cancelled-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand);
+  font-size: 0.79rem;
+  font-weight: 750;
+}
+.playing svg {
+  stroke-width: 3;
+}
+.schedule-info .schedule-names {
+  font-size: 0.86rem;
+  margin-top: 7px;
+  color: var(--ink);
+}
+.schedule-info .text-link {
+  margin: 3px 0 -10px;
+}
+.calendar-preview .schedule-row {
+  padding: 16px 14px;
+  gap: 10px;
+}
+@media (max-width: 820px) {
+  .workspace-content:has(> h1.sr-only + .player-home-overview) {
+    padding-block-start: 0;
+  }
+  .home-feature .home-practice {
+    margin-inline: -19px;
+    border-radius: 0;
+    min-height: clamp(345px, 96vw, 422px);
+  }
+}
+@media (max-width: 820px) and (max-height: 720px),
+  (max-width: 365px) and (max-height: 790px) {
+  .home-feature {
+    --overlap: 28px;
+  }
+  .home-feature .home-practice {
+    min-height: clamp(182px, 58svh - 148px, 286px);
+  }
+  .home-practice .home-practice-content {
+    padding-block: 36px calc(14px + var(--overlap));
+    gap: 4px;
+    background: linear-gradient(
+      transparent,
+      rgb(8 13 20 / 74%) 36px,
+      rgb(8 13 20 / 92%)
+    );
+  }
+  .home-practice-content .home-practice-drill {
+    font-size: 1.7rem;
+  }
+  .home-practice-content .home-practice-label {
+    letter-spacing: 0.055em;
+    font-size: 0.69rem;
+  }
+  .next-link > div > strong {
+    font-size: 1.1rem;
+    margin-bottom: 4px;
+  }
+  .next-link {
+    gap: 8px;
+  }
+  .next-count strong {
+    font-size: 2rem;
+  }
+  .next-link p,
+  .next-card > .schedule-names {
+    line-height: 1.32;
+    font-size: 0.82rem;
+  }
+  .home-practice .home-practice-action {
+    margin-top: 6px;
+  }
+  .home-calendar {
+    gap: 10px;
+  }
+  .next-card {
+    min-height: 0;
+    padding-block: 2px 12px;
+  }
+  .next-card > .schedule-names {
+    margin-top: 8px;
+    padding-top: 7px;
+  }
+  .schedule-actions a {
+    min-height: 48px;
+  }
+}
+@media (min-width: 821px) {
+  .home-feature {
+    grid-template-columns: minmax(0, 1.09fr) minmax(0, 1fr);
+    gap: 24px;
+    --overlap: 0px;
+  }
+  .home-feature .home-practice {
+    min-height: 390px;
+  }
+}
+@media (max-width: 365px) {
+  .schedule-row,
+  .calendar-preview .schedule-row {
+    gap: 9px;
+    grid-template-columns: 2.55rem minmax(0, 1fr);
+  }
+  .schedule-actions a {
+    font-size: 0.86rem;
+    padding: 7px;
+  }
+  .calendar-filter button {
+    font-size: 0.82rem;
+  }
+  .next-count {
+    padding-left: 9px;
+    min-width: 0;
+  }
+}
+@media (max-width: 300px) {
+  .next-link,
+  .schedule-actions,
+  .calendar-filter,
+  .schedule-row,
+  .calendar-preview .schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .schedule-date,
+  .next-count {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    border: none;
+    padding: 0;
+  }
+  .next-count strong,
+  .schedule-date b {
+    font-size: 1.2rem;
+  }
+}

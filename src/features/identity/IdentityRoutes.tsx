@@ -103,6 +103,7 @@ const CoachSeasons = lazy(async () => ({
 }));
 const memberPaths = new Set([
   "/player/home",
+  "/player/schedule",
   "/player/rounds",
   "/player/rounds/new",
   "/player/stats",
@@ -501,10 +502,18 @@ function AuthorizedWorkspace({
             aria-label="Player workspace"
             data-entry={isEntering ? "true" : undefined}
           >
-            <NavLink to="/player/home" className="nav-link">
+            <Link
+              to="/player/home"
+              className="nav-link"
+              aria-current={
+                pathname === "/player/home" || pathname === "/player/schedule"
+                  ? "page"
+                  : undefined
+              }
+            >
               <House size={18} aria-hidden="true" />
               Home
-            </NavLink>
+            </Link>
             <NavLink to={playerPracticePath} className="nav-link">
               <Target size={18} aria-hidden="true" /> Practice
             </NavLink>
