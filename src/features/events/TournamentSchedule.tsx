@@ -17,6 +17,7 @@ export function TournamentSchedule({
   seasonName,
   timeZone,
   home = false,
+  coach = false,
 }: {
   events: EventRepository;
   official: OfficialRoundRepository;
@@ -25,6 +26,7 @@ export function TournamentSchedule({
   seasonName: string;
   timeZone: string;
   home?: boolean;
+  coach?: boolean;
 }) {
   const [today, setToday] = useState(() => localGolfDate(new Date(), timeZone));
   useEffect(() => {
@@ -37,14 +39,15 @@ export function TournamentSchedule({
     };
   }, [timeZone]);
   const schedule = useQuery({
-    queryKey: [...eventsKey(uid), "schedule", seasonId, today],
-    queryFn: () => loadSchedule(events, official, seasonId, uid),
+    queryKey: [...eventsKey(uid), "schedule", seasonId, today, coach],
+    queryFn: () => loadSchedule(events, official, seasonId, coach ? null : uid),
     // Home and Schedule share this season read. Refresh bypasses the timer.
-    staleTime: 120_000,
+    staleTime: coach ? 0 : 120_000,
     retry: false,
   });
   return (
     <ScheduleView
+      coach={coach}
       home={home}
       today={today}
       seasonName={seasonName}

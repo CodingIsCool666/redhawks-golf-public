@@ -1,4 +1,8 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type {
@@ -6,7 +10,11 @@ import type {
   PracticeCursor,
 } from "../../application/golf/repositories";
 import type { GolfEvent, GolfEventRound } from "../../domain/golf/event";
-import { eventsPath, roundEntriesPath } from "../events/eventPaths";
+import {
+  coachSchedulePath,
+  eventsPath,
+  roundEntriesPath,
+} from "../events/eventPaths";
 import { eventsKey, upcomingRoundsKey } from "../events/eventQueryKeys";
 import { GolfDate } from "./ScorecardSummary";
 import type {
@@ -75,6 +83,18 @@ function NextRound({ uid, events, seasonId, from, through }: SeasonSchedule) {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const next = schedule.data?.pages.find((page) => page.entry)?.entry;
+  const tournament = next?.event.type === "tournament" ? next.round : null;
+  const lineup = useQuery({
+    queryKey: [
+      ...eventsKey(uid),
+      "lineup",
+      tournament?.id,
+      tournament?.setupLockedAt,
+    ],
+    enabled: !!tournament,
+    queryFn: () => (tournament ? events.getLineup(tournament.id) : null),
+    refetchOnMount: "always",
+  });
   const partial = schedule.data?.pages.some((page) => page.invalid > 0);
 
   return (
@@ -83,9 +103,14 @@ function NextRound({ uid, events, seasonId, from, through }: SeasonSchedule) {
         <h2 id="next-round-title">
           {partial ? "Upcoming rounds" : "Next round"}
         </h2>
-        <Link className="text-link" to={eventsPath}>
-          All events
-        </Link>
+        <div className="coach-calendar-links">
+          <Link className="text-link" to={coachSchedulePath}>
+            Schedule
+          </Link>
+          <Link className="text-link" to={eventsPath}>
+            All events
+          </Link>
+        </div>
       </header>
       {!withinSeason ? (
         <p className="coach-event-note">No upcoming rounds this season.</p>
@@ -105,6 +130,17 @@ function NextRound({ uid, events, seasonId, from, through }: SeasonSchedule) {
       ) : (
         <>
           {next && <RoundLink {...next} action="Entries" />}
+          {tournament && (
+            <p className="coach-event-note" role="status">
+              {lineup.isError || lineup.isPaused
+                ? "Lineup unavailable. Check Schedule."
+                : lineup.isPending
+                  ? "Checking the lineup…"
+                  : lineup.data
+                    ? lineup.data.displayNames.join(" · ")
+                    : "Lineup not posted"}
+            </p>
+          )}
           {partial && (
             <p className="coach-event-note" role="alert">
               Some scheduled rounds couldn’t be read.

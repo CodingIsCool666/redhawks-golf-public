@@ -25,6 +25,8 @@ Open **View sample app** or go directly to `/preview/player/home`. Use only fict
 
 ### Post a tournament lineup
 
+Open **Performance → Schedule** or **Events → Schedule** to compare the posted lineups across the season. Tap **Manage lineup** beside any open round to go directly to its entries. The next tournament on Performance also shows its posted names.
+
 1. Open **Events**, choose a tournament, then select **Assign players** beside the round. Every current-season tournament is on the schedule, even before you pick players.
 2. Check the players and choose **Post lineup**. All active teammates can see those names. Use **Update lineup** to change the list or **Withdraw lineup** to remove it. Repeat for each round of a multi-day tournament.
 3. When the date, tee and entrants are final, choose **Review & lock → Confirm and lock**. This also posts the final lineup. Use **Create missing slots** to prepare scorecards. Only lock a selection when you are sure.

@@ -172,6 +172,35 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     path: testInfo.outputPath("select-entrants.png"),
     fullPage: true,
   });
+  await page.clock.setFixedTime(new Date(playedDate + "T18:00:00Z"));
+  await page.getByRole("link", { name: "Performance", exact: true }).click();
+  await expect(nextOnCoachHome).toContainText("Sample Entrant");
+  await nextOnCoachHome
+    .getByRole("link", { name: "Schedule", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Tournament schedule" }),
+  ).toBeVisible();
+  const postedRound = page
+    .getByRole("listitem")
+    .filter({ hasText: renamed })
+    .filter({ hasText: "Sample Entrant" });
+  await expect(postedRound).toContainText("Sample Player");
+  await expect(
+    page.getByRole("button", { name: "My tournaments" }),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("coach-schedule.png"),
+    fullPage: true,
+  });
+  await postedRound.getByRole("link", { name: /Manage lineup/ }).click();
+  await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
+  await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
   const slotSetupStartedAt = performance.now();
   await review.click();
   await expect(
@@ -280,6 +309,10 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
     .first();
   await expect(myTournament).toContainText("Sample Player (you)");
   await expect(myTournament).toContainText("Playing");
+  await page.screenshot({
+    path: testInfo.outputPath("player-schedule.png"),
+    fullPage: true,
+  });
   await page.getByRole("link", { name: "Back home" }).click();
   await expect(upcoming).toBeVisible();
   const practice = page.getByRole("region", { name: "Recent practice scores" });
