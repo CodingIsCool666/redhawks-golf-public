@@ -78,9 +78,16 @@
 
 .coach-event-panel {
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  border-radius: var(--card-radius);
+  overflow-wrap: anywhere;
   background: var(--surface);
+}
+
+.coach-calendar-links {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
 }
 
 .coach-event-panel-header {

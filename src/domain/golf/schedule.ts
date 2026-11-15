@@ -8,6 +8,7 @@ export function daysUntilRound(today: string, playedOn: string) {
 
 export type ScheduleItem = {
   id: string;
+  eventId: string;
   name: string;
   date: string | null;
   sequence: number | null;

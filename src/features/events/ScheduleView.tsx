@@ -14,6 +14,7 @@ import {
   scheduleGroups,
   type ScheduleItem,
 } from "../../domain/golf/schedule";
+import { eventPath, eventsPath, roundEntriesPath } from "./eventPaths";
 import "./schedule.css";
 
 type ViewProps = {
@@ -26,6 +27,7 @@ type ViewProps = {
   refreshing?: boolean;
   refresh?: () => void;
   sample?: boolean;
+  coach?: boolean;
 };
 
 function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
@@ -122,11 +124,13 @@ function TournamentList({
   base,
   compact = false,
   past = false,
+  coach = false,
 }: {
   items: ScheduleItem[];
   base: string;
   compact?: boolean;
   past?: boolean;
+  coach?: boolean;
 }) {
   return (
     <ul className="schedule-list">
@@ -168,14 +172,37 @@ function TournamentList({
             ) : (
               <Names item={item} preview={compact} />
             )}
-            {!compact && item.scorecardId && item.status !== "cancelled" && (
+            {coach && (
               <Link
                 className="text-link"
-                to={base + "/rounds/" + item.scorecardId}
+                to={
+                  item.date && item.status === "open"
+                    ? roundEntriesPath(item.eventId, item.id)
+                    : eventPath(item.eventId)
+                }
               >
-                My scorecard <ChevronRight size={16} aria-hidden="true" />
+                {item.date && item.status === "open"
+                  ? "Manage lineup"
+                  : "View event"}
+                <span className="sr-only">
+                  {" "}
+                  for {item.name}
+                  {item.sequence && " round " + item.sequence}
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
               </Link>
             )}
+            {!coach &&
+              !compact &&
+              item.scorecardId &&
+              item.status !== "cancelled" && (
+                <Link
+                  className="text-link"
+                  to={base + "/rounds/" + item.scorecardId}
+                >
+                  My scorecard <ChevronRight size={16} aria-hidden="true" />
+                </Link>
+              )}
           </div>
         </li>
       ))}
@@ -193,6 +220,7 @@ export function ScheduleView({
   refresh,
   refreshing,
   sample = false,
+  coach = false,
 }: ViewProps) {
   const [mine, setMine] = useState(false);
   const base = sample ? "/preview/player" : "/player";
@@ -290,9 +318,9 @@ export function ScheduleView({
   return (
     <div className="season-calendar">
       <div className="calendar-toolbar">
-        <Link className="text-link" to={base + "/home"}>
+        <Link className="text-link" to={coach ? eventsPath : base + "/home"}>
           <ArrowLeft size={17} aria-hidden="true" />
-          Back home
+          {coach ? "All events" : "Back home"}
         </Link>
         {refresh && state === "ready" && (
           <button
@@ -310,31 +338,33 @@ export function ScheduleView({
         <p>{seasonName}</p>
         <h1>Tournament schedule</h1>
       </header>
-      <div
-        role="group"
-        aria-label="Filter schedule"
-        className="calendar-filter"
-      >
-        <button aria-pressed={!mine} onClick={() => setMine(false)}>
-          All tournaments
-        </button>
-        <button aria-pressed={mine} onClick={() => setMine(true)}>
-          My tournaments
-        </button>
-      </div>
+      {!coach && (
+        <div
+          role="group"
+          aria-label="Filter schedule"
+          className="calendar-filter"
+        >
+          <button aria-pressed={!mine} onClick={() => setMine(false)}>
+            All tournaments
+          </button>
+          <button aria-pressed={mine} onClick={() => setMine(true)}>
+            My tournaments
+          </button>
+        </div>
+      )}
       {notice}
       {state === "ready" && (
         <>
           {upcoming.length > 0 && (
             <section aria-label="Upcoming tournaments">
               <h2>Upcoming</h2>
-              <TournamentList items={upcoming} base={base} />
+              <TournamentList items={upcoming} base={base} coach={coach} />
             </section>
           )}
           {past.length > 0 && (
             <section aria-label="Past and cancelled tournaments">
               <h2>Past & closed</h2>
-              <TournamentList items={past} base={base} past />
+              <TournamentList items={past} base={base} past coach={coach} />
             </section>
           )}
           {!incomplete && !upcoming.length && !past.length && (
@@ -343,8 +373,15 @@ export function ScheduleView({
               <p>
                 {mine
                   ? "You haven’t been selected for a tournament this season."
-                  : "Your coach hasn’t scheduled any tournaments this season."}
+                  : coach
+                    ? "No tournaments scheduled this season."
+                    : "Your coach hasn’t scheduled any tournaments this season."}
               </p>
+              {coach && (
+                <Link className="text-link" to={eventPath("new")}>
+                  New event
+                </Link>
+              )}
               {mine && (
                 <button className="text-link" onClick={() => setMine(false)}>
                   Show team schedule

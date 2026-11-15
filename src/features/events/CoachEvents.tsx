@@ -29,7 +29,13 @@ import type {
 import { eventIdSchema, localGolfDate } from "../../domain/golf/values";
 import type { Season, Team } from "../../domain/identity/schemas";
 import { GolfDate } from "../practice/ScorecardSummary";
-import { eventPath, eventsPath, roundEntriesPath } from "./eventPaths";
+import {
+  coachSchedulePath,
+  eventPath,
+  eventsPath,
+  roundEntriesPath,
+} from "./eventPaths";
+import { TournamentSchedule } from "./TournamentSchedule";
 import { eventsKey, upcomingRoundsKey } from "./eventQueryKeys";
 import {
   EventForm,
@@ -119,6 +125,29 @@ export function CoachEvents({
           element={<NewEvent uid={uid} events={events} active={active} />}
         />
         <Route
+          path="team/schedule"
+          element={
+            active ? (
+              <TournamentSchedule
+                coach
+                uid={uid}
+                events={events}
+                official={official}
+                seasonId={active.id}
+                timeZone={active.timezone}
+                seasonName={active.season.name}
+              />
+            ) : (
+              <>
+                <BackToEvents />
+                <p className="event-empty">
+                  The tournament schedule opens when a season starts.
+                </p>
+              </>
+            )
+          }
+        />
+        <Route
           path=":eventId"
           element={
             <EventDetail
@@ -189,9 +218,14 @@ function EventDirectory({
           <p className="event-subtitle">Tournaments and qualifiers</p>
         </div>
         {active && (
-          <Link className="button button-primary" to={eventPath("new")}>
-            <Plus size={17} aria-hidden="true" /> New event
-          </Link>
+          <div className="event-actions">
+            <Link className="button button-secondary" to={coachSchedulePath}>
+              <CalendarDays size={17} aria-hidden="true" /> Schedule
+            </Link>
+            <Link className="button button-primary" to={eventPath("new")}>
+              <Plus size={17} aria-hidden="true" /> New event
+            </Link>
+          </div>
         )}
       </header>
       {!active ? (

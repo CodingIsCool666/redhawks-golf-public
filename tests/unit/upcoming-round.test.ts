@@ -107,6 +107,23 @@ function pages(rounds: AssignedRound[]) {
   return { events, official };
 }
 
+it("lets a coach review the team calendar without requesting personal scorecards", async () => {
+  const { events, official } = pages([fixture(today)]);
+  events.getLineup.mockResolvedValue({
+    schemaVersion: 1,
+    updatedAt: 1,
+    playerIds: [player],
+    displayNames: ["Sample player"],
+  });
+  const { items } = await loadSchedule(events, official, fixtureSeason, null);
+  expect(items[0]).toMatchObject({
+    selected: false,
+    scorecardId: null,
+    players: [{ name: "Sample player", self: false }],
+  });
+  expect(official.listOfficialRounds).not.toHaveBeenCalled();
+});
+
 it("retains personal links to older confirmed rounds and skips cancellations", async () => {
   const past = fixture("2026-12-09");
   const cancelled = fixture(today, "cancelled");

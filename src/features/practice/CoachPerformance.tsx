@@ -30,7 +30,7 @@ import {
   recentGolfDates,
 } from "../../domain/golf/values";
 import { drillLibraryPath } from "../drills/assignmentPaths";
-import { upcomingRoundsKey } from "../events/eventQueryKeys";
+import { eventsKey, upcomingRoundsKey } from "../events/eventQueryKeys";
 import { CoachEventOverview } from "./CoachEventOverview";
 import { CoachPlayerPractice } from "./CoachPlayerPractice";
 import {
@@ -339,6 +339,7 @@ export function CoachPerformance({
     void access.refetch();
     void roster.refetch();
     void client.invalidateQueries({ queryKey: upcomingRoundsKey(uid) });
+    void client.invalidateQueries({ queryKey: [...eventsKey(uid), "lineup"] });
     if (seasonId) scores.refresh();
   }
 

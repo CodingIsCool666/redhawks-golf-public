@@ -26,7 +26,7 @@ export async function loadSchedule(
   events: Pick<EventRepository, "listTournaments" | "listRounds" | "getLineup">,
   official: Pick<OfficialRoundRepository, "listOfficialRounds">,
   seasonId: string,
-  uid: string,
+  playerId: string | null,
 ) {
   const tournaments = await collect((cursor: string | null) =>
     events.listTournaments(seasonId, cursor),
@@ -65,13 +65,22 @@ export async function loadSchedule(
     );
   }
   // A private scorecard can exist on an older round before a coach shares names.
-  const slots = rows.some(({ round }) => round && round.setupLockedAt !== null)
-    ? await collect(
-        (
-          cursor: Parameters<OfficialRoundRepository["listOfficialRounds"]>[3],
-        ) => official.listOfficialRounds(seasonId, "tournament", uid, cursor),
-      )
-    : { records: [], incomplete: false };
+  const slots =
+    playerId && rows.some(({ round }) => round && round.setupLockedAt !== null)
+      ? await collect(
+          (
+            cursor: Parameters<
+              OfficialRoundRepository["listOfficialRounds"]
+            >[3],
+          ) =>
+            official.listOfficialRounds(
+              seasonId,
+              "tournament",
+              playerId,
+              cursor,
+            ),
+        )
+      : { records: [], incomplete: false };
   incomplete ||= slots.incomplete;
   const byRound = new Map(
     slots.records.map((slot) => [slot.eventRoundId, slot]),
@@ -87,13 +96,13 @@ export async function loadSchedule(
             ? officialScoringStatus(slot, event, round)
             : null;
           const validSlot =
-            !!slot && slot.playerId === uid && result !== "unavailable";
+            !!slot && slot.playerId === playerId && result !== "unavailable";
           if (slot && !validSlot) incomplete = true;
           const lineup = round ? await events.getLineup(round.id) : null;
           const players =
             lineup?.displayNames.map((name, i) => ({
               name,
-              self: lineup.playerIds[i] === uid,
+              self: lineup.playerIds[i] === playerId,
             })) ?? [];
           const status =
             event.status === "cancelled" || round?.status === "cancelled"
@@ -104,6 +113,7 @@ export async function loadSchedule(
           const withdrawn = result === "cancelled" || result === "nonCompleted";
           return {
             id: round?.id ?? "undated-" + event.id,
+            eventId: event.id,
             name: event.name,
             status,
             date: round?.playedOn ?? null,

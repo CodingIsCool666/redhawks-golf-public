@@ -72,6 +72,7 @@ export function SampleCalendar({ home = false }: { home?: boolean }) {
       .map((p) => ({ name: p.name, self: p.id === "avery" }));
     return {
       id: date,
+      eventId: date,
       name,
       date,
       course,

@@ -14,6 +14,7 @@ function tournament(
 ): ScheduleItem {
   return {
     id: name,
+    eventId: "tournament-id",
     name,
     date: "2027-01-01",
     course: "Oak Valley",
@@ -45,6 +46,35 @@ const props = {
 };
 
 describe("Tournament schedule", () => {
+  it("links a coach to the correct round or the undated event without offering a personal filter", () => {
+    const undated = tournament("Spring Open", {
+      date: null,
+      sequence: null,
+      selected: false,
+      players: [],
+      eventId: "undated",
+    });
+    render(
+      <MemoryRouter>
+        <ScheduleView
+          {...props}
+          coach
+          items={[{ ...earlier, id: "round-two" }, undated]}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Manage lineup/ })).toHaveAttribute(
+      "href",
+      "/coach/events/tournament-id/rounds/round-two/entries",
+    );
+    expect(screen.getByRole("link", { name: /View event/ })).toHaveAttribute(
+      "href",
+      "/coach/events/undated",
+    );
+    expect(screen.queryByRole("button", { name: "My tournaments" })).toBeNull();
+    expect(screen.getByText("Winter Cup")).toBeVisible();
+  });
+
   it("picks the next playable date, including today, independently of another player's dates", () => {
     const first = tournament("First round", { date: today });
     const done = tournament("Finished", { finished: true, date: today });
