@@ -1,0 +1,37 @@
+import type { DrillAssignment } from "../../src/domain/golf/drillAssignment";
+
+export const dueDate = "2026-11-15";
+export const terms: DrillAssignment = {
+  id: "a1",
+  title: "Putting drill",
+  status: "active",
+  releaseNumber: 1,
+  seasonId: "fall",
+  drillId: "drill-1",
+  versionId: "drill-1-v1",
+  startsOn: "2026-11-01",
+  dueOn: dueDate,
+  requiredSessions: 2,
+  targetSuccesses: 8,
+  targetStrokes: null,
+  schemaVersion: 1,
+  createdAt: 0,
+  updatedAt: 0,
+  createdBy: "coach",
+  protocol: {
+    schemaVersion: 1,
+    versionNumber: 1,
+    drillId: "drill-1",
+    title: "Putting drill",
+    category: "putting",
+    setup: "Mark the starting spot.",
+    instructions: "Try ten putts.",
+    measurementType: "successCount",
+    attemptsRequired: 10,
+    targetSuccesses: 8,
+    targetStrokes: null,
+    estimatedMinutes: null,
+    createdAt: 0,
+    createdBy: "coach",
+  },
+};

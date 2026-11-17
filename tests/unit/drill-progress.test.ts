@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { DrillAssignment } from "../../src/domain/golf/drillAssignment";
+import { dueDate, terms } from "../fixtures/drills";
 import {
   bestDrillSession,
   chronologicalDrillSessions,
@@ -8,42 +8,14 @@ import {
   teamDrillAssignmentProgress,
 } from "../../src/domain/golf/drillProgress";
 import type { DrillResult } from "../../src/domain/golf/drillResult";
-
-const dueDate = "2026-11-15";
-const terms: DrillAssignment = {
-  id: "a1",
-  title: "Putting drill",
-  status: "active",
-  releaseNumber: 1,
-  seasonId: "fall",
-  drillId: "drill-1",
-  versionId: "drill-1-v1",
-  startsOn: "2026-11-01",
-  dueOn: dueDate,
-  requiredSessions: 2,
-  targetSuccesses: 8,
-  targetStrokes: null,
-  schemaVersion: 1,
-  createdAt: 0,
-  updatedAt: 0,
-  createdBy: "coach",
-  protocol: {
-    schemaVersion: 1,
-    versionNumber: 1,
-    drillId: "drill-1",
-    title: "Putting drill",
-    category: "putting",
-    setup: "Mark the starting spot.",
-    instructions: "Try ten putts.",
-    measurementType: "successCount",
-    attemptsRequired: 10,
-    targetSuccesses: 8,
-    targetStrokes: null,
-    estimatedMinutes: null,
-    createdAt: 0,
-    createdBy: "coach",
-  },
-};
+import {
+  practiceWeek,
+  planAssignments,
+  playerPlanLine,
+  planSummary,
+  coachPlanLines,
+} from "../../src/domain/golf/practicePlan";
+import { localGolfDate } from "../../src/domain/golf/values";
 
 function success(
   id: string,
@@ -72,6 +44,176 @@ function success(
     createdBy: "player-1",
   };
 }
+
+it("rolls the team week over on Monday, including DST and year boundaries", () => {
+  const sunday = localGolfDate(
+    new Date("2026-11-02T05:59:00Z"),
+    "America/Chicago",
+  );
+  expect(practiceWeek(sunday)).toEqual({
+    monday: "2026-10-26",
+    sunday: "2026-11-01",
+    today: "2026-11-01",
+  });
+  expect(
+    practiceWeek(
+      localGolfDate(new Date("2026-11-02T06:00:00Z"), "America/Chicago"),
+    ).monday,
+  ).toBe("2026-11-02");
+  expect(practiceWeek("2027-01-01")).toMatchObject({
+    monday: "2026-12-28",
+    sunday: "2027-01-03",
+  });
+});
+
+it("puts open deadlines before ongoing and late work, with no future or withdrawn drills", () => {
+  const week = practiceWeek("2026-11-12");
+  const rows = planAssignments(
+    [
+      { ...terms, id: "future", startsOn: "2026-11-13" },
+      { ...terms, id: "old", dueOn: "2026-11-08" },
+      { ...terms, id: "late", dueOn: "2026-11-09" },
+      { ...terms, id: "cancelled", status: "cancelled" },
+      { ...terms, id: "closed", status: "closed" },
+      { ...terms, id: "open", dueOn: null },
+      terms,
+      { ...terms, id: "today", dueOn: week.today },
+    ],
+    week,
+  );
+  expect(rows.map((item) => item.id)).toEqual([
+    "today",
+    terms.id,
+    "open",
+    "late",
+  ]);
+});
+
+it("caps credit by drill, preserves earlier work and separates this week's activity, hits and best", () => {
+  const week = practiceWeek("2026-11-15");
+  const assigned = { ...terms, dueOn: "2026-11-13" };
+  const optional = { ...terms, id: "a2", targetSuccesses: null };
+  const older = success("prior", 10, "2026-11-08");
+  const late = success("late", 8, "2026-11-14");
+  const scores = [
+    older,
+    success("first", 0, "2026-11-09"),
+    success("extra", 9, "2026-11-11"),
+    late,
+    late,
+    { ...success("free", 10, "2026-11-15"), assignmentId: null },
+    { ...success("other", 7, "2026-11-10"), assignmentId: optional.id },
+  ];
+  const first = playerPlanLine(
+    assigned,
+    scores,
+    "player-1",
+    terms.startsOn,
+    week,
+  );
+  const second = playerPlanLine(
+    optional,
+    scores,
+    "player-1",
+    terms.startsOn,
+    week,
+  );
+  if (!first || !second) throw new Error("Expected complete season reads");
+  expect(first.best?.id).toBe("free");
+  expect(first.weekly.map((session) => session.id)).toEqual([
+    "late",
+    "extra",
+    "first",
+  ]);
+  expect(planSummary([first, second])).toEqual({
+    credit: 3,
+    required: 4,
+    logged: 4,
+    late: 1,
+    hits: 2,
+    targeted: 3,
+    complete: false,
+  });
+  expect(planSummary([]).complete).toBe(false);
+  expect(
+    playerPlanLine(terms, scores, "someone-else", terms.startsOn, week),
+  ).toBeNull();
+  expect(
+    playerPlanLine(
+      terms,
+      [{ ...older, versionId: "other" }],
+      "player-1",
+      terms.startsOn,
+      week,
+    ),
+  ).toBeNull();
+});
+
+it("matches coach and player credit, excludes inactive players and withholds invalid reviews", () => {
+  const week = practiceWeek(dueDate);
+  const link = {
+    playerId: "player-1",
+    status: "active",
+    versionId: terms.versionId,
+    seasonId: terms.seasonId,
+    releaseNumber: terms.releaseNumber,
+    assignmentId: terms.id,
+    schemaVersion: 1,
+    assignedAt: 1,
+  } as const;
+  const entries = new Map([
+    ["player-1", { active: true }],
+    ["removed", { active: false }],
+    ["cancelled", { active: true }],
+  ]);
+  const scores = [
+    success("prior", 3, "2026-11-08"),
+    success("today", 8, dueDate),
+  ];
+  const coach = coachPlanLines(
+    terms,
+    [
+      link,
+      { ...link, playerId: "removed" },
+      { ...link, playerId: "cancelled", status: "cancelled" },
+    ],
+    entries,
+    scores,
+    week,
+  );
+  const personal = playerPlanLine(
+    terms,
+    scores,
+    "player-1",
+    terms.startsOn,
+    week,
+  );
+  expect(coach?.size).toBe(1);
+  expect(coach?.get("player-1")?.complete).toBe(true);
+  expect(planSummary([...(coach?.values() ?? [])])).toEqual(
+    planSummary(personal ? [personal] : []),
+  );
+  expect(coachPlanLines(terms, [link, link], entries, scores, week)).toBeNull();
+  expect(coachPlanLines(terms, [link], new Map(), scores, week)).toBeNull();
+  expect(
+    coachPlanLines(
+      terms,
+      [{ ...link, releaseNumber: 2 }],
+      entries,
+      scores,
+      week,
+    ),
+  ).toBeNull();
+  expect(
+    coachPlanLines(
+      terms,
+      [link],
+      entries,
+      [{ ...scores[0]!, assignmentId: null }],
+      week,
+    ),
+  ).toBeNull();
+});
 
 it("keeps distinct same-day sessions and counts deadlines separately from targets", () => {
   const start = success("start", 0, terms.startsOn);
