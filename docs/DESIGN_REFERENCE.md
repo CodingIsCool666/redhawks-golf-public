@@ -86,3 +86,11 @@ The reference’s Team view identifies a player in a short row and gives the sea
 ## Coach event overview
 
 The reference Home gives the upcoming event and the most recent results their own short sections. Redhawks brings that hierarchy to Performance. Next round shows the event, date and course with a direct route to entries. Results to confirm groups the outstanding scores for the selected comparison and opens the correct score grid. The two sections sit above the comparison so the coach can see the immediate work on a phone.
+
+## Weekly practice review
+
+Home should answer which drill to work on next. Keep the real photograph and one clear drill action, with the schedule and quick round entry still near the top. The reference app's short rows and aligned scores inspired a compact list with skill photos, a session count and a best for each version. Practice keeps setup, time and target beside the player's credit. Separate this week's activity from overall credit and use a check as well as color. Keep the opaque header and the full system safe area. Trim the added portrait buffer for the installed iPhone app.
+
+Coaches open the weekly view from Assignments. Keep names and totals together and reveal drill comparisons on demand. Preserve the existing assignment controls. While loading, name the pending data. If nothing is due, keep the drill library or assignment list accessible. Show verified rows on partial reads and withhold totals. Offer a retry for failures, confirm saved sessions and return blocked accounts through the existing access screens.
+
+Verify 320×670, 375×812, 402×874, 874×402, 768×1024 and 1440×900. Check long names, enlarged text, focus, reduced motion, safe-area offsets and touch targets.

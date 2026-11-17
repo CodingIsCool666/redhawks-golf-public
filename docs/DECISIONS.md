@@ -350,5 +350,13 @@ Use only current-season tournament queries, bounded pages, and a direct lookup p
 
 Deploy additive Rules before Hosting. Existing events need no migration. Coaches can post an older confirmed lineup from its entries page. An older client can still lock an unpublished round, but cannot contradict a published selection. Refresh old clients before changing selections. To roll back, restore the prior client and Rules, retain lineup documents privately and reconcile their IDs with confirmed entries before re-enabling. No change to official slots, billing or indexes.
 
+### ADR-077 · Practice plan and weekly review · 2026-12-14
+
+Players asked for a clear next drill, progress and personal bests. Coaches need a weekly view across assignments. Keep ADR-040 and ADR-041 scoring. In the team time zone, show active assignments that have started and have no deadline or are due on or after Monday. Older and future assignments remain available in Practice. Prioritize unfinished work that can still earn on-time credit, with the closest deadline first.
+
+Count this week's linked sessions by date performed, Monday through today. Show plan credit separately across the entire assignment, capped at the requirement for each player and drill. A late score can count as practice and meet a target, but cannot increase on-time credit. A player's best compares this season's same-version sessions including voluntary ones. Coaches see each active participant's weekly sessions, hits on targeted sessions and first and latest results within each assignment. No rankings or new sporting policy.
+
+Reuse the existing bounded reads. Open the roster review on demand and withhold totals on incomplete data. No new persisted state, access, indexes or migration. The previous client can be restored independently.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
