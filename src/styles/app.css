@@ -37,7 +37,7 @@
 @media (orientation: portrait) {
   :root[data-apple-home-screen] {
     /* The iOS Home Screen status bar can blur and intercept content below its inset. */
-    --app-top-inset: calc(var(--safe-area-top) + 28px);
+    --app-top-inset: calc(var(--safe-area-top) + 12px);
   }
 }
 

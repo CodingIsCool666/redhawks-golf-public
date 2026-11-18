@@ -132,7 +132,14 @@ test("round setup fits an installed iPhone and clears the status bar", async ({
       throw new Error("The round setup and header controls must be visible.");
     expect(date.x).toBeCloseTo(course.x, 0);
     expect(date.width).toBeCloseTo(course.width, 0);
-    expect(control.y).toBeGreaterThanOrEqual(90);
+    // Simulated 62px system inset plus a compact 12px Home Screen guard.
+    expect(control.y).toBeGreaterThanOrEqual(74);
+    if (width === 402) {
+      expect(control.y).toBeLessThan(90);
+      await page
+        .getByRole("link", { name: "Redhawks Golf" })
+        .click({ trial: true });
+    }
     expect(control.height).toBeGreaterThanOrEqual(44);
     expect(control.x + control.width).toBeLessThanOrEqual(width);
     expect(
