@@ -631,6 +631,11 @@
   resize: vertical;
 }
 
+.saved-practice-credit {
+  margin-block-start: 12px;
+  font-size: 0.93rem;
+  font-variant-numeric: tabular-nums;
+}
 .player-session-score {
   display: flex;
   flex-wrap: wrap;

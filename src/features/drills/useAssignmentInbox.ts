@@ -15,10 +15,10 @@ export function useAssignmentInbox(
     seasonId,
     assignments,
   }: Pick<PlayerPracticeServices, "uid" | "seasonId" | "assignments">,
-  mode: "load" | "cached",
+  mode: "load" | "cached" | "home",
 ) {
   const feed = useInfiniteQuery({
-    enabled: mode === "load",
+    enabled: mode !== "cached",
     queryKey: [...practiceQueryScope(uid, seasonId), "assignments"],
     queryFn: async ({ pageParam }) => {
       const links = await assignments.listPlayerLinks(uid, seasonId, pageParam);
@@ -50,7 +50,8 @@ export function useAssignmentInbox(
     },
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    refetchOnMount: "always",
+    staleTime: mode === "home" ? 120_000 : 0,
+    refetchOnMount: mode === "home" ? true : "always",
   });
   const rows = (feed.data?.pages.flatMap((page) => page.records) ?? []).map(
     ({ assignment, link }) => ({

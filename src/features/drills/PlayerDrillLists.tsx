@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
 import type { DrillResultCursor } from "../../application/golf/drillResults";
-import { useAssignmentInbox } from "./useAssignmentInbox";
+import { usePlayerPlan } from "./usePlayerPlan";
+import { PlayerPlanPanel } from "./PlayerPlanPanel";
 import { GolfDate } from "../practice/ScorecardSummary";
 import { DrillDirectory, PracticeSkills } from "./DrillDirectory";
 import { PracticeAssignmentCard } from "./PlayerPracticePresentation";
@@ -80,24 +81,29 @@ function ListFeedback({
 }
 
 export function PlayerAssignmentInbox({
-  uid,
-  seasonId,
-  assignments,
   children,
+  ...services
 }: PlayerPracticeServices & { children: ReactNode }) {
-  const { feed, active, past, invalid } = useAssignmentInbox(
-    { uid, seasonId, assignments },
-    "load",
+  const plan = usePlayerPlan(services, "load");
+  const { feed, active, past, invalid } = plan;
+  const others = active.filter(
+    ({ assignment }) =>
+      !plan.plan.includes(assignment) ||
+      ((plan.needsReview || plan.failed || plan.paused) &&
+        !plan.lines.some((line) => line.assignment.id === assignment.id)),
   );
   const noActive =
     feed.isSuccess && !feed.hasNextPage && !active.length && !invalid;
   return (
     <section className="player-practice-view" aria-label="My assignments">
-      {active.length > 0 && (
+      <PlayerPlanPanel plan={plan} />
+      {others.length > 0 && (
         <section aria-labelledby="active-practice-heading">
-          <h2 id="active-practice-heading">From your coach</h2>
+          <h2 id="active-practice-heading">
+            {plan.plan.length ? "Other assignments" : "From your coach"}
+          </h2>
           <ul className="practice-assignment-grid">
-            {active.map(({ assignment }) => (
+            {others.map(({ assignment }) => (
               <li key={assignment.id}>
                 <PracticeAssignmentCard
                   assignment={assignment}

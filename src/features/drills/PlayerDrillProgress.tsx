@@ -9,14 +9,84 @@ import {
   chronologicalDrillSessions,
   drillAssignmentProgress,
   isLateDrillSession,
+  meetsDrillTarget,
   type DrillSeries,
 } from "../../domain/golf/drillProgress";
 import type { DrillResult } from "../../domain/golf/drillResult";
 import { assignmentDate } from "./assignmentPresentation";
 import { sessionScore } from "./drillPresentation";
 import { playerSessionPath } from "./playerDrillPaths";
-import { practiceQueryScope } from "./playerDrillWorkspace";
+import { playerProgressQuery } from "./playerDrillWorkspace";
+import { playerPlanLine, practiceWeek } from "../../domain/golf/practicePlan";
 import "./drillProgress.css";
+
+export function SavedAssignmentProgress({
+  assignment,
+  session,
+  from,
+  through,
+  results,
+}: {
+  assignment: DrillAssignment;
+  session: DrillResult;
+  from: string;
+  through: string;
+  results: DrillResults;
+}) {
+  const read = useQuery(
+    playerProgressQuery(
+      results,
+      session.playerId,
+      session.seasonId,
+      session.versionId,
+    ),
+  );
+  if (read.isFetching || read.isPending)
+    return (
+      <p role="status">
+        {read.isPaused
+          ? "Reconnect to check assignment credit."
+          : "Checking assignment credit…"}
+      </p>
+    );
+  const line =
+    read.isSuccess &&
+    !read.data.truncated &&
+    !read.data.invalidCount &&
+    read.data.records.some(
+      (item) =>
+        item.id === session.id &&
+        item.revision === session.revision &&
+        item.assignmentId === assignment.id,
+    )
+      ? playerPlanLine(
+          assignment,
+          read.data.records,
+          session.playerId,
+          from,
+          practiceWeek(through),
+        )
+      : null;
+  if (!line)
+    return (
+      <p role="alert">
+        Progress unavailable.{" "}
+        <button className="text-link" onClick={() => void read.refetch()}>
+          Try again
+        </button>
+      </p>
+    );
+  return (
+    <p className="saved-practice-credit" role="status">
+      <strong>
+        {line.credit} of {assignment.requiredSessions} on time
+      </strong>
+      {line.complete && " · Complete"}
+      {isLateDrillSession(session, assignment) && " · This session was late"}
+      {meetsDrillTarget(session, assignment) && " · Target met"}
+    </p>
+  );
+}
 
 export function PlayerDrillProgress({
   uid,
@@ -34,18 +104,8 @@ export function PlayerDrillProgress({
   results: DrillResults;
 }) {
   const progress = useQuery({
-    queryKey: [
-      ...practiceQueryScope(uid, series.seasonId),
-      "drill-progress",
-      series.versionId,
-    ],
-    queryFn: () =>
-      results.readProgress(series.seasonId, {
-        playerId: uid,
-        versionId: series.versionId,
-      }),
+    ...playerProgressQuery(results, uid, series.seasonId, series.versionId),
     refetchOnMount: "always",
-    refetchOnWindowFocus: false,
   });
   const reviewed = progress.isSuccess
     ? chronologicalDrillSessions(progress.data.records, series, {

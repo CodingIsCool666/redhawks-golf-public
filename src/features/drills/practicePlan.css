@@ -1,0 +1,429 @@
+.weekly-plan,
+.coach-week {
+  min-width: 0;
+  container-type: inline-size;
+  --practice-done: #146343;
+  --plan-inset: clamp(14px, 4cqi, 22px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.plan-heading,
+.plan-tools,
+.weekly-plan .text-link,
+.coach-week .text-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-heading,
+.plan-tools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+.plan-heading {
+  margin-block-end: 12px;
+}
+.plan-heading h2 {
+  font-size: 1.22rem;
+  font-weight: 780;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
+}
+.plan-heading p,
+.practice-meter-copy p,
+.plan-note,
+.plan-terms,
+.plan-drill-label > span {
+  font-size: 0.855rem;
+  line-height: 1.42;
+  color: var(--muted);
+}
+.plan-heading p,
+.practice-meter-copy p {
+  margin-top: 3px;
+}
+.weekly-plan .text-link,
+.coach-week .text-link {
+  min-height: 44px;
+}
+.plan-sheet {
+  background: var(--surface);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  min-width: 0;
+}
+.practice-meter {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3.2cqi, 19px);
+  padding: var(--plan-inset);
+}
+.practice-meter-copy {
+  min-width: 0;
+}
+.practice-meter-copy strong {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(1.025rem, 4.4cqi, 1.28rem);
+  line-height: 1.22;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+}
+.practice-dial {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: clamp(60px, 17cqi, 76px);
+  aspect-ratio: 1;
+  place-items: center;
+  font-weight: 810;
+  font-size: 1rem;
+  letter-spacing: -0.035em;
+}
+.practice-dial > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--control-track);
+  stroke-width: 6;
+  transform: rotate(-90deg);
+}
+.practice-dial circle + circle {
+  stroke: var(--brand);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.26s ease-out;
+}
+.practice-dial[data-complete="true"],
+.plan-drill-count[data-complete="true"] {
+  color: var(--practice-done);
+}
+.practice-dial[data-complete="true"] circle + circle {
+  stroke: currentColor;
+}
+.plan-sheet .plan-drills {
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plan-drills li {
+  border-top: 1px solid var(--line);
+}
+.plan-drill {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px clamp(6px, 2.5cqi, 14px);
+  min-height: 70px;
+  padding: 14px var(--plan-inset);
+  transition: background-color 0.16s ease;
+}
+.plan-drills li:last-child a {
+  border-radius: 0 0 var(--card-radius) var(--card-radius);
+}
+.plan-drill:focus-visible {
+  outline-offset: -3px;
+}
+.plan-drill:active,
+.plan-drill:focus-visible {
+  background: var(--brand-soft);
+}
+.plan-drill .practice-skill-photo {
+  width: clamp(42px, 12.6cqi, 62px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+.plan-drill-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.plan-drill-label strong {
+  font-size: 1rem;
+  line-height: 1.25;
+  letter-spacing: -0.016em;
+  font-weight: 730;
+}
+.plan-drill-label > span {
+  font-size: 0.81rem;
+}
+.plan-drill-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.plan-score {
+  display: inline-block;
+}
+.plan-drill-count {
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand);
+  font-size: 1rem;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+.plan-drill-count svg {
+  margin-right: 3px;
+}
+.plan-drill-go {
+  color: var(--muted);
+}
+.plan-terms {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 3px 14px;
+  flex-wrap: wrap;
+  font-size: 0.81rem;
+}
+.plan-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.plan-terms:empty {
+  display: none;
+}
+.plan-terms strong {
+  font-weight: 660;
+  color: var(--ink);
+}
+.plan-load-more,
+.plan-note {
+  padding: 10px var(--plan-inset);
+}
+.plan-note [role="alert"] {
+  color: var(--brand-hover);
+}
+@media (hover: hover) {
+  .plan-drill:hover {
+    background: var(--brand-soft);
+  }
+}
+@container (min-width: 42rem) {
+  .weekly-plan .plan-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.6fr);
+    align-items: center;
+  }
+  .weekly-plan .plan-drills {
+    padding-block: 4px;
+    border-left: 1px solid var(--line);
+  }
+  .weekly-plan .plan-drills li:first-child {
+    border-top: 0;
+  }
+  .plan-drills li a,
+  .plan-drills li:last-child a {
+    border-radius: 12px;
+  }
+  .weekly-plan .practice-meter {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .weekly-plan .plan-load-more {
+    grid-column: 2;
+  }
+}
+@container (max-width: 20rem) {
+  .plan-drill {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .plan-drill .practice-skill-photo {
+    display: none;
+  }
+  .plan-terms {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 14rem) {
+  .practice-meter {
+    align-items: start;
+    flex-direction: column;
+  }
+  .plan-drill {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .plan-drill-count {
+    grid-row: 2;
+  }
+  .plan-drill-go {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice-dial circle + circle,
+  .plan-drill {
+    transition: none;
+  }
+}
+
+.coach-week {
+  margin-block: 0 22px;
+}
+.week-toggle,
+.week-columns,
+.week-breakdown a {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px var(--plan-inset);
+  text-align: start;
+}
+.week-toggle {
+  min-height: 64px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  border-radius: var(--card-radius);
+  font-size: 1.05rem;
+  font-weight: 760;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+}
+.week-toggle > svg:first-child {
+  color: var(--brand);
+}
+.coach-week small {
+  display: block;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  font-weight: 520;
+  color: var(--muted);
+  letter-spacing: 0;
+  margin-top: 2px;
+}
+.week-toggle[aria-expanded="true"] {
+  border-radius: var(--card-radius) var(--card-radius) 0 0;
+}
+.week-toggle[aria-expanded="true"] > svg:last-child,
+.week-player[open] summary > svg {
+  transform: rotate(180deg);
+}
+.week-toggle,
+.week-player summary {
+  cursor: pointer;
+}
+.week-toggle:focus-visible,
+.week-player summary:focus-visible,
+.week-breakdown a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.coach-week .practice-meter,
+.week-columns,
+.plan-tools {
+  border-top: 1px solid var(--line);
+}
+.week-columns {
+  grid-template-columns:
+    minmax(0, 1fr) minmax(3.4rem, 18%) minmax(4.5rem, 18%)
+    16px;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.week-columns > span:not(:first-child) {
+  text-align: right;
+}
+.week-columns > svg {
+  color: var(--muted);
+}
+.week-columns [data-complete="true"] {
+  color: var(--practice-done);
+}
+div.week-columns {
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding-block: 9px;
+  background: var(--canvas);
+}
+.week-player summary::-webkit-details-marker {
+  display: none;
+}
+.week-player[open] summary,
+.week-breakdown a:active,
+.week-toggle:active {
+  background: var(--brand-soft);
+}
+.week-breakdown {
+  padding: 0 var(--plan-inset);
+}
+.week-breakdown a {
+  color: var(--ink);
+  font-size: 0.92rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 11px 2px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.week-breakdown a:last-child {
+  border: 0;
+  color: var(--brand);
+  font-weight: 700;
+}
+.plan-tools {
+  padding: 8px var(--plan-inset);
+  gap: 4px 16px;
+}
+.plan-tools p {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  flex: 1 1 16rem;
+  color: var(--muted);
+}
+@container (max-width: 20rem) {
+  .week-columns {
+    gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 3.45rem 4.55rem 16px;
+  }
+}
+@container (max-width: 16rem) {
+  div.week-columns {
+    display: none;
+  }
+  .week-columns {
+    grid-template-columns: minmax(0, 1fr) 16px;
+  }
+  .week-columns > span:not(:first-child) {
+    grid-column: 1;
+    text-align: left;
+    font-size: 0.85rem;
+    overflow-wrap: normal;
+  }
+  .week-columns > span .sr-only {
+    position: static;
+    clip-path: none;
+    height: auto;
+    width: auto;
+    margin: 0;
+  }
+  .week-columns > svg {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (hover: hover) {
+  .week-toggle:hover,
+  .week-player summary:hover {
+    background: var(--brand-soft);
+  }
+  .week-breakdown a:hover {
+    color: var(--brand);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .week-toggle,
+  .week-player summary {
+    transition: background-color 0.16s ease;
+  }
+  .week-toggle > svg:last-child,
+  .week-player summary > svg {
+    transition: transform 0.18s ease-out;
+  }
+}

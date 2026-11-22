@@ -214,7 +214,8 @@ export function PracticeRoutes({
               <DraftList uid={uid} drafts={drafts} />
               {active && !access.isError && (
                 <PlayerHomeOverview
-                  seasonName={active.season.name}
+                  season={active.season}
+                  results={drillResults}
                   uid={uid}
                   seasonId={active.seasonId}
                   timeZone={active.team.timezone}
