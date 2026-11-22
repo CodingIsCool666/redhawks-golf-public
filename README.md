@@ -11,11 +11,12 @@ posted results for tournaments and qualifiers. **Performance** compares players,
 shows the coverage behind team averages and opens the coach ranking workflow.
 Coaches can review scoring gaps and confirm an immutable ranking publication
 for the audience permitted by team settings.
-**Home** shows the coach's practice assignment, the next assigned round,
-recent practice scores and the player's authorized rank and sample size.
+**Home** opens the next unfinished drill and shows practice progress, the next
+assigned tournament, recent scores and the player's authorized rank and sample size.
 **Practice** lets players browse drills by skill, check the target and due
 date, record a session and review results. Coaches can assign drills to
-selected players and follow their progress.
+selected players and open **Assignments → Weekly overview** to check
+completion, target hits and each player's first and latest scores.
 **Team** holds the published standings, scoring policy and publication dates.
 The coach can withdraw a ranking or change who can see the next publication.
 **Settings** lets coaches edit current season dates and start a new season while preserving the

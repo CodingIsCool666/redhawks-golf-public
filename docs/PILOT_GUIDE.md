@@ -38,6 +38,12 @@ Choose **Withdraw** to cancel an unused invitation. To correct the name or addre
 
 In **Settings → Manage seasons → Current season**, choose **Edit dates**, adjust either date and choose **Save dates**. Ask players to sync first and make changes between practices. Keep all existing rounds, event dates, drill assignments and sessions within the season. If another coach changed the dates, cancel and review the current dates. Archived seasons stay read-only.
 
+### Review the week
+
+In **Practice → Assignments**, open **Weekly overview**. The ring shows how many required sessions players have completed on time. A player can finish one drill early, but extra sessions on that drill never replace another drill. The number of completed plans tells you how many players have finished all their assigned work.
+
+Tap a player to compare their first and latest scores on each drill this week. **Target met** counts this week's sessions with a target. For example, 2/3 means they reached the target twice in three scored sessions. A dash means they have no sessions with a target this week. Tap **Refresh** to check for new results. If asked, load the remaining assignments to see team totals.
+
 ### Coach review before assigning drills
 
 In the rehearsal, open each of the six sample drills under **Practice → Drill library**. Mark **Keep**, **Edit** or **Skip** on your review sheet. The team library starts empty. Use **New drill** to add approved drills. Check whether the practice area supports the setup, whether a player could score it consistently and how much time one session takes. For a count, specify the attempts and minimum successes. For strokes, specify the maximum total. You can leave the target blank.
@@ -62,7 +68,9 @@ Check the completion example above and confirm how to count late sessions. Playe
 - **Short game.** Record one observation per measure per hole when you have it. Mark an up-and-down **Made** when you hole out in two strokes or fewer from a recovery shot near the green. For the first approach from 100 yards or closer, record the feet remaining, or 0 if holed. From the first shot at 160 yards or closer, count every stroke through holing out, including penalties. Leave unknown observations blank.
 - **Choose a drill.** In **Stats**, open **Round-by-round trend** to compare results and see how many shots or chances you recorded. Tap **Short game drills** or **Approach drills** to browse. Use Back to return to the same filters.
 - **Tour reference.** In **Practice**, open **Tour stats**. Choose **Putting** for make rates or **Approach** to see how far the ball finishes from the hole. Select the column for your lie. Your coach sets your targets.
-- **Assigned practice.** The time under a drill name in **Practice** is an estimate for one session. Open your coach’s assignment and read **How to practice**. Tap **Log session**, enter your score and date, then tap **Save session**. If you played after the due date, the result appears separately as late. Tap **View assignment** to check your progress.
+- **Find your next drill.** Tap **Open drill** on **Home**, or open **Practice → Assignments** to see the full plan. The time is an estimate for one session. Your season best includes voluntary sessions on that version of the drill.
+- **Log a session.** Read **How to practice**. Tap **Log session**, enter your score and the date you practiced, then tap **Save session**. The app checks your credit after saving. Late sessions count toward activity and can meet a target, but they do not earn on-time credit.
+- **Read the ring.** On-time credit starts when each assignment opens. It carries over on Monday. The weekly count covers sessions you did since Monday for drills in this plan. Older deadlines and future assignments stay in **Practice**.
 - **Drill library.** Tap a photo under **Browse by skill** or search by drill name. If you are completing work for your coach, choose **Open assignment** or find it in **Assignments**. **Log voluntary session** saves a separate practice result. **Sessions** shows which results were assigned and which were voluntary.
 - **Offline scores.** Start round setup while connected. Reopen a saved draft in the Home Screen app on the same device and account. If the round says **Waiting to sync**, reconnect and open the app to send it. Check for **Saved to the team** before signing out or clearing app data.
 
