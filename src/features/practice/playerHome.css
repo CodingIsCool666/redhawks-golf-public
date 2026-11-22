@@ -49,6 +49,7 @@
 
 .home-practice-content h2,
 .home-practice-content .home-practice-drill {
+  text-wrap: balance;
   font-size: clamp(2.05rem, 7.4vw, 2.85rem);
   font-weight: 835;
   letter-spacing: -0.045em;
@@ -75,11 +76,28 @@
   -webkit-line-clamp: 2;
 }
 
+.home-practice-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  margin-top: 10px;
+}
+.home-practice-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.91rem;
+  font-weight: 680;
+}
+.home-practice-all:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .home-practice .home-practice-action {
   min-width: 0;
   max-width: 100%;
   min-height: 46px;
-  margin-top: 11px;
   padding-inline: 20px;
   font-size: 0.96rem;
   border-radius: 100px;
@@ -92,7 +110,7 @@
   background: var(--brand-hover);
 }
 
-.home-practice-action:focus-visible {
+.home-practice-links a:focus-visible {
   outline-color: white;
 }
 

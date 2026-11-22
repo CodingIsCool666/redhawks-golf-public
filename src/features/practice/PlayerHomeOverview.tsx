@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { DrillAssignments } from "../../application/golf/assignments";
+import type { DrillResults } from "../../application/golf/drillResults";
+import type { Season } from "../../domain/identity/schemas";
 import type { PlayerRankingReader } from "../../application/golf/playerRanking";
 import type {
   EventRepository,
@@ -11,10 +12,8 @@ import type {
 import { golfMetrics } from "../../domain/golf/metrics";
 import { TournamentSchedule } from "../events/TournamentSchedule";
 import { playerPracticePath } from "../drills/playerDrillPaths";
-import {
-  practiceQueryScope,
-  readReleasedAssignment,
-} from "../drills/playerDrillWorkspace";
+import { usePlayerPlan } from "../drills/usePlayerPlan";
+import { PlayerPlanPanel } from "../drills/PlayerPlanPanel";
 import { PlayerSeasonRanking } from "../rankings/PlayerSeasonRanking";
 import { HomePracticeCard } from "./HomePracticeCard";
 import { HomePracticeStats } from "./HomePracticeStats";
@@ -37,7 +36,8 @@ export function PlayerHomeOverview({
   practice,
   ranking,
   routeKey,
-  seasonName,
+  season,
+  results,
 }: SeasonContext & {
   assignments: DrillAssignments;
   events: EventRepository;
@@ -45,27 +45,44 @@ export function PlayerHomeOverview({
   practice: PracticeRepository;
   ranking: PlayerRankingReader;
   routeKey: string;
-  seasonName: string;
+  season: Season;
+  results: DrillResults;
 }) {
+  const plan = usePlayerPlan(
+    { uid, seasonId, season, timeZone, assignments, results },
+    "home",
+  );
+  const overdue = plan.lines.find(
+    (line) => line.pastDue && !line.complete,
+  )?.assignment;
+  const featured = plan.next?.assignment ?? (plan.ready ? overdue : null);
   return (
     <div className="player-home-overview">
       <div className="home-feature">
-        <HomePractice
-          uid={uid}
-          seasonId={seasonId}
-          assignments={assignments}
-          seasonName={seasonName}
+        <HomePracticeCard
+          seasonName={season.name}
+          assignment={featured ?? null}
+          progress={plan.next}
+          today={plan.week.today}
+          finished={
+            plan.ready &&
+            plan.lines.length > 0 &&
+            plan.lines.every((line) => line.complete)
+          }
+          overdue={Boolean(featured && !plan.next)}
+          to={playerPracticePath}
         />
         <TournamentSchedule
           home
           uid={uid}
           seasonId={seasonId}
           timeZone={timeZone}
-          seasonName={seasonName}
+          seasonName={season.name}
           official={official}
           events={events}
         />
       </div>
+      <PlayerPlanPanel plan={plan} home />
       <div className="player-home-columns">
         <HomeRecentPractice uid={uid} seasonId={seasonId} practice={practice} />
         <div className="home-card home-season-summary">
@@ -91,44 +108,6 @@ export function PlayerHomeOverview({
         </div>
       </div>
     </div>
-  );
-}
-
-function HomePractice({
-  uid,
-  seasonId,
-  assignments,
-  seasonName,
-}: Omit<SeasonContext, "timeZone"> & {
-  assignments: DrillAssignments;
-  seasonName: string;
-}) {
-  const preview = useQuery({
-    queryKey: [...practiceQueryScope(uid, seasonId), "home-assignment"],
-    queryFn: async () => {
-      const page = await assignments.listPlayerLinks(uid, seasonId, null);
-      const candidates = page.records
-        .filter((link) => link.status === "active")
-        .slice(0, 3);
-      for (const link of candidates) {
-        const assignment = await readReleasedAssignment(
-          assignments,
-          link,
-          seasonId,
-        );
-        if (assignment?.status === "active") return assignment;
-      }
-      return null;
-    },
-    retry: false,
-    refetchOnMount: "always",
-  });
-  return (
-    <HomePracticeCard
-      seasonName={seasonName}
-      assignment={preview.isSuccess ? preview.data : null}
-      to={playerPracticePath}
-    />
   );
 }
 

@@ -19,6 +19,23 @@ export function practiceQueryScope(uid: string, seasonId: string) {
   return ["player-drills", demoTeamId, uid, seasonId];
 }
 
+export function playerProgressQuery(
+  results: DrillResults,
+  uid: string,
+  seasonId: string,
+  versionId: string,
+) {
+  return {
+    queryKey: [
+      ...practiceQueryScope(uid, seasonId),
+      "drill-progress",
+      versionId,
+    ],
+    queryFn: () => results.readProgress(seasonId, { playerId: uid, versionId }),
+    refetchOnWindowFocus: false,
+  };
+}
+
 export async function readReleasedAssignment(
   assignments: DrillAssignments,
   link: AssignmentMember,

@@ -30,7 +30,10 @@ import {
   playerSessionListPath,
   playerSessionPath,
 } from "./playerDrillPaths";
-import { PlayerDrillProgress } from "./PlayerDrillProgress";
+import {
+  PlayerDrillProgress,
+  SavedAssignmentProgress,
+} from "./PlayerDrillProgress";
 import { LibraryActions, PlayerDrillGuide } from "./PlayerPracticePresentation";
 import { useAssignmentInbox } from "./useAssignmentInbox";
 
@@ -408,7 +411,7 @@ export function PlayerSessionDetail({
       )
         return null;
       if (session.assignmentId === null)
-        return { from: season.startsOn, dueOn: null };
+        return { from: season.startsOn, dueOn: null, assignment: null };
       const owned = await playerAssignment(
         assignments,
         uid,
@@ -420,7 +423,11 @@ export function PlayerSessionDetail({
         owned.link.status !== "active"
       )
         return null;
-      return { from: owned.assignment.startsOn, dueOn: owned.assignment.dueOn };
+      return {
+        from: owned.assignment.startsOn,
+        dueOn: owned.assignment.dueOn,
+        assignment: owned.assignment,
+      };
     },
     refetchOnMount: "always",
   });
@@ -489,6 +496,15 @@ export function PlayerSessionDetail({
             <span>Session score</span>
             <strong>{sessionScore(session)}</strong>
           </div>
+          {message && mode === null && editAccess?.assignment && (
+            <SavedAssignmentProgress
+              assignment={editAccess.assignment}
+              session={session}
+              results={results}
+              from={season.startsOn}
+              through={through}
+            />
+          )}
           {session.assignmentId &&
             session.seasonId === seasonId &&
             mode === null && (

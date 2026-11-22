@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import type {
   EventRepository,
   OfficialRoundRepository,
 } from "../../application/golf/repositories";
 import { loadSchedule } from "../../application/golf/schedule";
-import { localGolfDate } from "../../domain/golf/values";
+import { useTeamDate } from "../useTeamDate";
 import { eventsKey } from "./eventQueryKeys";
 import { ScheduleView } from "./ScheduleView";
 
@@ -28,16 +27,7 @@ export function TournamentSchedule({
   home?: boolean;
   coach?: boolean;
 }) {
-  const [today, setToday] = useState(() => localGolfDate(new Date(), timeZone));
-  useEffect(() => {
-    const update = () => setToday(localGolfDate(new Date(), timeZone));
-    const timer = window.setInterval(update, 60000);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, [timeZone]);
+  const today = useTeamDate(timeZone);
   const schedule = useQuery({
     queryKey: [...eventsKey(uid), "schedule", seasonId, today, coach],
     queryFn: () => loadSchedule(events, official, seasonId, coach ? null : uid),
