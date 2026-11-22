@@ -261,6 +261,8 @@ test("a player logs a measured session, corrects it and removes it from history"
     throw new Error("Run the player practice fixture in the local emulators.");
   const phone = testInfo.project.name === "assignment-webkit";
   const drillId = phone ? "sample-up-and-down" : "sample-short-putts";
+  // Keep the existing Nov 20 deadline and late-session fixture in this week.
+  await page.clock.setFixedTime(new Date("2026-11-22T20:00:00Z"));
   const title = phone ? "Up-and-down test" : "Three-foot putting circle";
   const scoreLabel = phone ? "Total strokes" : "Successes out of 20";
   const { app, auth, db } = initializeDemoClient({
@@ -324,13 +326,11 @@ test("a player logs a measured session, corrects it and removes it from history"
     name: new RegExp(title),
   });
   await expect(assignedDrill).toBeVisible();
-  await expect(
-    assignedDrill.getByText("Sessions", { exact: true }),
-  ).toBeVisible();
+  await expect(assignedDrill).toHaveAccessibleName(/0 of 2 on-time sessions/);
   await expect(assignedDrill.getByText("2", { exact: true })).toBeVisible();
   const estimate = phone ? "20 min" : "10 min";
   await expect(
-    assignedDrill.getByText(`About ${estimate} per session`),
+    assignedDrill.getByText(estimate, { exact: true }),
   ).toBeVisible();
   await expect(
     assignedDrill.getByText(phone ? "23 strokes or fewer" : "17 of 20", {
@@ -421,6 +421,9 @@ test("a player logs a measured session, corrects it and removes it from history"
   await expect(
     page.getByRole("status").filter({ hasText: "Session saved." }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "This session was late" }),
+  ).toContainText("0 of 2 on time");
   if (phone)
     await expect(
       page.getByRole("navigation", { name: "Player workspace" }),
@@ -437,10 +440,13 @@ test("a player logs a measured session, corrects it and removes it from history"
   ).toBeFocused();
   await page.getByLabel(scoreLabel).fill(phone ? "22" : "4");
   await expect(sessionDate).toHaveAccessibleDescription(/will count as late/);
+  await sessionDate.fill("2026-11-20");
   await page.getByRole("button", { name: "Save session", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Session updated." }),
   ).toBeVisible();
+  await expect(page.getByText("1 of 2 on time", { exact: true })).toBeVisible();
+  await expect(page.getByText(/This session was late/)).toHaveCount(0);
   await expect(
     page.getByText(phone ? "22 strokes" : "4 of 20", { exact: true }),
   ).toBeVisible();
@@ -463,6 +469,9 @@ test("a player logs a measured session, corrects it and removes it from history"
   await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(
     0,
   );
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
+  await expect(assignedDrill).toHaveAccessibleName(/0 of 2 on-time sessions/);
+  await expect(assignedDrill).not.toContainText("Season best");
   await page.getByRole("link", { name: "Drill library", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Search drills" });
   await search.fill("missing imaginary drill");
@@ -499,6 +508,7 @@ test("a player logs a measured session, corrects it and removes it from history"
     });
     await page.setViewportSize(viewport);
   }
+  if (phone) await page.clock.setFixedTime(new Date("2026-11-23T20:00:00Z"));
   await page.getByRole("link", { name: /Lag putting ladder/ }).click();
   await page.getByRole("link", { name: "Drill library", exact: true }).click();
   await expect(search).toHaveValue("LaG Ladder");
@@ -659,6 +669,7 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
       throw new Error("The published assignment did not open.");
     const playerRoute = `/player/practice/assignments/${assignmentId}`;
     await player.bringToFront();
+    await player.clock.setFixedTime(new Date("2026-11-20T18:00:00Z"));
     const practiceTab = player
       .getByRole("navigation", { name: "Player workspace" })
       .getByRole("link", { name: "Practice", exact: true });
@@ -667,13 +678,34 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
       .getByRole("region", { name: "My assignments" })
       .getByRole("link", { name: new RegExp(title) });
     await expect(assigned).toHaveAttribute("href", playerRoute);
-    await assigned.click();
+    const homeTab = player
+      .getByRole("navigation", { name: "Player workspace" })
+      .getByRole("link", { name: "Home", exact: true });
+    await homeTab.click();
+    const openDrill = player.getByRole("link", {
+      name: "Open drill",
+      exact: true,
+    });
+    await expect(openDrill).toHaveAttribute("href", playerRoute);
+    const planPanel = player.getByRole("region", { name: "Practice plan" });
+    await expect(
+      planPanel.getByRole("link", { name: new RegExp(title) }),
+    ).toContainText("Due today");
+    await player.screenshot({
+      path: testInfo.outputPath("home-plan.png"),
+      scale: "css",
+    });
+    await player.clock.setFixedTime(new Date("2026-11-22T18:00:00Z"));
+    await openDrill.click();
     const personal = player.getByRole("region", { name: "Your progress" });
     await expect(
       personal.getByText("Not started", { exact: true }),
     ).toBeVisible();
     await enterSession(10, "9", due);
     await expect(saved).toBeVisible();
+    await expect(
+      player.getByText("1 of 2 on time", { exact: true }),
+    ).toBeVisible();
     await player.goBack();
     await expect(personal.getByText("1 of 2 on-time sessions")).toBeVisible();
     await enterSession(10, "6", due);
@@ -687,6 +719,7 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
     await player.goBack();
     await enterSession(10, "4", "2026-11-21");
     await expect(saved).toBeVisible();
+    await expect(player.getByText(/This session was late/)).toBeVisible();
     await player.goBack();
 
     await expect(personal.getByText("2 of 2 on-time sessions")).toBeVisible();
@@ -780,9 +813,40 @@ test("E07 tracks on-time completion, same-version scores and private assignment 
       path: testInfo.outputPath("coach-drill-progress.png"),
       fullPage: true,
     });
+    await page.clock.setFixedTime(new Date("2026-11-22T18:00:00Z"));
+    await page.getByRole("link", { name: "Assignments", exact: true }).click();
+    const week = page.getByRole("region", { name: "Weekly practice" });
+    await week.getByRole("button", { name: /Weekly overview/ }).click();
+    await expect(week.getByRole("progressbar")).toBeVisible();
+    const playerWeek = week
+      .locator("summary")
+      .filter({ hasText: "Sample Player" });
+    await playerWeek.click();
+    const drillLink = week.getByRole("link", { name: new RegExp(title) });
+    await expect(drillLink).toContainText("First 9 of 10 → Latest 4 of 10");
+    await expect(drillLink).toContainText("2/2 on time · 1 late");
+    await expect(week.getByText("Sample Entrant")).toHaveCount(0);
+    await expect(playerWeek).toContainText(
+      /Target met this week\s*(1\/3|2\/6)/,
+    );
+    await week.screenshot({
+      path: testInfo.outputPath("coach-week.png"),
+      scale: "css",
+    });
 
     await player.bringToFront();
     await practiceTab.click();
+    await expect(assigned).toHaveAccessibleName(
+      /Season best 9 of 10.*2 of 2 on-time sessions complete/,
+    );
+    await expect(
+      player.getByRole("progressbar", { name: "On-time plan progress" }),
+    ).toBeVisible();
+    await player.screenshot({
+      path: testInfo.outputPath("player-week.png"),
+      scale: "css",
+      fullPage: true,
+    });
     await player
       .getByRole("navigation", { name: "Practice views" })
       .getByRole("link", { name: "Sessions", exact: true })

@@ -37,6 +37,7 @@ import {
   assignmentWriteError,
 } from "./assignmentPresentation";
 import { CoachAssignmentProgress } from "./CoachAssignmentProgress";
+import { CoachPracticeWeek } from "./CoachPracticeWeek";
 import type { CoachAssignmentServices } from "./DrillAssignmentEditor";
 import { DrillAssignmentEditor } from "./DrillAssignmentEditor";
 import { DrillInstructions } from "./DrillInstructions";
@@ -50,7 +51,10 @@ export function CoachAssignments({
 }: CoachAssignmentServices & { library: DrillLibrary; results: DrillResults }) {
   return (
     <Routes>
-      <Route index element={<AssignmentList {...services} />} />
+      <Route
+        index
+        element={<AssignmentList {...services} results={results} />}
+      />
       <Route
         path="new/:drillId"
         element={<NewAssignmentRoute {...services} library={library} />}
@@ -90,7 +94,8 @@ function AssignmentList({
   uid,
   identity,
   repository,
-}: CoachAssignmentServices) {
+  results,
+}: CoachAssignmentServices & { results: DrillResults }) {
   const scope = ["drill-assignments", demoTeamId, uid];
   const access = useQuery({
     queryKey: [...scope, "team"],
@@ -183,6 +188,29 @@ function AssignmentList({
             Browse drills
           </Link>
         </section>
+      )}
+      {seasonId && access.data?.season && rows.length > 0 && (
+        <CoachPracticeWeek
+          key={seasonId}
+          seasonId={seasonId}
+          uid={uid}
+          identity={identity}
+          repository={repository}
+          results={results}
+          timeZone={access.data.team.timezone}
+          assignments={rows}
+          invalid={
+            !assignments.isSuccess ||
+            assignments.data.pages.some((page) => page.invalidCount > 0)
+          }
+          refreshing={assignments.isFetching}
+          refreshList={() => void assignments.refetch()}
+          loadMore={
+            assignments.hasNextPage
+              ? () => void assignments.fetchNextPage()
+              : null
+          }
+        />
       )}
       {rows.length > 0 && (
         <ul className="assignment-list">
