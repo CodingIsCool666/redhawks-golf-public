@@ -37,6 +37,7 @@ export class InvitationError extends Error {
 }
 
 export interface IdentityRepository {
+  activateCoachApproval(uid: string, email: string): Promise<boolean>;
   watchInvitation(
     id: string,
     receive: (result: IdentityRead<Invitation>) => void,

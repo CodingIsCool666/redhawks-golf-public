@@ -1,5 +1,5 @@
 .header-actions.workspace-account-actions {
-  gap: 8px;
+  gap: 2px;
 }
 
 .workspace-account-actions .device-settings-link {
@@ -7,19 +7,46 @@
   padding: 0;
 }
 
-.device-settings-link[aria-current="page"] {
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-
 .device-settings {
   display: grid;
   gap: 16px;
   max-width: 38rem;
+  margin-inline: auto;
 }
 
 .device-settings h1 {
   margin-bottom: 5px;
+}
+
+.settings-install {
+  padding-inline: clamp(17px, 4vw, 24px);
+}
+
+.settings-install summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  font-weight: 680;
+  list-style: none;
+}
+
+.settings-install summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-install svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.settings-install[open] svg {
+  transform: rotate(90deg);
+}
+
+.settings-install .install-instructions {
+  padding-bottom: 18px;
 }
 
 .device-settings-nav {
@@ -184,14 +211,4 @@
 
 .install-instructions dt {
   margin-bottom: 3px;
-}
-
-@media (max-width: 340px) {
-  .header-actions.workspace-account-actions {
-    gap: 4px;
-  }
-
-  .workspace-account-actions > button {
-    padding-inline: 8px;
-  }
 }

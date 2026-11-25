@@ -101,7 +101,29 @@
   font-weight: 600;
 }
 @media (max-width: 450px) {
-  .invite-heading .access-row-actions,
+  .invite-heading .access-row-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .invite-heading .button {
+    gap: 6px;
+    padding-inline: 9px;
+    font-size: 0.83rem;
+  }
+
+  .invite-heading .button-secondary {
+    border: 0;
+    background: var(--canvas);
+  }
+
+  .access-refresh {
+    width: 44px;
+    padding-inline: 0;
+  }
+  .access-refresh span {
+    display: none;
+  }
   .invite-form .access-row-actions {
     width: 100%;
   }

@@ -27,6 +27,7 @@ import type {
   SeasonEntry,
 } from "../../application/identity/repository";
 import {
+  coachApprovalSchema,
   invitationSchema,
   joinRequestSchema,
   memberSchema,
@@ -38,7 +39,7 @@ import {
 import { decodeIdentity, readIdentity } from "./identityConverters";
 
 import { editSeasonDates } from "./seasonDates";
-import { inviteLimit } from "../../domain/identity/invitations";
+import { invitationKey, inviteLimit } from "../../domain/identity/invitations";
 import type { Invitation } from "../../domain/identity/schemas";
 const pageSize = 25;
 
@@ -154,6 +155,37 @@ export function createIdentityRepository(
   }
 
   return {
+    async activateCoachApproval(uid, email) {
+      const approvalRef = recordRef(
+        "coachApprovals",
+        await invitationKey(email),
+      );
+      return runTransaction(db, async (tx) => {
+        const approval = readIdentity(
+          await tx.get(approvalRef),
+          coachApprovalSchema,
+        );
+        if (!approval) return false;
+        const memberRef = recordRef("members", uid);
+        if ((await tx.get(memberRef)).exists()) throw new IdentityConflict();
+        tx.set(memberRef, {
+          schemaVersion: 1,
+          uid,
+          role: "coach",
+          status: "active",
+          group: "unassigned",
+          createdBy: approval.createdBy,
+          approvedBy: approval.createdBy,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          joinedAt: serverTimestamp(),
+          revokedAt: null,
+          revokedBy: null,
+        });
+        tx.delete(approvalRef);
+        return true;
+      });
+    },
     watchMember: (uid, receive) => watch("members", uid, memberSchema, receive),
     watchRequest: (uid, receive) =>
       watch("joinRequests", uid, joinRequestSchema, receive),

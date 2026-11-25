@@ -3,6 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { demoTeamId } from "../../application/identity/repository";
 import type { IdentityRepository } from "../../application/identity/repository";
@@ -103,19 +104,19 @@ export function CoachMembers({
   return (
     <>
       <div className="page-heading">
-        <div>
-          <p className="page-context">Coach workspace</p>
-          <h1>Team access</h1>
-        </div>
+        <h1>Team access</h1>
         <button
-          className="button button-secondary"
+          className="button button-secondary access-refresh"
+          aria-label="Refresh"
+          title="Refresh"
           type="button"
           onClick={rerun}
           disabled={
             requests.isFetching || roster.isFetching || update.isPending
           }
         >
-          Refresh
+          <RefreshCw size={16} aria-hidden="true" />
+          <span>Refresh</span>
         </button>
       </div>
       {update.isPending && update.variables.action === "revoke" && (
@@ -291,7 +292,7 @@ export function CoachMembers({
                         </div>
                       ) : (
                         <button
-                          className="button button-secondary"
+                          className="button button-secondary access-revoke"
                           aria-label={"Revoke access for " + player.displayName}
                           disabled={update.isPending}
                           onClick={() => setConfirmRevoke(player.uid)}

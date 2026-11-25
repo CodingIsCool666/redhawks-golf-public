@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { doc, getDocFromServer } from "firebase/firestore";
+import {
+  doc,
+  getDocFromServer,
+  setDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+import { invitationKey } from "../../src/domain/identity/invitations";
 import { z } from "zod";
 import { practiceIdSchema } from "../../src/domain/golf/values";
 
@@ -91,6 +97,49 @@ async function playHoles(page: Page, first: number, scores: number[]) {
   }
 }
 
+test("a preapproved coach goes straight from verified signup to the coach workspace", async ({
+  page,
+}) => {
+  const email = "staff-" + randomUUID() + "@example.test";
+  const env = await initializeTestEnvironment({
+    projectId: "demo-redhawks-golf",
+    firestore: { host: "127.0.0.1", port: 8080 },
+  });
+  const approval =
+    "teams/demo-team/coachApprovals/" + (await invitationKey(email));
+  try {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), approval), {
+        schemaVersion: 1,
+        createdBy: "demo-coach",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await page.goto("/register");
+    await fillCredentials(page, email, randomUUID());
+    await page.getByRole("button", { name: "Create an account" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Verify your email" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Send verification email" }).click();
+    await verifyDemoEmail(email);
+    await page.getByRole("button", { name: "I’ve verified my email" }).click();
+    await expect(page).toHaveURL(/\/coach\/overview$/);
+    await page.goto("/coach/members");
+    await expect(
+      page.getByRole("heading", { name: "Team access" }),
+    ).toBeVisible();
+    await env.withSecurityRulesDisabled(async (context) => {
+      expect(
+        (await getDocFromServer(doc(context.firestore(), approval))).exists(),
+      ).toBe(false);
+    });
+  } finally {
+    await env.cleanup();
+  }
+});
+
 test("round setup fits an installed iPhone and clears the status bar", async ({
   page,
 }, testInfo) => {
@@ -155,9 +204,7 @@ test("round setup fits an installed iPhone and clears the status bar", async ({
   await page.screenshot({ path: testInfo.outputPath("phone-round-setup.png") });
   await courseSelect.selectOption("$other");
   await page.getByLabel("Course name").fill("Single Start Nine");
-  await page
-    .getByRole("combobox", { name: "Holes played" })
-    .selectOption("front9");
+  await page.getByRole("radio", { name: "Front nine" }).check();
   await page.locator("form.entry-form").evaluate((form) => {
     if (!(form instanceof HTMLFormElement))
       throw new Error("Round form missing.");
@@ -306,6 +353,10 @@ test("coach approval permits practice logging and revocation closes access", asy
     } else {
       await expect(
         page.getByText("iPhone or iPad", { exact: true }),
+      ).toBeHidden();
+      await installHelp.click();
+      await expect(
+        page.getByText("iPhone or iPad", { exact: true }),
       ).toBeVisible();
     }
     await page
@@ -328,9 +379,7 @@ test("coach approval permits practice logging and revocation closes access", asy
       .getByRole("combobox", { name: "Course", exact: true })
       .selectOption("$other");
     await page.getByLabel("Course name").fill("Pecan Run");
-    await page
-      .getByRole("combobox", { name: "Holes played" })
-      .selectOption("full18");
+    await page.getByRole("radio", { name: "Full 18" }).check();
     await page.getByRole("button", { name: "Continue to score" }).click();
     await page.getByRole("spinbutton", { name: "Total strokes" }).fill("76");
     await page.getByRole("button", { name: "Review round" }).click();
@@ -598,12 +647,12 @@ test("coach approval permits practice logging and revocation closes access", asy
     const date = page.getByLabel("Date played");
     const course = page.getByRole("combobox", { name: "Course", exact: true });
     const courseName = page.getByLabel("Course name");
-    const holes = page.getByRole("combobox", { name: "Holes played" });
+    const backNine = page.getByRole("radio", { name: "Back nine" });
     const detailed = page.getByRole("radio", { name: "Hole by hole" });
     const pars = page.getByLabel("Pars in hole order");
     await course.selectOption("$other");
     await courseName.fill("Juniper Nine");
-    await holes.selectOption("back9");
+    await backNine.check();
     await detailed.check();
     await pars.fill("4 5 3 4 4 5 3 4 4");
     // Establish the selected date before intentionally disconnecting the form.
@@ -627,7 +676,7 @@ test("coach approval permits practice logging and revocation closes access", asy
     await expect(date).toHaveValue("2026-08-16");
     await expect(course).toHaveValue("$other");
     await expect(courseName).toHaveValue("Juniper Nine");
-    await expect(holes).toHaveValue("back9");
+    await expect(backNine).toBeChecked();
     await expect(detailed).toBeChecked();
     await expect(pars).toHaveValue("4 5 3 4 4 5 3 4 4");
 
@@ -726,9 +775,7 @@ test("coach approval permits practice logging and revocation closes access", asy
       .getByRole("combobox", { name: "Course", exact: true })
       .selectOption("$other");
     await page.getByLabel("Course name").fill("Elm Creek");
-    await page
-      .getByRole("combobox", { name: "Holes played" })
-      .selectOption("full18");
+    await page.getByRole("radio", { name: "Full 18" }).check();
     await page.getByRole("radio", { name: "Hole by hole" }).check();
     const ninePars = [4, 5, 3, 4, 4, 5, 3, 4, 4];
     const fullPars = [...ninePars, ...ninePars];
@@ -752,9 +799,7 @@ test("coach approval permits practice logging and revocation closes access", asy
       .getByRole("combobox", { name: "Course", exact: true })
       .selectOption("$other");
     await page.getByLabel("Course name").fill("Cypress Ridge");
-    await page
-      .getByRole("combobox", { name: "Holes played" })
-      .selectOption("front9");
+    await page.getByRole("radio", { name: "Front nine" }).check();
     await page.getByRole("radio", { name: "Total score" }).check();
     await page.getByRole("button", { name: "Continue to score" }).click();
     await page.getByRole("spinbutton", { name: "Total strokes" }).fill("44");
