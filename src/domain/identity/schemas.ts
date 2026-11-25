@@ -100,6 +100,9 @@ export const rosterSchema = z.strictObject({
 });
 
 export const inviteIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const coachApprovalSchema = z
+  .strictObject(audit)
+  .refine((record) => record.createdAt === record.updatedAt);
 export const invitationSchema = z.strictObject({
   ...audit,
   inviteId: inviteIdSchema,

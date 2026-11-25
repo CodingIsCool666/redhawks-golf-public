@@ -22,6 +22,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   writeBatch,
 } from "firebase/firestore";
@@ -118,7 +119,12 @@ describe("Firestore deny-by-default Rules", () => {
   });
 });
 
-function client(uid: string, verified = true) {
+function client(
+  uid: string,
+  verified = true,
+  address = uid + "@Example.Test",
+  provider: "password" | "custom" = "password",
+) {
   if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080") {
     throw new Error("Rules tests require the local Firestore emulator.");
   }
@@ -131,12 +137,151 @@ function client(uid: string, verified = true) {
   connectFirestoreEmulator(db, "127.0.0.1", 8080, {
     mockUserToken: {
       sub: uid,
-      email: uid + "@Example.Test",
+      email: address,
+      firebase: {
+        sign_in_provider: provider,
+        identities: { email: [address] },
+      },
       email_verified: verified,
     },
   });
   return db;
 }
+
+describe("Administrator-approved coach activation", () => {
+  const team = "teams/demo-team/";
+  const approvals = team + "coachApprovals";
+  const profile = (uid: string) => ({
+    schemaVersion: 1,
+    uid,
+    role: "coach",
+    status: "active",
+    group: "unassigned",
+    createdBy: "coach",
+    approvedBy: "coach",
+    joinedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    revokedAt: null,
+    revokedBy: null,
+  });
+  async function approve(
+    uid: string,
+    sponsor = "coach",
+    daysOld = 0,
+    conflict?: string,
+  ) {
+    if (!environment) throw new Error("Missing test environment");
+    const path = approvals + "/" + (await invitationKey(uid + "@example.test"));
+    const time = Timestamp.fromMillis(Date.now() - daysOld * 86400000);
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, path), {
+        schemaVersion: 1,
+        createdBy: sponsor,
+        createdAt: time,
+        updatedAt: time,
+      });
+      if (conflict)
+        await setDoc(doc(db, team + conflict, uid), {
+          uid,
+          role: "player",
+          status: "revoked",
+        });
+    });
+    return path;
+  }
+  function redeem(
+    db: ReturnType<typeof client>,
+    uid: string,
+    path: string,
+    extras = {},
+  ) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, team + "members", uid), { ...profile(uid), ...extras });
+    batch.delete(doc(db, path));
+    return batch.commit();
+  }
+  it("requires a private administrator approval, verified exact address and single atomic activation", async () => {
+    const uid = "new-staff";
+    const db = client(uid);
+    const address = uid + "@example.test";
+    const path = await approve(uid);
+    const other = client("other-staff");
+    const coach = client("coach");
+    const unverified = client(uid, false);
+    const approval = doc(db, path);
+    const member = doc(db, team + "members", uid);
+    for (const stranger of [other, coach, unverified]) {
+      await assertFails(getDocFromServer(doc(stranger, path)));
+      await assertFails(
+        getDocs(query(collection(stranger, approvals), limit(1))),
+      );
+      await assertFails(
+        setDoc(doc(stranger, approvals, "a".repeat(64)), {
+          schemaVersion: 1,
+          createdBy: "coach",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }),
+      );
+    }
+    await assertFails(getDocFromServer(doc(db, team)));
+    await assertFails(updateDoc(approval, { createdBy: uid }));
+    await assertFails(deleteDoc(approval));
+    await assertFails(setDoc(member, profile(uid)));
+    await assertFails(redeem(other, "other-staff", path));
+    await assertFails(redeem(unverified, uid, path));
+    await assertFails(redeem(client(uid, true, address, "custom"), uid, path));
+    await assertFails(redeem(db, "another-uid", path));
+    await assertFails(redeem(db, uid, path, { approvedBy: uid }));
+    await assertFails(redeem(db, uid, path, { extra: true }));
+    await assertFails(redeem(db, uid, path, { group: "jv" }));
+    await assertFails(redeem(db, uid, path, { role: "player" }));
+    await assertFails(
+      redeem(db, uid, path, { createdAt: Timestamp.fromMillis(0) }),
+    );
+    const repo = createIdentityRepository(db);
+    expect(await repo.activateCoachApproval(uid, address)).toBe(true);
+    expect((await getDocFromServer(member)).data()).toMatchObject({
+      role: "coach",
+      uid,
+      status: "active",
+      approvedBy: "coach",
+      createdBy: "coach",
+    });
+    expect((await getDocFromServer(approval)).exists()).toBe(false);
+    await assertSucceeds(
+      getDocs(query(collection(db, team + "roster"), limit(1))),
+    );
+    expect(await repo.activateCoachApproval(uid, address)).toBe(false);
+    await assertFails(redeem(client("reused", true, address), "reused", path));
+  });
+  it("blocks expired approvals, missing sponsors and existing or revoked records", async () => {
+    for (const conflict of [
+      "expired",
+      "sponsor",
+      "members",
+      "roster",
+      "joinRequests",
+    ]) {
+      const uid = "conflict-" + conflict;
+      const db = client(uid);
+      const sponsor = conflict === "sponsor" ? "gone" : "coach";
+      const path = await approve(
+        uid,
+        sponsor,
+        conflict === "expired" ? 31 : 0,
+        ["expired", "sponsor"].includes(conflict) ? undefined : conflict,
+      );
+      await assertFails(
+        redeem(db, uid, path, { approvedBy: sponsor, createdBy: sponsor }),
+      );
+      expect((await getDocFromServer(doc(db, path))).exists()).toBe(true);
+      await assertFails(getDocFromServer(doc(db, team)));
+    }
+  });
+});
 
 async function invite(uid: string, displayName: string, team = "demo-team") {
   const coach = createIdentityRepository(client("coach"), team);

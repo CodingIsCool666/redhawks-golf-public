@@ -49,6 +49,26 @@ export function ApplicantAccess({
     };
   }, [revoked, uid]);
   const request = state.status === "ready" ? state.value : null;
+  const newApplicant = state.status === "ready" && !revoked && request === null;
+  const [checkedEmail, setCheckedEmail] = useState<string | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const checking = newApplicant && !!email && email !== checkedEmail;
+  useEffect(() => {
+    if (!checking || !email || checkFailed) return;
+    let current = true;
+    void repository.activateCoachApproval(uid, email).then(
+      (activated) => {
+        // The parent opens a workspace only after a confirmed membership snapshot.
+        if (current && !activated) setCheckedEmail(email);
+      },
+      () => {
+        if (current) setCheckFailed(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [checking, checkFailed, email, repository, uid]);
   const pending = request?.status === "pending";
   const denied = request?.status === "denied";
   const canApply =
@@ -73,10 +93,33 @@ export function ApplicantAccess({
     }
   }
 
-  if (state.status === "loading" && !revoked) {
+  if (checking && checkFailed) {
+    return (
+      <IdentityFrame title="Team access unavailable">
+        <p className="identity-copy" role="alert">
+          We couldn’t check your access. Try again or ask your team
+          administrator for help.
+        </p>
+        <div className="identity-actions">
+          <button
+            className="button button-primary"
+            onClick={() => setCheckFailed(false)}
+          >
+            Try again
+          </button>
+          <SignOutButton
+            auth={auth}
+            onError={() => setError("Sign-out failed. Try again.")}
+          />
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </IdentityFrame>
+    );
+  }
+  if ((state.status === "loading" && !revoked) || checking) {
     return (
       <IdentityFrame title="Checking team access">
-        <p role="status">Loading your request…</p>
+        <p role="status">Checking your account…</p>
       </IdentityFrame>
     );
   }

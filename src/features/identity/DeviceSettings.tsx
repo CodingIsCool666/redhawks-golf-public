@@ -70,6 +70,7 @@ export function DeviceSettings({
   role: "player" | "coach";
   dataExport?: ReactNode;
 }) {
+  const installed = isStandaloneDisplay();
   const offlineSetup = useSyncExternalStore(
     watchOfflineSetup,
     readOfflineSetup,
@@ -104,19 +105,17 @@ export function DeviceSettings({
             ? "Sign in and start your round while connected. Reopen the app when you reconnect to sync rounds saved on this device."
             : "Connect to the team to open the coaching workspace and use team data."}
         </p>
+        {installed && <p>You opened Redhawks Golf as an app.</p>}
       </section>
-      {dataExport}
-      <section
-        className="panel device-settings-panel"
-        aria-labelledby="install-heading"
-      >
-        <h2 id="install-heading">Install Redhawks Golf</h2>
-        {isStandaloneDisplay() ? (
-          <p>You opened Redhawks Golf as an app.</p>
-        ) : (
+      {!installed && (
+        <details className="panel settings-install">
+          <summary>
+            Install Redhawks Golf <ChevronRight size={18} aria-hidden="true" />
+          </summary>
           <InstallInstructions />
-        )}
-      </section>
+        </details>
+      )}
+      {dataExport}
     </div>
   );
 }

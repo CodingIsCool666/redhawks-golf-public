@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FormEvent, Ref } from "react";
 import { Link } from "react-router-dom";
@@ -17,6 +18,7 @@ export function AccountForm({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [sent, setSent] = useState(false);
   const registering = mode === "register";
   const resetting = mode === "reset";
@@ -40,6 +42,7 @@ export function AccountForm({
       setError("Use at least eight characters for your password.");
       return;
     }
+    setShowPassword(false);
     setBusy(true);
     setError("");
     setSent(false);
@@ -84,20 +87,41 @@ export function AccountForm({
             required
             maxLength={254}
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
           />
         </div>
         {!resetting && (
           <div className="identity-field">
             <label htmlFor="account-password">Password</label>
-            <input
-              id="account-password"
-              name="password"
-              type="password"
-              required
-              minLength={registering ? 8 : undefined}
-              autoComplete={registering ? "new-password" : "current-password"}
-              aria-describedby={registering ? "password-length" : undefined}
-            />
+            <div className="password-entry">
+              <input
+                id="account-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoCapitalize="none"
+                spellCheck={false}
+                autoCorrect="off"
+                required
+                minLength={registering ? 8 : undefined}
+                autoComplete={registering ? "new-password" : "current-password"}
+                aria-describedby={registering ? "password-length" : undefined}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-controls="account-password"
+                disabled={busy}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? (
+                  <EyeOff size={19} aria-hidden="true" />
+                ) : (
+                  <Eye size={19} aria-hidden="true" />
+                )}
+              </button>
+            </div>
             {registering && (
               <small id="password-length">Use at least eight characters.</small>
             )}

@@ -103,9 +103,45 @@ service cloud.firestore {
       return /databases/$(database)/documents/teams/$(teamId)/invitations/$(id);
     }
 
+    function emailDigest() {
+      return hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
+    }
+
     function ownInvitation(id) {
-      return verified() && request.auth.token.email is string
-        && id == hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
+      return verified() && request.auth.token.email is string && id == emailDigest();
+    }
+
+    // Only an administrator can issue an approval. Activation consumes it once.
+    function activeSponsor(teamId, uid) {
+      let sponsor = get(memberPath(teamId, uid));
+      return uid != request.auth.uid && sponsor != null && sponsor.data.uid == uid
+        && sponsor.data.role == 'coach' && sponsor.data.status == 'active';
+    }
+
+    function consumesCoachApproval(teamId, uid, data) {
+      let id = emailDigest();
+      let path = /databases/$(database)/documents/teams/$(teamId)/coachApprovals/$(id);
+      let approval = get(path);
+      return approval != null && !existsAfter(path)
+        && exact(approval.data, ['schemaVersion', 'createdBy', 'createdAt', 'updatedAt'])
+        && approval.data.schemaVersion == 1 && approval.data.createdAt == approval.data.updatedAt
+        && approval.data.createdAt <= request.time
+        && request.time < approval.data.createdAt + duration.value(30, 'd')
+        && data.createdBy == approval.data.createdBy && activeSponsor(teamId, data.createdBy)
+        && provisionedTeam(teamId) && !existsAfter(requestPath(teamId, uid))
+        && !existsAfter(rosterPath(teamId, uid));
+    }
+
+    function activatesCoach(teamId, uid, data) {
+      return self(uid) && verified() && request.auth.token.email is string
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && exact(data, ['schemaVersion', 'createdAt', 'updatedAt', 'createdBy', 'uid', 'role',
+          'status', 'group', 'joinedAt', 'approvedBy', 'revokedAt', 'revokedBy'])
+        && data.uid == uid && data.role == 'coach' && data.status == 'active'
+        && data.group == 'unassigned' && data.revokedAt == null && data.revokedBy == null
+        && data.approvedBy == data.createdBy && writtenNow(data)
+        && data.createdAt == request.time && data.joinedAt == request.time
+        && consumesCoachApproval(teamId, uid, data);
     }
 
     function consumesInvitation(teamId, data) {
@@ -1572,6 +1608,12 @@ service cloud.firestore {
         allow delete: if coach(teamId) || claimsInvitation(teamId, id);
       }
 
+      match /coachApprovals/{id} {
+        allow get: if ownInvitation(id);
+        allow delete: if ownInvitation(id) && !exists(memberPath(teamId, request.auth.uid))
+          && getAfter(memberPath(teamId, request.auth.uid)).data.role == 'coach';
+      }
+
       match /joinRequests/{uid} {
         allow get: if (verified() && self(uid)) || coach(teamId);
         allow list: if coach(teamId) && bounded();
@@ -1611,6 +1653,7 @@ service cloud.firestore {
       match /members/{uid} {
         allow get: if (verified() && self(uid)) || coach(teamId);
         allow list: if coach(teamId) && bounded();
+        allow create: if activatesCoach(teamId, uid, request.resource.data);
         allow create: if coachFor(teamId, uid) && approvedNow(request.resource.data, uid)
           && createdNow(request.resource.data) && request.resource.data.joinedAt == request.time
           && matchesApproval(teamId, uid, request.resource.data.group);
