@@ -1,5 +1,6 @@
-import { writeFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { copyFile, writeFile } from "node:fs/promises";
+import { basename, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
@@ -13,6 +14,17 @@ const hostingConfig = (sample: boolean): Plugin => ({
   async writeBundle({ dir }, bundle) {
     if (!dir) this.error("Hosting requires a build output directory.");
     const output = resolve(dir);
+    const vision = dirname(
+      fileURLToPath(import.meta.resolve("@mediapipe/tasks-vision")),
+    );
+    await copyFile(
+      resolve(vision, "NOTICE"),
+      resolve(output, "mediapipe-notice.txt"),
+    );
+    await copyFile(
+      resolve(vision, "LICENSE"),
+      resolve(output, "mediapipe-license.txt"),
+    );
     // Exact paths give only this build's hashed files the immutable policy.
     const versionedAssets = Object.keys(bundle)
       .filter((file) =>
@@ -37,6 +49,10 @@ const hostingConfig = (sample: boolean): Plugin => ({
               key: "Cache-Control",
               value: "public, max-age=31536000, immutable",
             },
+            // Hosting otherwise labels the compressed binary model as HTML.
+            ...(file.endsWith(".task")
+              ? [{ key: "Content-Type", value: "application/octet-stream" }]
+              : []),
           ],
         })),
       ],
@@ -50,6 +66,7 @@ const hostingConfig = (sample: boolean): Plugin => ({
 
 export default defineConfig(({ mode, command }) => {
   const config = {
+    worker: { format: "es" as const },
     plugins: [
       react(),
       tailwindcss(),
@@ -77,8 +94,28 @@ export default defineConfig(({ mode, command }) => {
           ],
         },
         workbox: {
-          globPatterns: ["**/*.{css,html,js,png,webp,webmanifest,woff2}"],
+          globPatterns: [
+            "**/*.{css,html,js,png,webp,webmanifest,woff2}",
+            "assets/pro-*.mp4",
+          ],
           globIgnores: ["**/404.html"],
+          runtimeCaching: [
+            {
+              // Keep the optional model out of the initial install. Never match private video.
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin &&
+                /^\/assets\/(pose_landmarker_lite-[\w-]{8}\.task|vision_wasm_module_internal-[\w-]{8}\.wasm)$/.test(
+                  url.pathname,
+                ) &&
+                !url.search,
+              handler: "CacheFirst",
+              options: {
+                cacheName: "swing-pose-assets",
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 4 },
+              },
+            },
+          ],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [
             /^\/__\//,
@@ -86,6 +123,7 @@ export default defineConfig(({ mode, command }) => {
             /^\/(?:assets|icons)(?:[/?]|$)/,
             /^\/404\.html(?:\?|$)/,
             /^\/dm-sans-license\.txt(?:\?|$)/,
+            /^\/mediapipe-(notice|license)\.txt(?:\?|$)/,
           ],
           clientsClaim: true,
           cleanupOutdatedCaches: true,

@@ -45,6 +45,9 @@ test("root and pasted coach and player links revalidate the app shell", async ()
     "/access-revoked",
     "/preview",
     "/preview/player/practice/tour?view=approach",
+    "/preview/player/practice/swing",
+    "/player/practice/swing",
+    "/coach/practice/swing",
     "/coach/members",
     "/coach/players/sample-player/practice",
     "/player/stats",
@@ -79,6 +82,9 @@ test("hashed bundles are immutable and install files revalidate", async () => {
     [".js", /javascript/],
     [".css", /^text\/css/],
     [".webp", /^image\/webp/],
+    [".mp4", /^video\/mp4/],
+    [".wasm", /^application\/wasm/],
+    [".task", /^application\/octet-stream/],
     [".woff2", /^font\/woff2/],
   ]);
   for (const extension of types.keys()) {
@@ -101,6 +107,12 @@ test("hashed bundles are immutable and install files revalidate", async () => {
     );
     const type = types.get(extname(path));
     if (type) assert.match(response.headers.get("content-type") ?? "", type);
+    if (path.startsWith("/assets/pose-worker-")) {
+      assert.match(
+        response.headers.get("content-security-policy") ?? "",
+        /connect-src 'self'/,
+      );
+    }
     expectSafetyHeaders(response);
     await response.arrayBuffer();
   }
@@ -110,6 +122,8 @@ test("hashed bundles are immutable and install files revalidate", async () => {
     ["/manifest.webmanifest", /^application\/manifest\+json/],
     ["/icons/icon-192.png", /^image\/png/],
     ["/dm-sans-license.txt", /^text\/plain/],
+    ["/mediapipe-notice.txt", /^text\/plain/],
+    ["/mediapipe-license.txt", /^text\/plain/],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 200, path);
