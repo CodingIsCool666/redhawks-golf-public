@@ -39,4 +39,21 @@ test("a team build omits the fictional workspace and its cached data", async () 
   assert.ok(scripts.some((body) => body.includes("https://golf.example.test")));
   assert.ok(scripts.some((body) => body.includes("Sign in")));
   assert.ok(scripts.some((body) => body.includes("PGA Tour stats")));
+  assert.ok(scripts.some((body) => body.includes("Swing review")));
+  for (const point of ["top", "delivery", "impact"]) {
+    assert.ok(worker.includes("assets/face-" + point + "-"));
+  }
+  for (const angle of ["face", "line", "top"]) {
+    assert.ok(worker.includes("assets/pro-" + angle + "-"));
+  }
+  assert.ok(!worker.includes("steady.webm"));
+  assert.ok(!worker.includes("joints.webm"));
+  assert.ok(!worker.includes("blob:"));
+  assert.ok(files.some((file) => file.startsWith("pose-worker-")));
+  const optional = (await readdir(outDir + "/assets")).filter((file) =>
+    /\.(wasm|task)$/.test(file),
+  );
+  assert.equal(optional.length, 2);
+  for (const asset of optional)
+    assert.ok(!worker.includes(asset), "Tracking assets must load on demand");
 });

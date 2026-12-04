@@ -29,6 +29,7 @@
     "restore:emulator": "node --experimental-transform-types scripts/restore-season.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
     "@tanstack/react-query": "5.108.4",
     "dexie": "4.4.7",
     "firebase": "13.4.0",
