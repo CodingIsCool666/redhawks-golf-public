@@ -1,0 +1,112 @@
+.swing-blend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0 10px;
+  flex-wrap: wrap;
+  color: #e7edf7;
+  font-size: 0.82rem;
+  font-weight: 650;
+  padding: 0 10px 5px;
+  background: #18222f;
+}
+.swing-blend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding-inline: 4px;
+}
+.swing-blend button[aria-pressed="true"],
+.blend-result button {
+  color: #82edd6;
+}
+.swing-blend input {
+  height: 44px;
+  min-width: 56px;
+  flex: 1;
+  max-width: 160px;
+  width: 0;
+  accent-color: #7eedd4;
+}
+.blend-hold {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.blend-result {
+  display: grid;
+  width: 100%;
+  place-items: center;
+  text-align: center;
+  border-top: 1px solid #ffffff26;
+  padding-bottom: 5px;
+}
+.blend-result small {
+  color: #b4c1ce;
+  font-size: 0.75rem;
+}
+.swing-films[data-ghost="true"] > .swing-shot:nth-child(2) {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+.ghost-bounds {
+  overflow: hidden;
+  position: relative;
+  grid-area: 1/1;
+  pointer-events: none;
+}
+.ghost-bounds .ghost-transform {
+  position: absolute;
+}
+.ghost-transform video {
+  object-fit: fill;
+}
+.swing-viewer:has([data-ghost="true"])
+  .swing-viewer-bar
+  [aria-label="Show swing"] {
+  display: none;
+}
+.swing-viewer:modal:has([data-ghost="true"]) .swing-films > .swing-shot {
+  width: 100%;
+  height: 100%;
+  opacity: inherit;
+  visibility: visible;
+}
+.swing-viewer:modal:has([data-ghost="true"]) .swing-shot:first-child {
+  position: relative;
+}
+
+.partner-film {
+  position: absolute;
+  inset: 0;
+}
+.swing-review-rail {
+  display: contents;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .swing-viewer:modal[data-editing="false"]:has(.swing-blend) {
+    grid-template-columns: minmax(0, 1fr) clamp(204px, 32%, 310px);
+  }
+  .swing-viewer:modal .swing-review-rail:has(.swing-blend) {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    overflow-y: auto;
+    min-height: 0;
+    background: #18222f;
+  }
+  .swing-viewer:modal .swing-review-rail:has(.swing-blend) .swing-jumps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-shrink: 0;
+    padding: 6px;
+  }
+  .swing-viewer:modal .swing-blend {
+    gap: 0 7px;
+    padding: 2px;
+  }
+}

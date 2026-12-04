@@ -1,0 +1,121 @@
+.swing-viewer {
+  --trail-ink: #ff7444;
+}
+.swing-viewer-bar .swing-trail-toggle {
+  gap: 5px;
+  color: #ccd3dc;
+}
+.swing-watch > p[role="status"] {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: center;
+  padding-block: 6px;
+}
+.swing-trail-toggle[aria-pressed="true"] svg {
+  color: #ff936c;
+  stroke-width: 2.6;
+}
+.swing-viewer-bar .swing-trail-toggle[aria-pressed="true"] {
+  background: #422c29;
+  background-clip: padding-box;
+  color: white;
+  border: 5px solid transparent;
+  border-radius: 16px;
+  padding: 0 10px;
+}
+.swing-viewer-bar .swing-trail-toggle[aria-pressed="false"] {
+  border: 5px solid transparent;
+  padding: 0 10px;
+  border-radius: 16px;
+  background: var(--tray);
+  background-clip: padding-box;
+}
+.swing-trail-toggle[aria-pressed="false"] svg {
+  stroke-dasharray: 3 3;
+}
+.swing-club-trail,
+.swing-shot .swing-picture {
+  grid-area: 1 / 1;
+}
+.swing-club-trail {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+.swing-club-trail svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  filter: drop-shadow(0 1px 1px #0009);
+}
+.swing-club-trail path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.trail-edge {
+  stroke: #fff4df;
+  stroke-width: 2.75;
+}
+.trail-path {
+  stroke: var(--trail-ink);
+  stroke-width: 1.6;
+}
+.swing-club-trail i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--trail-ink);
+  border-radius: 50%;
+  border: 1.5px solid white;
+  box-shadow: 0 1px 3px #000b;
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 435px) {
+  .swing-viewer-bar:has(.swing-trail-toggle) {
+    padding-inline: 7px;
+    gap: 2px;
+  }
+  .swing-viewer-bar:has(.swing-trail-toggle) > button:last-child span {
+    display: none;
+  }
+  .swing-viewer-bar:has(.swing-trail-toggle) > span {
+    display: none;
+  }
+  .swing-viewer-bar:has([role="group"]) .swing-trail-toggle span {
+    display: none;
+  }
+  .swing-viewer-bar:has([role="group"]) .swing-trail-toggle[aria-pressed] {
+    padding: 0 7px;
+  }
+}
+
+.swing-club-trail .trail-return {
+  stroke: #61f2df;
+  stroke-width: 1.6;
+}
+
+.swing-trail-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 560;
+  color: var(--muted);
+  margin: 8px 0 16px;
+}
+.swing-trail-key span::before {
+  content: "";
+  width: 16px;
+  height: 3px;
+  display: inline-block;
+  background: #de5421;
+  margin: 0 6px 3px 0;
+  border-radius: 2px;
+}
+.swing-trail-key span + span::before {
+  background: #048e79;
+}

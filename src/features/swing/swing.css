@@ -1,0 +1,981 @@
+.swing-review {
+  --film: #14191e;
+  --tray: #242a31;
+  --cursor: #ff6379;
+  --side: clamp(16px, 2.8vw, 26px);
+  max-width: 960px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.swing-review :where(p, summary, label) {
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+.swing-review p {
+  color: var(--muted);
+}
+.swing-review p[role="alert"] {
+  color: var(--brand-hover);
+  font-weight: 650;
+}
+.swing-review h1 {
+  margin-bottom: 20px;
+}
+.swing-review h1:focus {
+  outline: none;
+}
+.swing-review h2 {
+  font-size: clamp(1.24rem, 2.1vw, 1.55rem);
+  font-weight: 770;
+  margin-bottom: 6px;
+}
+.swing-review h3 {
+  font-weight: 740;
+}
+.swing-review svg {
+  flex-shrink: 0;
+}
+.swing-review summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 48px;
+  align-content: center;
+}
+.swing-review :is(summary, input, select):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.swing-review .button {
+  min-height: 44px;
+  padding: 8px 15px;
+  font-size: 0.9rem;
+}
+.swing-review .swing-fine {
+  font-size: 0.84rem;
+}
+.swing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -14px 0 3px;
+}
+.swing-top .back-link {
+  margin: 0;
+}
+.swing-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+.swing-confirm p {
+  flex-basis: 100%;
+}
+.swing-problem {
+  max-width: 31rem;
+  margin-inline: auto;
+}
+.swing-problem p + p {
+  margin-top: 8px;
+}
+.swing-problem .swing-actions {
+  align-items: center;
+}
+.swing-welcome,
+.swing-layout {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.swing-welcome > *,
+.swing-layout > * {
+  min-width: 0;
+}
+.swing-reference,
+.swing-panel {
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  padding: var(--side);
+}
+.swing-pick {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+}
+.swing-pick p {
+  max-width: 42ch;
+}
+.swing-pick {
+  container-type: inline-size;
+}
+.swing-reference {
+  display: grid;
+  gap: 13px;
+}
+.swing-reference .swing-angle {
+  margin-bottom: 0;
+  max-width: none;
+}
+.swing-reference h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.swing-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.swing-photos button {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--film);
+  color: white;
+}
+.swing-photos img {
+  width: 100%;
+  aspect-ratio: 298/406;
+  display: block;
+}
+.swing-photos span {
+  display: block;
+  padding-block: 9px;
+  font-size: 0.84rem;
+  font-weight: 680;
+}
+.swing-zoom {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--film);
+  color: white;
+  width: min(92vw, 460px, calc((94svh - 60px) * 298 / 406));
+  max-width: 92vw;
+}
+.swing-zoom::backdrop {
+  background: #030608cc;
+}
+.swing-zoom img {
+  width: 100%;
+  aspect-ratio: 298/406;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+}
+.swing-zoom form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 16px;
+}
+.swing-zoom button {
+  min-height: 44px;
+  min-width: 44px;
+  color: white;
+  font-weight: 650;
+}
+.swing-info {
+  padding-inline: 3px;
+}
+.swing-info p {
+  margin-block: 4px;
+}
+.swing-review .swing-private,
+.swing-review .swing-credit {
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+.swing-private {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin-top: 18px;
+}
+.swing-private svg {
+  margin-top: 2px;
+}
+.swing-credit {
+  margin-top: 5px;
+}
+.swing-credit a {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.swing-viewer {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+}
+.swing-viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 16px;
+  min-height: 44px;
+  gap: 8px;
+  background: var(--film);
+  color: #fff;
+  border-radius: 18px 18px 0 0;
+  font-size: 0.88rem;
+  font-weight: 660;
+  --focus: #a4daff;
+}
+.swing-viewer-bar button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 6px;
+}
+.swing-viewer-bar button:focus-visible {
+  outline-offset: -3px;
+}
+.swing-viewer-bar [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.swing-viewer-bar [aria-pressed="true"] {
+  color: var(--ink);
+  background: white;
+  border-radius: 14px;
+}
+.swing-deck {
+  background: var(--film);
+  color: white;
+  border-radius: 0 0 20px 20px;
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+}
+.swing-deck p {
+  color: white;
+  padding: 12px;
+}
+.swing-films {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  background: #050608;
+}
+.swing-shot {
+  position: relative;
+  container-type: size;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: clamp(222px, 39svh, 475px);
+  overflow: hidden;
+}
+.swing-shot :is(video, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.swing-picture-toggle {
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+  --focus: #a4daff;
+}
+.swing-picture-toggle:focus-visible {
+  outline-offset: -4px;
+}
+.swing-pro-error {
+  position: relative;
+  text-align: center;
+  z-index: 1;
+  font-size: 0.82rem;
+  --focus: #a4daff;
+}
+.swing-pro-error button {
+  background: var(--tray);
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-weight: 650;
+}
+.swing-shot > span {
+  position: absolute;
+  max-width: calc(100% - 12px);
+  right: 6px;
+  bottom: 6px;
+  background: rgb(15 18 25 / 85%);
+  color: white;
+  line-height: 1.35;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 9px;
+}
+.swing-scan {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  background: var(--film);
+}
+.swing-analyzing {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 10px 16px 16px;
+  gap: 4px 12px;
+}
+.swing-deck .swing-analyzing p {
+  padding: 0;
+  font-size: 0.87rem;
+  font-weight: 650;
+}
+.swing-analyzing progress {
+  appearance: none;
+  accent-color: var(--cursor);
+  height: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #464d54;
+}
+.swing-analyzing progress::-webkit-progress-bar {
+  background: #464d54;
+}
+.swing-analyzing progress::-webkit-progress-value {
+  background: var(--cursor);
+}
+.swing-analyzing progress::-moz-progress-bar {
+  background: var(--cursor);
+}
+.swing-viewer:modal .swing-layout:has(.swing-analyzing) .swing-panel {
+  display: none;
+}
+.swing-analyzing button {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  background: var(--tray);
+}
+.swing-review .swing-kicker {
+  font-size: 0.78rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  color: var(--brand);
+  margin-bottom: 5px;
+}
+.swing-panel .swing-fine {
+  margin-top: 12px;
+}
+.swing-panel p[role="alert"] {
+  margin-top: 10px;
+}
+.swing-review .swing-original {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  font-size: 0.87rem;
+  margin-top: 7px;
+}
+.swing-original input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--brand);
+}
+.swing-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.swing-actions .button-secondary {
+  padding-inline: 12px;
+}
+.swing-actions button[aria-label] {
+  width: 44px;
+  color: var(--muted);
+  border: 0;
+  background: var(--canvas);
+}
+.swing-panel.swing-watch {
+  padding-block: 8px;
+}
+.swing-mark-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  width: 100%;
+  padding-block: 4px;
+  text-align: left;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.swing-mark-option small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.swing-mark-option svg {
+  color: var(--brand);
+}
+.swing-review :is(button, summary, input, select, a) {
+  scroll-margin-block: 12px calc(88px + env(safe-area-inset-bottom));
+}
+.swing-viewer:modal :is(button, input) {
+  scroll-margin-block: 8px;
+}
+.swing-transport {
+  padding: 2px 14px 10px;
+  --focus: #a4daff;
+}
+.swing-track {
+  height: 44px;
+  position: relative;
+  margin-inline: 9px;
+}
+.swing-track svg {
+  position: absolute;
+  inset: 3px 0;
+  width: 100%;
+  height: 30px;
+  fill: #969eac;
+}
+.swing-track span {
+  position: absolute;
+  top: 8px;
+  height: 25px;
+  width: 3px;
+  border-radius: 2px;
+  background: white;
+  box-shadow: 0 0 1px 1px #0009;
+}
+.swing-track input {
+  position: absolute;
+  top: 0;
+  left: -10px;
+  width: calc(100% + 20px);
+  margin: 0;
+  height: 44px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.swing-track::before {
+  content: "";
+  position: absolute;
+  top: 32px;
+  width: 100%;
+  height: 2px;
+  background: #949daa;
+}
+.swing-watch-track::before {
+  top: 50%;
+  transform: translateY(-50%);
+  height: 4px;
+  border-radius: 8px;
+}
+.swing-track.swing-watch-track input::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--film);
+  background: white;
+  border-radius: 50%;
+}
+.swing-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 32px;
+  border: 6px solid transparent;
+  background: var(--cursor);
+  background-clip: padding-box;
+  border-radius: 10px;
+}
+.swing-track input::-moz-range-thumb {
+  width: 9px;
+  height: 27px;
+  background: var(--cursor);
+  border-radius: 8px;
+  border: none;
+}
+.swing-controls {
+  display: flex;
+  margin-inline: auto;
+  max-width: 390px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+.swing-controls button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 700;
+  border-radius: 50%;
+}
+.swing-controls button:first-child {
+  color: var(--film);
+  background: white;
+  background-clip: padding-box;
+  border: 4px solid transparent;
+}
+.swing-controls button:first-child svg {
+  width: 17px;
+  fill: currentColor;
+}
+.swing-controls button:last-child {
+  background: var(--tray);
+  background-clip: padding-box;
+  border: 4px solid transparent;
+  font-size: 0.85rem;
+}
+.swing-controls output {
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 680;
+}
+.swing-controls button:disabled {
+  opacity: 0.55;
+}
+.swing-mode,
+.swing-jumps {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+.swing-mode {
+  padding: 2px;
+  background: var(--control-track);
+  border-radius: 18px;
+  margin-bottom: 14px;
+  max-width: 23rem;
+}
+.swing-mode button,
+.swing-jumps button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  min-height: 44px;
+  color: var(--muted);
+  font-weight: 710;
+  border-radius: 14px;
+  gap: 3px;
+}
+.swing-mode button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: var(--card-shadow);
+}
+.swing-viewer[data-editing="false"]:not(:modal) .swing-deck {
+  border-radius: 0;
+  box-shadow: none;
+}
+.swing-jumps {
+  padding: 5px 7px 8px;
+  background: var(--film);
+  border-top: 1px solid #343b43;
+  border-radius: 0 0 18px 18px;
+  flex-wrap: wrap;
+  --focus: #a4daff;
+}
+.swing-jumps button {
+  flex-direction: column;
+  flex-basis: 60px;
+  /* Wrap whole checkpoints before splitting "Takeaway" at larger text sizes. */
+  min-width: max-content;
+  min-height: 46px;
+  gap: 0;
+  color: #e0e5eb;
+  font-size: 0.83rem;
+  letter-spacing: -0.02em;
+  border-radius: 10px;
+}
+.swing-jumps small {
+  font-weight: 520;
+  font-size: 0.76rem;
+  color: #b8c1cd;
+}
+.swing-jumps button[aria-pressed="true"] {
+  background: #333b44;
+  color: white;
+}
+.swing-jumps button[aria-pressed="true"] small {
+  color: #ffa7b0;
+}
+.swing-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  padding: 2px;
+}
+.swing-tools .swing-fine {
+  color: var(--muted);
+}
+.swing-pro-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-weight: 650;
+  margin: 0 0 14px;
+}
+.swing-pro-select select {
+  flex: 1 0 13rem;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 1rem;
+  background: var(--canvas);
+  border-radius: 12px;
+}
+.swing-select-moment {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--canvas);
+}
+.swing-select-moment button {
+  flex: 1 0 auto;
+  min-width: 44px;
+  padding-inline: 3px;
+  white-space: nowrap;
+  min-height: 44px;
+  font-weight: 690;
+  font-size: clamp(0.75rem, 3.15vw, 0.85rem);
+  border-radius: 9px;
+}
+.swing-select-moment button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.swing-select-moment ~ .button {
+  margin-top: 12px;
+}
+.swing-timing-check {
+  padding-top: 8px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.swing-observation table {
+  width: 100%;
+  margin-block: 18px 8px;
+  font-size: 0.91rem;
+}
+.swing-observation :is(td, th) {
+  padding-block: 9px;
+  text-align: right;
+}
+.swing-observation th:first-child {
+  text-align: left;
+}
+.swing-observation td {
+  font-weight: 730;
+}
+.swing-observation thead {
+  color: var(--muted);
+  font-size: 0.81rem;
+}
+.swing-observation tbody th {
+  font-weight: 560;
+}
+.swing-observation tr {
+  border-bottom: 1px solid var(--line);
+}
+.swing-gap {
+  margin-top: 18px;
+}
+.swing-gap h3 {
+  font-size: 0.98rem;
+  margin-bottom: 4px;
+}
+@media (min-width: 790px) {
+  .swing-layout {
+    grid-template-columns: minmax(0, 1.45fr) minmax(265px, 1fr);
+    gap: 22px;
+  }
+  .swing-viewer[data-editing="true"]:not(:modal, [data-joints="active"])
+    .swing-viewer-bar {
+    width: min(calc((100% - 22px) * 1.45 / 2.45), 100% - 287px);
+  }
+  .swing-welcome {
+    grid-template-columns: minmax(0, 1.4fr) minmax(265px, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 16px 32px;
+  }
+  .swing-reference {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .swing-pick {
+    grid-column: 2;
+    padding-top: 22px;
+  }
+  .swing-shot {
+    height: clamp(310px, 48svh, 490px);
+  }
+}
+@media (max-width: 789px) {
+  .swing-review {
+    max-width: 540px;
+  }
+  .swing-review h1 {
+    font-size: 1.92rem;
+    margin-bottom: 15px;
+  }
+  .swing-layout,
+  .swing-welcome {
+    gap: 13px;
+  }
+  .swing-layout:has(.swing-actions) .swing-shot {
+    height: clamp(
+      174px,
+      calc(100svh - 570px - var(--app-top-inset) - env(safe-area-inset-bottom)),
+      364px
+    );
+  }
+  .swing-review[data-active="true"] h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .swing-review[data-active="true"] .swing-panel {
+    padding-top: 12px;
+  }
+  .swing-layout .swing-actions {
+    margin-top: 10px;
+  }
+  .swing-films[data-split="true"] .swing-shot {
+    height: clamp(205px, 32svh, 380px);
+  }
+  /* Keep the checkpoint row clear of the floating Practice navigation. */
+  .swing-viewer[data-editing="false"]:not(:modal) .swing-shot {
+    max-height: max(
+      175px,
+      calc(100svh - 485px - var(--app-top-inset) - env(safe-area-inset-bottom))
+    );
+  }
+  .swing-info {
+    margin-top: -5px;
+  }
+}
+@media (max-width: 370px) {
+  .swing-review .swing-controls {
+    gap: 1px;
+  }
+  .swing-transport {
+    padding-inline: 7px;
+  }
+  .swing-controls output {
+    font-size: 0.9rem;
+  }
+  .swing-photos {
+    gap: 4px;
+  }
+  .swing-photos span,
+  .swing-jumps button {
+    font-size: 0.76rem;
+  }
+  .swing-mode button {
+    font-size: 0.8rem;
+  }
+  .swing-tools {
+    gap: 0 13px;
+  }
+  .swing-viewer-bar {
+    padding-inline: 7px;
+    font-size: 0.82rem;
+  }
+  .swing-viewer:not(:modal) .swing-viewer-bar > button:last-child span,
+  .swing-viewer[data-drawing="true"]
+    .swing-viewer-bar
+    > button:last-child
+    span {
+    display: none;
+  }
+}
+html:has(.swing-viewer:modal) {
+  overflow: hidden;
+}
+.swing-viewer:modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  background: var(--film);
+  overscroll-behavior: contain;
+  padding: var(--app-top-inset) env(safe-area-inset-right)
+    max(10px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+.swing-viewer:modal::backdrop {
+  background: var(--film);
+}
+.swing-viewer:modal .swing-viewer-bar {
+  flex: none;
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+.swing-viewer:modal .swing-layout {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(220px, 1fr) auto;
+  gap: 4px;
+  align-items: stretch;
+}
+.swing-viewer:modal .swing-deck {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border-radius: 0;
+  min-height: 220px;
+  box-shadow: none;
+}
+.swing-viewer:modal .swing-films {
+  flex: 1;
+}
+.swing-viewer:modal .swing-films .swing-shot {
+  height: auto;
+}
+.swing-viewer:modal[data-pane="first"] .swing-shot:nth-child(2),
+.swing-viewer:modal[data-pane="second"] .swing-shot:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.swing-viewer:modal .swing-transport,
+.swing-viewer:modal .swing-jumps {
+  width: min(100%, 700px);
+  margin: 0 auto;
+}
+.swing-viewer:modal .swing-jumps {
+  padding: 4px 10px;
+  max-width: 460px;
+}
+.swing-viewer:modal .swing-panel {
+  color: var(--ink);
+  width: min(100% - 16px, 520px);
+  justify-self: center;
+  padding: 12px 16px;
+}
+.swing-viewer:modal .swing-panel .swing-fine {
+  margin-top: 8px;
+}
+.swing-viewer:modal .swing-panel.swing-watch {
+  background: var(--tray);
+  color: white;
+  padding-block: 6px;
+  --focus: #a4daff;
+}
+.swing-viewer:modal .swing-watch :is(small, p) {
+  color: #c3cad4;
+}
+.swing-viewer:modal .swing-mark-option svg {
+  color: #fff;
+}
+@media (orientation: portrait) {
+  .swing-viewer:modal[data-pane="both"]
+    .swing-films[data-split="true"][data-landscape="true"] {
+    flex-direction: column;
+  }
+}
+.swing-viewer:modal .swing-panel > .text-link {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 550px), (min-width: 920px) {
+  .swing-viewer:modal .swing-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(238px, 35%, 355px);
+    grid-template-rows: minmax(220px, 1fr);
+    align-items: stretch;
+  }
+  .swing-viewer:modal .swing-panel {
+    max-height: 100%;
+    align-self: center;
+    overflow: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .swing-viewer:modal:not([data-editing="true"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 118px;
+    grid-template-rows: auto minmax(200px, 1fr);
+  }
+  .swing-viewer:modal .swing-viewer-bar {
+    grid-column: 1/-1;
+  }
+  .swing-viewer:modal .swing-jumps {
+    flex-direction: column;
+    justify-content: center;
+    border: 0;
+  }
+  .swing-viewer:modal .swing-jumps button {
+    flex: 0 1 52px;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .swing-review button {
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      transform 0.15s;
+  }
+  .swing-review button:active:not(:disabled, .swing-draw-surface) {
+    transform: scale(0.975);
+  }
+}
+@media (hover: hover) {
+  .swing-controls button:not(:first-child):hover {
+    background: #404a56;
+  }
+  .swing-jumps button[aria-pressed="false"]:hover {
+    background: var(--tray);
+  }
+  .swing-mode button:hover {
+    background: var(--brand-soft);
+    color: var(--brand-hover);
+  }
+}
