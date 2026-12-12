@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { CalendarCheck, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DrillCursor } from "../../application/golf/drills";
@@ -115,18 +115,13 @@ export function PlayerAssignmentInbox({
         </section>
       )}
       {noActive && (
-        <div className="player-practice-empty practice-no-assignments">
-          <div>
-            <h2>
-              {past.length
-                ? "No active assignments"
-                : "No assignments this season"}
-            </h2>
-            <p>Pick a drill for your next practice session.</p>
-          </div>
-          <Link className="button button-primary" to={playerDrillLibraryPath}>
-            Browse drills <ArrowRight size={17} aria-hidden="true" />
-          </Link>
+        <div className="practice-no-assignments">
+          <CalendarCheck size={18} aria-hidden="true" />
+          <h2>
+            {past.length
+              ? "No active assignments"
+              : "No assignments this season"}
+          </h2>
         </div>
       )}
       <ListFeedback query={feed} name="assignments" invalid={invalid} />

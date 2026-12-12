@@ -23,6 +23,7 @@ export function isPlayerDrillPath(path: string) {
     [
       playerPracticePath,
       playerPracticePath + "/tour",
+      playerPracticePath + "/swing",
       playerDrillLibraryPath,
       playerSessionListPath,
     ].includes(path)

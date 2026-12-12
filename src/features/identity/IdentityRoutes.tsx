@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  CalendarDays,
   ChartNoAxesColumnIncreasing,
+  Flag,
   ClipboardList,
   House,
   Settings,
@@ -16,6 +18,7 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
+import { WorkspaceTabs, type WorkspaceTab } from "../../app/WorkspaceTabs";
 import { useWorkspaceNavigation } from "../../app/useWorkspaceNavigation";
 import type { DrillLibrary } from "../../application/golf/drills";
 import type { DrillAssignments } from "../../application/golf/assignments";
@@ -92,6 +95,7 @@ const CoachRankingPreview = lazy(async () => ({
 const CoachDrillLibrary = lazy(async () => ({
   default: (await import("../drills/CoachDrillLibrary")).CoachDrillLibrary,
 }));
+const SwingReview = lazy(() => import("../swing/SwingReview"));
 const TourGuide = lazy(async () => ({
   default: (await import("../drills/TourGuide")).TourGuide,
 }));
@@ -114,6 +118,7 @@ const memberPaths = new Set([
   "/coach/events",
   "/coach/practice",
   "/coach/practice/tour",
+  "/coach/practice/swing",
   "/coach/members",
   "/coach/courses",
   "/coach/settings",
@@ -353,6 +358,37 @@ function VerifiedAccess({
   );
 }
 
+const coachTabs: WorkspaceTab[] = [
+  {
+    label: "Performance",
+    to: "/coach/overview",
+    icon: ChartNoAxesColumnIncreasing,
+    includes: (path) => path === "/coach/rankings" || isCoachPlayerPath(path),
+  },
+  { label: "Practice", to: "/coach/practice", icon: Target },
+  { label: "Events", to: "/coach/events", icon: CalendarDays },
+  {
+    label: "Team access",
+    mobileLabel: "Team",
+    to: "/coach/members",
+    icon: UsersRound,
+  },
+  { label: "Courses", to: "/coach/courses", icon: Flag },
+];
+
+const playerTabs: WorkspaceTab[] = [
+  {
+    label: "Home",
+    to: "/player/home",
+    icon: House,
+    includes: (path) => path === "/player/schedule",
+  },
+  { label: "Practice", to: playerPracticePath, icon: Target },
+  { label: "Rounds", to: "/player/rounds", icon: ClipboardList },
+  { label: "Stats", to: "/player/stats", icon: ChartNoAxesColumnIncreasing },
+  { label: "Team", to: "/player/team", icon: UsersRound },
+];
+
 function AuthorizedWorkspace({
   member,
   returnTo,
@@ -465,72 +501,16 @@ function AuthorizedWorkspace({
             )}
           </div>
         </div>
-        {isCoach ? (
-          <nav
-            className="workspace-subnav coach-navigation"
-            aria-label="Coach workspace"
-          >
-            <Link
-              to="/coach/overview"
-              className="nav-link"
-              aria-current={
-                pathname === "/coach/overview" ||
-                pathname === "/coach/rankings" ||
-                isCoachPlayerPath(pathname)
-                  ? "page"
-                  : undefined
-              }
-            >
-              Performance
-            </Link>
-            <NavLink to="/coach/practice" className="nav-link">
-              Practice
-            </NavLink>
-            <NavLink to="/coach/events" className="nav-link">
-              Events
-            </NavLink>
-            <NavLink to="/coach/members" className="nav-link">
-              Team access
-            </NavLink>
-            <NavLink to="/coach/courses" className="nav-link">
-              Course library
-            </NavLink>
-          </nav>
-        ) : (
-          <nav
-            className="workspace-subnav player-navigation"
-            aria-label="Player workspace"
-            data-entry={isEntering ? "true" : undefined}
-          >
-            <Link
-              to="/player/home"
-              className="nav-link"
-              aria-current={
-                pathname === "/player/home" || pathname === "/player/schedule"
-                  ? "page"
-                  : undefined
-              }
-            >
-              <House size={18} aria-hidden="true" />
-              Home
-            </Link>
-            <NavLink to={playerPracticePath} className="nav-link">
-              <Target size={18} aria-hidden="true" /> Practice
-            </NavLink>
-            <NavLink to="/player/rounds" className="nav-link">
-              <ClipboardList size={18} aria-hidden="true" />
-              Rounds
-            </NavLink>
-            <NavLink to="/player/stats" className="nav-link">
-              <ChartNoAxesColumnIncreasing size={18} aria-hidden="true" />
-              Stats
-            </NavLink>
-            <NavLink to="/player/team" className="nav-link">
-              <UsersRound size={18} aria-hidden="true" />
-              Team
-            </NavLink>
-          </nav>
-        )}
+        <WorkspaceTabs
+          label={isCoach ? "Coach workspace" : "Player workspace"}
+          links={isCoach ? coachTabs : playerTabs}
+          className={
+            isCoach
+              ? "workspace-subnav coach-navigation"
+              : "workspace-subnav player-navigation"
+          }
+          entering={isEntering}
+        />
       </header>
       <main
         className={
@@ -658,6 +638,18 @@ function AuthorizedWorkspace({
                     library={drills}
                     results={drillResults}
                   />
+                </Suspense>
+              ) : (
+                denied()
+              )
+            }
+          />
+          <Route
+            path="/coach/practice/swing"
+            element={
+              isCoach ? (
+                <Suspense fallback={<p role="status">Opening swing review…</p>}>
+                  <SwingReview practicePath="/coach/practice" />
                 </Suspense>
               ) : (
                 denied()

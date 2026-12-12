@@ -148,7 +148,7 @@ test("coach can create, revise and archive a drill with its original protocol in
     0,
   );
 
-  await page.getByRole("link", { name: "Course library" }).click();
+  await page.getByRole("link", { name: "Courses", exact: true }).click();
   await page.getByRole("link", { name: "Practice", exact: true }).click();
   await page
     .getByRole("button", { name: `${name} Putting · Archived` })

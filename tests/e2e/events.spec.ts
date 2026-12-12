@@ -24,7 +24,7 @@ test("a coach schedules and manages distinct rounds on the same day", async ({
   await page.getByRole("button", { name: "Create event" }).click();
   await expect(page.getByRole("heading", { name: event })).toBeVisible();
 
-  await page.getByRole("link", { name: "Course library" }).click();
+  await page.getByRole("link", { name: "Courses", exact: true }).click();
   await page.getByRole("button", { name: "New course" }).click();
   await page.getByLabel("Course name").fill(course);
   await page.getByRole("button", { name: "Save course" }).click();

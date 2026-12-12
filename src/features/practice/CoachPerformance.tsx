@@ -383,13 +383,15 @@ export function CoachPerformance({
             }
           />
         )}
-      <ScoringFilters
-        kind={kind}
-        setKind={setKind}
-        length={length}
-        setLength={setLength}
-        periodFilter={{ value: period, onChange: setPeriod }}
-      />
+      {!access.isPending && (
+        <ScoringFilters
+          kind={kind}
+          setKind={setKind}
+          length={length}
+          setLength={setLength}
+          periodFilter={{ value: period, onChange: setPeriod }}
+        />
+      )}
       {(access.isPending ||
         roster.isPending ||
         (seasonId && scores.isPending)) && (

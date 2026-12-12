@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { assignmentIdSchema } from "../../domain/golf/drillAssignment";
 import { drillResultIdSchema } from "../../domain/golf/drillResult";
@@ -15,11 +15,17 @@ import { TourGuide } from "./TourGuide";
 import type { PlayerPracticeServices } from "./playerDrillWorkspace";
 import "./assignmentWorkspace.css";
 
+const SwingReview = lazy(() => import("../swing/SwingReview"));
+
 export function PlayerDrills(services: PlayerPracticeServices) {
   const [librarySearch, setLibrarySearch] = useState("");
 
   return (
     <Routes>
+      <Route
+        path="swing"
+        element={<SwingReview practicePath={playerPracticePath} />}
+      />
       <Route
         path="tour"
         element={<TourGuide practicePath={playerPracticePath} />}

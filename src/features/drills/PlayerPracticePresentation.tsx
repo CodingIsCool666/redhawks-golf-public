@@ -8,6 +8,7 @@ import {
   Map,
   Ruler,
   Target,
+  Video,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -90,9 +91,14 @@ export function PracticeBrowse({
           <h1>Practice</h1>
           <p>{season}</p>
         </div>
-        <Link to={practicePath + "/tour"} className="text-link">
-          <Ruler size={18} aria-hidden="true" /> Tour stats
-        </Link>
+        <div className="practice-tools">
+          <Link to={practicePath + "/swing"} className="text-link">
+            <Video size={18} aria-hidden="true" /> Swing review
+          </Link>
+          <Link to={practicePath + "/tour"} className="text-link">
+            <Ruler size={18} aria-hidden="true" /> Tour stats
+          </Link>
+        </div>
       </header>
       <nav className="practice-view-nav" aria-label="Practice views">
         <NavLink to={practicePath} end>

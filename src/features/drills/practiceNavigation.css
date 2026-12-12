@@ -39,9 +39,60 @@
   .practice-view-nav {
     gap: 0 4px;
   }
-
   .practice-view-nav a {
     flex: 1 1 auto;
     padding-inline: 5px;
+  }
+}
+
+.coach-practice-views {
+  width: min(100%, 40rem);
+  display: grid;
+  grid-template-columns: 1fr 1.18fr 0.94fr 1.2fr;
+  align-items: stretch;
+  gap: 2px;
+  border: 0;
+  border-radius: 19px;
+  padding: 4px;
+  background: var(--control-track);
+}
+
+.coach-practice-views a {
+  min-height: 44px;
+  gap: 7px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 15px;
+  font-size: 0.87rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.coach-practice-views svg {
+  flex: none;
+}
+
+.coach-practice-views a[aria-current="page"] {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(19 26 40 / 10%);
+}
+
+@media (max-width: 650px) {
+  .coach-practice-views a {
+    flex-direction: column;
+    gap: 5px;
+    min-height: 54px;
+    font-size: 0.775rem;
+  }
+}
+
+@media (max-width: 365px) {
+  .coach-practice-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .coach-practice-views a {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-height: 44px;
   }
 }

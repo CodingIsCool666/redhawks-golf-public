@@ -16,6 +16,7 @@ import { DrillEditor } from "./DrillEditor";
 import { CoachPracticeNav } from "./CoachPracticeNav";
 import { drillCategoryLabels } from "./drillPresentation";
 import "./drillLibrary.css";
+import "./practiceSkillTile.css";
 
 type Editor = {
   id: string;
@@ -184,6 +185,11 @@ export function CoachDrillLibrary({
                     data-previewed={row.id === drill?.id}
                     onClick={() => openDrill(row.id)}
                   >
+                    <span
+                      className="practice-skill-photo"
+                      data-skill={row.category}
+                      aria-hidden="true"
+                    />
                     <span>
                       <strong>{row.title}</strong>
                       <small>

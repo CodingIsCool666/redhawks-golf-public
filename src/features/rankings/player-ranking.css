@@ -16,9 +16,18 @@
   align-items: center;
   gap: clamp(12px, 3vw, 21px);
   padding: clamp(15px, 3vw, 24px);
-  border-radius: 12px;
-  background: #351c23;
-  color: #fff7ee;
+  min-height: clamp(148px, 40vw, 216px);
+  align-content: end;
+  border-radius: var(--card-radius);
+  background:
+    linear-gradient(
+      to top,
+      rgb(8 14 19 / 96%),
+      rgb(8 14 19 / 66%) 57%,
+      rgb(8 14 19 / 16%)
+    ),
+    url("../../assets/practice-green.webp") center 35% / cover #18241e;
+  color: white;
   overflow-wrap: anywhere;
 }
 
@@ -36,7 +45,7 @@
 }
 
 .player-team-season p {
-  color: #edd5d9;
+  color: white;
   font-size: 0.87rem;
 }
 

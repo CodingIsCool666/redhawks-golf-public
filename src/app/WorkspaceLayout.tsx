@@ -7,12 +7,18 @@ import {
   Target,
   UsersRound,
 } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import { samplePracticePath } from "../features/preview/samplePractice";
+import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 
 const playerLinks = [
-  { label: "Home", to: "/preview/player/home", icon: House },
+  {
+    label: "Home",
+    to: "/preview/player/home",
+    icon: House,
+    includes: (path: string) => path === "/preview/player/schedule",
+  },
   { label: "Practice", to: samplePracticePath, icon: Target },
   { label: "Rounds", to: "/preview/player/rounds", icon: ClipboardList },
   {
@@ -36,27 +42,6 @@ function Brand({ to }: { to: string }) {
   );
 }
 
-function Navigation({
-  links,
-  className,
-  label,
-}: {
-  links: typeof playerLinks;
-  className: string;
-  label: string;
-}) {
-  return (
-    <nav className={className} aria-label={label}>
-      {links.map(({ label, to, icon: Icon }) => (
-        <NavLink to={to} className="nav-link" key={to}>
-          <Icon size={19} aria-hidden="true" strokeWidth={1.8} />
-          <span>{label}</span>
-        </NavLink>
-      ))}
-    </nav>
-  );
-}
-
 export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
   const isCoach = role === "coach";
   const links = isCoach ? coachLinks : playerLinks;
@@ -77,7 +62,7 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
       {isCoach && (
         <aside className="coach-rail">
           <Brand to={homePath} />
-          <Navigation links={links} className="rail-nav" label={label} />
+          <WorkspaceTabs links={links} className="rail-nav" label={label} />
         </aside>
       )}
       <div className="workspace-body">
@@ -89,7 +74,11 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
             {isCoach ? (
               <span className="coach-workspace-label">Coach workspace</span>
             ) : (
-              <Navigation links={links} className="desktop-nav" label={label} />
+              <WorkspaceTabs
+                links={links}
+                className="desktop-nav"
+                label={label}
+              />
             )}
             <div className="header-actions preview-actions">
               <span className="header-sample-label">Sample data</span>
@@ -116,7 +105,7 @@ export function WorkspaceLayout({ role }: { role: "player" | "coach" }) {
             </div>
           </div>
         </header>
-        <Navigation
+        <WorkspaceTabs
           links={links}
           className={isCoach ? "mobile-nav" : "mobile-nav player-navigation"}
           label={label}

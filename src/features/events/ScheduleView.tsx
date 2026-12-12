@@ -6,6 +6,7 @@ import {
   Flag,
   Plus,
   RefreshCw,
+  Video,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -276,11 +277,10 @@ export function ScheduleView({
               </>
             ) : (
               <div className="next-empty">
-                <strong>No upcoming tournament for you</strong>
                 <p>
-                  {items.length
-                    ? "Check the team schedule for lineups."
-                    : "Your next tournament will appear here when your coach posts a lineup."}
+                  {upcoming.length
+                    ? "No upcoming tournaments assigned to you."
+                    : "No upcoming tournaments scheduled."}
                 </p>
               </div>
             ))}
@@ -297,6 +297,10 @@ export function ScheduleView({
               <Plus size={20} aria-hidden="true" />
             )}
             {sample ? "Standings" : "Log a round"}
+          </Link>
+          <Link to={base + "/practice/swing"}>
+            <Video size={20} aria-hidden="true" />
+            Swing review
           </Link>
         </div>
         {state === "ready" && preview.length > 0 && (

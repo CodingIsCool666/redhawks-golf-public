@@ -58,10 +58,36 @@
 
 .home-practice-content .home-practice-label {
   font-size: 0.74rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   line-height: 1.4;
-  font-weight: 680;
-  letter-spacing: 0.13em;
+  font-weight: 750;
+  letter-spacing: 0.095em;
   text-transform: uppercase;
+}
+
+.home-practice-label::before {
+  content: "";
+  flex: none;
+  width: 13px;
+  height: 12px;
+  border-inline: 5px solid #ff5263;
+  transform: skew(-18deg);
+}
+
+.home-wordmark {
+  display: block;
+  font-size: clamp(1.85rem, 9.85vw, 3.3rem);
+  line-height: 1.1;
+  font-weight: 850;
+  letter-spacing: -0.06em;
+}
+
+.home-wordmark em {
+  display: inline-block;
+  padding-inline-end: 0.09em;
+  transform: skew(-12deg);
 }
 
 .home-practice-content p {
@@ -97,9 +123,9 @@
 .home-practice .home-practice-action {
   min-width: 0;
   max-width: 100%;
-  min-height: 46px;
-  padding-inline: 20px;
-  font-size: 0.96rem;
+  min-height: 44px;
+  padding-inline: 18px;
+  font-size: 0.92rem;
   border-radius: 100px;
   background: var(--brand);
   color: white;
@@ -148,6 +174,10 @@
   line-height: 1.22;
 }
 
+.home-recent .home-card-header {
+  margin-block-start: -7px;
+}
+
 .home-card-header {
   display: flex;
   align-items: center;
@@ -168,7 +198,7 @@
 }
 
 .home-score-list {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -183,7 +213,7 @@
   justify-content: space-between;
   gap: 10px;
   min-height: 60px;
-  padding: 9px 4px;
+  padding: 9px 0;
 }
 
 .home-score-list a > span:first-child {
