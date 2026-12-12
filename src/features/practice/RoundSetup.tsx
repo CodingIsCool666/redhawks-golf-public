@@ -93,6 +93,10 @@ export function RoundSetup({
     teeChoice ??
     (teeRows.length === 1 && !tees.hasNextPage ? (teeRows[0]?.id ?? "") : "");
   const tee = teeRows.find((item) => item.id === teeId);
+  const segments = Object.keys(tee?.segments ?? standardSegments);
+  const standardOnly = segments.every((key) =>
+    Object.hasOwn(standardSegments, key),
+  );
   const today = localGolfDate(new Date(), team.timezone);
   const dateLimit = today < season.endsOn ? today : season.endsOn;
 
@@ -160,12 +164,19 @@ export function RoundSetup({
 
   return (
     <section className="entry-shell" aria-labelledby="round-setup-title">
-      <Link className="entry-back" to="/player/rounds">
-        <ArrowLeft size={17} aria-hidden="true" /> Rounds
-      </Link>
-      <header className="entry-heading">
-        <p className="practice-overline">Practice round</p>
-        <h1 id="round-setup-title">Log a round</h1>
+      <header className="entry-heading round-setup-heading">
+        <Link
+          className="entry-back"
+          to="/player/rounds"
+          aria-label="Rounds"
+          title="Back to rounds"
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+        </Link>
+        <div>
+          <p className="practice-overline">Practice round</p>
+          <h1 id="round-setup-title">Log a round</h1>
+        </div>
       </header>
       <form className="entry-form" onSubmit={(event) => void start(event)}>
         <div className="entry-fields">
@@ -196,7 +207,7 @@ export function RoundSetup({
                 }
               }}
             >
-              <option value="">Select</option>
+              <option value="">Choose a course</option>
               {courseRows.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -255,7 +266,7 @@ export function RoundSetup({
                   setSegment("");
                 }}
               >
-                <option value="">Select</option>
+                <option value="">Choose a tee</option>
                 {teeRows.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.label}
@@ -300,23 +311,43 @@ export function RoundSetup({
               Load more tees
             </button>
           )}
-          {(tee || courseId === custom) && (
-            <label>
-              Holes played
-              <select
-                value={segment}
-                required
-                onChange={(event) => setSegment(event.target.value)}
-              >
-                <option value="">Select</option>
-                {Object.keys(tee?.segments ?? standardSegments).map((key) => (
-                  <option value={key} key={key}>
-                    {segmentName(key)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {(tee || courseId === custom) &&
+            (standardOnly ? (
+              <fieldset className="entry-mode entry-segment">
+                <legend>Holes played</legend>
+                <div>
+                  {segments.map((key) => (
+                    <label key={key}>
+                      <input
+                        type="radio"
+                        name="segment"
+                        value={key}
+                        required
+                        checked={segment === key}
+                        onChange={() => setSegment(key)}
+                      />
+                      {segmentName(key)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : (
+              <label>
+                Holes played
+                <select
+                  value={segment}
+                  required
+                  onChange={(event) => setSegment(event.target.value)}
+                >
+                  <option value="">Select</option>
+                  {segments.map((key) => (
+                    <option value={key} key={key}>
+                      {segmentName(key)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
         </div>
         <fieldset className="entry-mode">
           <legend>Score format</legend>

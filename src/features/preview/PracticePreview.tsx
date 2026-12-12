@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import {
   Link,
   Outlet,
@@ -34,10 +34,16 @@ import {
 } from "./samplePractice";
 import "../drills/assignmentWorkspace.css";
 
+const SwingReview = lazy(() => import("../swing/SwingReview"));
+
 export function PracticePreview() {
   const [search, setSearch] = useState("");
   return (
     <Routes>
+      <Route
+        path="swing"
+        element={<SwingReview practicePath={samplePracticePath} />}
+      />
       <Route
         path="tour"
         element={<TourGuide practicePath={samplePracticePath} />}

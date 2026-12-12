@@ -21,9 +21,7 @@ async function saveDraft(page: Page, course: string, strokes: string) {
     .getByRole("combobox", { name: "Course", exact: true })
     .selectOption("$other");
   await page.getByLabel("Course name").fill(course);
-  await page
-    .getByRole("combobox", { name: "Holes played" })
-    .selectOption("front9");
+  await page.getByRole("radio", { name: "Front nine" }).check();
   await page.getByRole("button", { name: "Continue to score" }).click();
   await page.getByRole("spinbutton", { name: "Total strokes" }).fill(strokes);
   await expect(page.getByText("Draft saved on this device")).toBeVisible();

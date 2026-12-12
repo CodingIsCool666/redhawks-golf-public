@@ -53,12 +53,20 @@ export function AssignedRounds({
   });
   const rows = slots.data?.pages.flatMap((page) => page.records) ?? [];
   const invalid = slots.data?.pages.some((page) => page.invalidCount);
+  const empty =
+    slots.isSuccess && !invalid && !rows.length && !slots.hasNextPage;
   return (
     <section
       className="practice-drafts"
       aria-labelledby="assigned-rounds-title"
+      data-empty={(empty && kind === "all") || undefined}
     >
-      <h2 id="assigned-rounds-title">Assigned rounds</h2>
+      <h2
+        id="assigned-rounds-title"
+        className={empty && kind === "all" ? "sr-only" : undefined}
+      >
+        Assigned rounds
+      </h2>
       {slots.isPending && (
         <p className="entry-hint" role="status">
           Loading assigned rounds…
@@ -81,10 +89,10 @@ export function AssignedRounds({
           Some assigned rounds couldn’t be read.
         </p>
       )}
-      {slots.isSuccess && !invalid && !rows.length && !slots.hasNextPage && (
+      {empty && (
         <p className="entry-hint">
           {kind === "all"
-            ? "Your coach hasn’t assigned any rounds this season."
+            ? "No assigned rounds this season."
             : "No " + kind + " rounds assigned this season."}
         </p>
       )}

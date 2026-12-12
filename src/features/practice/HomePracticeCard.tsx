@@ -7,6 +7,13 @@ import { playerAssignmentPath } from "../drills/playerDrillPaths";
 import { assignmentDate } from "../drills/assignmentPresentation";
 import "./playerHome.css";
 
+const dayLabel = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
 export function HomePracticeCard({
   assignment,
   seasonName,
@@ -42,7 +49,11 @@ export function HomePracticeCard({
                   ? "Practice plan"
                   : seasonName +
                     " · " +
-                    (assignment ? "Coach assignment" : "Practice")}
+                    (assignment
+                      ? "Coach assignment"
+                      : today
+                        ? dayLabel.format(new Date(today + "T00:00:00Z"))
+                        : "Practice")}
           </span>
         </h2>
         <p className="home-practice-drill">
@@ -51,9 +62,9 @@ export function HomePracticeCard({
           ) : assignment ? (
             assignment.title
           ) : (
-            <>
+            <span className="home-wordmark">
               Redhawks <em>Golf</em>
-            </>
+            </span>
           )}
         </p>
         {assignment && (

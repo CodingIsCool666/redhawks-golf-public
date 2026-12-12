@@ -1,18 +1,29 @@
+import { BookOpen, ClipboardList, Ruler, Video } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { assignmentsPath, drillLibraryPath } from "./assignmentPaths";
 import "./practiceNavigation.css";
 
 export function CoachPracticeNav() {
   return (
-    <nav className="practice-view-nav" aria-label="Practice views">
+    <nav
+      className="practice-view-nav coach-practice-views"
+      aria-label="Practice views"
+    >
       <NavLink to={drillLibraryPath} end>
-        Drill library
+        <BookOpen size={18} aria-hidden="true" />
+        <span>Drill library</span>
       </NavLink>
       <NavLink to={assignmentsPath} end>
-        Assignments
+        <ClipboardList size={18} aria-hidden="true" />
+        <span>Assignments</span>
       </NavLink>
       <NavLink to={drillLibraryPath + "/tour"} end>
-        Tour stats
+        <Ruler size={18} aria-hidden="true" />
+        <span>Tour stats</span>
+      </NavLink>
+      <NavLink to={drillLibraryPath + "/swing"} end>
+        <Video size={18} aria-hidden="true" />
+        <span>Swing review</span>
       </NavLink>
     </nav>
   );

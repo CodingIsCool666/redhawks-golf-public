@@ -107,9 +107,7 @@ test("an app update and worker rollback preserve the locally saved scorecard", a
       .getByRole("combobox", { name: "Course", exact: true })
       .selectOption("$other");
     await page.getByLabel("Course name").fill("Update Test Course");
-    await page
-      .getByRole("combobox", { name: "Holes played" })
-      .selectOption("front9");
+    await page.getByRole("radio", { name: "Front nine" }).check();
     const start = page.getByRole("button", { name: "Continue to score" });
     const storageError = page.getByText(
       "This device is out of space for the draft. Free up space and try again.",

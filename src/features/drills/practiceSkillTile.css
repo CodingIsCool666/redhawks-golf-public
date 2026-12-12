@@ -37,9 +37,9 @@
   isolation: isolate;
   display: grid;
   align-content: end;
-  min-height: clamp(114px, 31vw, 165px);
+  min-height: clamp(119px, 35vw, 178px);
   overflow: clip;
-  padding: clamp(12px, 2.6vw, 20px);
+  padding: clamp(14px, 2.6vw, 20px);
   border-radius: 17px;
   background: #263326;
   color: white;
@@ -70,10 +70,10 @@
   content: "";
   z-index: -1;
   background: linear-gradient(
-    160deg,
-    transparent 5%,
-    rgb(6 13 7 / 66%) 60%,
-    rgb(6 13 7 / 89%)
+    175deg,
+    transparent 12%,
+    rgb(6 13 7 / 55%) 54%,
+    rgb(6 13 7 / 91%)
   );
 }
 

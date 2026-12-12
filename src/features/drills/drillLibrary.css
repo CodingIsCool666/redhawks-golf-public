@@ -24,7 +24,7 @@
   padding: 0;
   overflow: clip;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   background: var(--surface);
 }
 
@@ -44,6 +44,17 @@
   text-align: start;
   overflow-wrap: anywhere;
   border-inline-start: 2px solid transparent;
+}
+
+.drill-choice .practice-skill-photo {
+  width: 53px;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.drill-choice span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
 }
 
 .drill-choice strong,
