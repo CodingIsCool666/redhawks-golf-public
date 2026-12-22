@@ -21,7 +21,7 @@ Baseline: 2026-11-29. Accepted here means recommended engineering baseline, not 
 | ADR-015 | Separate environments, explicit release gates, portable exports | Protects real records and makes graduation handoff possible. No production credentials in CI. |
 | ADR-016 | Fixed-size detail map with validation | Bound payload size and make field validation explicit; avoid generic unvalidated arrays. Rules must be tested against emulator limits. |
 | ADR-017 | Official scoring and optional detailed stats have independent revisions | Coach corrections and player detail edits may coexist without silent overwrite; optimistic transactions reject same-field conflicts. |
-| ADR-018 | No speculative full roster multi-tenancy, paid infrastructure, elaborate AI, or universal golf course database | Scope discipline and maintainability. |
+| ADR-018 | No speculative full roster multi-tenancy, paid infrastructure or universal golf course database | Scope discipline and maintainability. ADR-081 supersedes the earlier AI restriction. |
 
 ## Owner-approved implementation decisions
 
@@ -358,5 +358,79 @@ Count this week's linked sessions by date performed, Monday through today. Show 
 
 Reuse the existing bounded reads. Open the roster review on demand and withhold totals on incomplete data. No new persisted state, access, indexes or migration. The previous client can be restored independently.
 
+### ADR-078 · Private swing review · 2026-12-14
+
+**Amended by ADR-080 and ADR-081.** The original model exclusion, manual body placement and second-camera requirement below describe earlier prototypes. Current swing review supports local single-camera detection. The device-only privacy boundary remains in force.
+
+The owner requested key moments, comparison with a second swing and a professional reference in Practice. Narrow the original swing video exclusion to temporary playback of up to two files chosen by the user. Keep the exclusion for uploading, sharing, team libraries and analysis services. No model, external processing, diagnosis, camera permission, background work or stored player media. Use synthetic test accounts and public licensed or synthetic clips in development.
+
+The owner prioritized quick playback from either camera angle and removed the proposed ten-ball exercise. Open the first clip directly in the viewer. Keep angle selection manual so the golfer can switch between face-on and down-the-line guides without redoing their marks. Compare relative positions using the marked phases. Derive elapsed times only from marks on original-speed clips and explain the limits of a phone recording. The credited professional stills are position references only. Reviews have no effect on drill credit, ranking or selection.
+
+**2026-12-15 refinement.** The owner requested automatic checkpoints after finding the four manual confirmations impractical. Analyze swing or adding a comparison requests estimates. Reuse a continuous pass of on-screen Trail playback when possible. Otherwise run one interruptible pass through the muted visible decoder. This avoids repeated random seeks on phones. Use changes across the frame to find the first move, a high reversal and a sweep through the hitting area followed by a rising finish. Estimate delivery within the downswing. A long still lead-in or slowed footage alone should not force manual entry. Open the estimated positions directly for visual review. Let the golfer adjust a single position and confirm the estimates on original-speed video before displaying timing. Preserve ordinary viewing, cancellation and optional manual marking if the motion is ambiguous.
+
+For coach-style lines, allow one local look at a paused frame when opening Guides with no drawing, changing to a new camera angle with no remaining drawing or tapping Auto. Look for a thin straight stripe alongside an isolated white ball. Show the suggested shaft and, face-on, a vertical ball line for review. Reject unclear or competing matches. The golfer confirms a suggestion or places guides manually. A person always places the head circle and hip line. Keep these fixed references on the first clip only. No anatomical tracking or automatic coaching judgments. Discard the sampled pixels immediately and keep drawings only in memory for the current review.
+
+The owner also requested a moving clubhead trail, enabled initially. During visible playback of the first clip, including Analyze swing, compare a few recent small grayscale frames to estimate the moving clubhead. A rolling reference tolerates camera drift. Keep the optional overlay separate from the fixed guides. Turning it off stops clubhead tracking. Break the line across uncertain stretches. The trail illustrates apparent movement in the camera view. It cannot measure swing plane, speed or shot quality. No model, network call, stored video or saved path.
+
+**2026-12-15 comparison and posture update.** The owner requested moving professional footage and optional joint visualization. Keep stills for the introduction. During comparison, synchronize a licensed, muted local edit to the golfer’s marks. Use continuous footage for the whole swing and label the shorter broadcast excerpt as starting at the top. These edits change speed, so never use them for tempo comparisons. Keep all practice clips under user control.
+
+The new joint option supersedes the earlier exclusion only for tracking points the golfer places and checks. Use deterministic image matching and four small grayscale patches per angle in volatile memory. Show gaps when the points cannot be matched. The single view overlays one shoulder, hip, knee and ankle against setup. A second, perpendicular recording of the same swing supplies the missing horizontal axis for an approximate rotatable 3D posture diagram. Match scale at setup and suppress joints when the two views disagree vertically. An uncalibrated phone view alone does not establish depth. No trained pose model, automated judgment, diagnosis or effect on team records.
+
+Use existing practice access. Release local resources on leaving the review, including account changes. Only app assets and licensed public reference images and clips belong in the shell cache. The three MP4 edits add about 1.5 MB to the first install. No schema, rule, quota for database operations, migration or billing changes. Restore the previous client to roll back. Production publication needs separate approval.
+
+## Additional coaches
+
+**ADR-079, 2026-12-15.** The owner approved two staff addresses and requested immediate Coach access after verification. Manual assignment after signup makes both coaches wait. A public email list would expose staff identities and an ordinary player invitation cannot authorize access to private team records. Retain technical administrator approval and move it before signup.
+
+Only the trusted administrator can issue a single-use `teams/{teamId}/coachApprovals/{digest}` outside the app. Use the same private address digest as ADR-075 in a separate collection. The version-one record contains the standard audit fields with a sponsoring active coach as creator. Require activation within 30 days of creation to limit unclaimed staff access. The window has no effect on an activated membership. The exact verified email/password account can read its own approval and exchange it for its first membership in a single transaction. Check the sponsor again at activation. Reject other accounts, changes to existing or revoked memberships, player requests and roster conflicts. Never permit grant creation, editing or listing from any app role. Use the existing server-confirmed membership listener before opening the dashboard.
+
+This adds one exact document read for a new verified applicant and no migration, index, service or billing changes. Release Rules first, then the client. Record approvals separately using administrator credentials. To withdraw pending access, have an administrator remove the specific unused approval. To roll back, restore the previous client and Rules. Activated memberships retain their audit trail and require separate administrative revocation if needed.
+
+## On-device swing pose
+
+**ADR-080, 2026-12-15.** The owner approved free, on-device pose detection to replace ADR-078's four-point joint prototype. One side of the body and a second camera requirement make it hard to see shoulder and hip movement. Allow a locally served MediaPipe Pose Landmarker and its runtime only for optional swing review. A single clip drives both the overlay and a rotatable articulated figure. Depth and covered limbs are estimates. Show low confidence and offer a return to ordinary replay. Avoid judging technique or presenting inferred coordinates as measurements.
+
+Load public model assets on demand. Run analysis locally, discard private pixels and poses with the session and never make a remote inference request. Never include media or predictions in telemetry, caches, exports, student records or team decisions. No new service, cost, data migration or access change. Roll back the client and its public assets together.
+
+## Free features and AI
+
+**ADR-081, 2026-12-16.** The owner lifted the general AI restriction for the whole app, including the earlier limitations in ADR-018, ADR-078 and ADR-080. Use AI when it makes a task easier or more useful while keeping the app free and functional. Preserve data privacy, coach decisions and existing release and integration approvals. Assess cost, failure modes and usefulness for each feature. Keep core workflows usable if optional models are unavailable.
+
+The first use beyond joint playback is fixed setup guides. Hand placement is awkward on a phone and the shaft detector alone cannot locate the head or the back of the hips. Reuse the existing local pose model when the golfer taps Auto. Examine one paused frame and use the silhouette only in memory. Suggest the head circle in either view and a hip line only when the back edge is clear down the line. Leave the face-on vertical for the ball. Keep manual drawing, explicit acceptance and undo. Do not change saved team data.
+
+No new service, dependency, schema, access or migration. Revert the client to restore manual body guides without affecting existing users.
+
+### ADR-080 refinement · Camera alignment and grip · 2026-12-16
+
+The owner reported unnatural movement. Local comparisons showed that the figure sometimes separated the hands while the video showed a shared grip. Fit visible points in the camera plane with a common body scale, using the existing local model for depth. Constrain an observed two-hand grip and permit a short period of lower visibility for the far hand. Release the constraint on clear separation. Keep the default 3D view aligned to the recording and make depth uncertainty visible.
+
+In Joints, buffer the current and in-flight pictures in memory so the video and its overlay agree. Show optional camera-plane knee angles, knee histories and torso tilt. The shaft is a bounded image search from the grip. In Joints and the original figure view, trace only a continuous sequence of detected tips. Hide the projected club under rotation. Keep the tracker and history ephemeral and drop them on close. The owner also removed unsolicited tips and checkpoint prompts. Opening a reference photo now enlarges it.
+
+No new runtime, external service, data collection, schema, permissions or migration. Reverting the viewer and its local fitting functions together restores the previous display.
+
+### ADR-080 refinement · Figure reliability and scrubbing · 2026-12-16
+
+The owner reported split arms, unnatural movement and flashes of the original video. Use contrasting clothing and a plain cap to distinguish the arms and head direction. Keep the 3D surface mounted throughout a seek. Label the frozen drawing while waiting and reject obsolete replies. Clear the estimate on a settled miss.
+
+Keep measured screen joints available. A separate check on the 3D figure requires a credible two-hand grip, plausible limb lengths and consistent body orientation. Limit camera-depth corrections by both arm segments. Correct modest perspective differences between shoe heights while retaining a raised heel. Across short steps keep only the last accepted facing direction and time to detect reversals. Start each seek with a fresh fit. Retry an ambiguous still with a mirrored reading of the same image and restore anatomical sides. Accept a retry only when the torso and observed grip agree with the original frame. All processing remains on device. No change to storage, permissions or cost. Roll back the viewer, worker and fitting changes together.
+
+### Daily navigation and entry controls · 2026-12-17
+
+The owner requested a more compact daily workflow. Both roles use the bottom tab bar on phones. The current root tab returns to the top in place, preserving filters and avoiding a duplicate history entry. An active child view still links back to its parent. The player round editor keeps its existing exit and draft guards. Use the tee’s available options for direct selection of standard holes and keep a menu for custom sets. This is a presentation change only. It requires no new reads, persisted preferences, migration, or Rules changes. The existing Hosting release can restore the previous UI.
+
 ## Change procedure
 For any change to canonical identity, schema, ranking policy, offline semantics, rule permissions, provider, or billing: add a dated decision, explain why baseline fails, list alternatives, specify backward-compatible migration and rollback, add tests, request approval if changing scope, cost or privacy, and update both spec and agent instructions. Prefer additive changes, never destructive mass migration as an initial approach.
+
+### ADR-078 and ADR-080 refinement · Swing comparison and Delivery · 2026-12-17
+
+Keep Takeaway, Top, Delivery and Impact as the only four review checkpoints. Delivery means shaft parallel to the ground on the downswing. Prefer visible rotation through horizontal and the closest supported exposure between Top and Impact. Check slope in image pixels. A single level looking stripe can belong to a sleeve, and a club pointing toward the camera may be almost invisible. Treat inferred foreshortening and timing as approximate. Allow individual correction and keep timing confirmation separate. Match pro playback to the closest available frames. Only the three positions visible in both sets of public stills have preview images.
+
+For supported MOV and MP4 clips, read bounded local presentation metadata for stepping and recheck up to 20 original exposures near Delivery on a muted private decoder. Fall back to observed cadence or a nominal step if timing tables are unusable. The video stays playable without any additional scan. The owner requested a quick replay around impact, synchronized overlays, motion paths and steadier 3D. The player can opt into a short local pass over the first clip or the four marks of each selected clip, sequentially. Align a pair by visible ankles and height at takeaway. A highlighted difference is a camera projection. It has no technical grade, coaching recommendation or selection consequence. Keep separate camera and model views available when no match is reliable.
+
+These passes use the existing device tracker. Clear all temporal samples, framing, video references and decoded data on exit. Private media stays out of storage, logs, service worker caches and exports. No new service, data migration, recurring cost or permissions. Revert the client build to roll back.
+
+### ADR-082 · Optional camera replay and swing isolation · 2026-12-17
+
+The owner requested hands-free slow replay after a shot, automatic trimming, and better observed checkpoints, club paths and movement. The system file chooser alone requires returning to the phone after each shot. Amend ADR-078's camera exclusion only for an explicit camera action inside Swing review. Opening Practice, importing a file, reviewing a clip or returning to the app never requests a camera. Preview first, require a separate start and show recording status and stop controls. Use video alone, stop on a detected swing with follow-through or a short hard limit, and release the camera before replay. Leaving or hiding capture cancels it. No background capture, audio, automatic restart, gallery write, upload, logging or persistent storage. Keep file choice available without camera support or permission.
+
+A trim is a reversible loop on the original timeline. Use a bounded local motion pass and leave the whole clip accessible. Within explicit analysis, use the existing on-device pose worker to check a small set of observations against the motion estimate when possible. Never require the model for playback, recording or basic detection. Reject unsupported motion rather than constructing a swing. Existing four checkpoints and coach/privacy boundaries stand. No new provider, dependency, billing, Rules, data or migration. Roll back by restoring the previous client.
