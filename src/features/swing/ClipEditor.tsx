@@ -1,3 +1,4 @@
+import { sameVideo } from "./sameVideo";
 import { ArrowRight, Repeat2, Check, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -23,6 +24,7 @@ import { useSwingGuides, type GuideProps } from "./useSwingGuides";
 import { useJointReview } from "./useJointReview";
 
 export function ClipEditor({
+  firstClip,
   file,
   capture,
   original,
@@ -33,6 +35,7 @@ export function ClipEditor({
   trail,
   ...guideProps
 }: GuideProps & {
+  firstClip: SwingClip | null;
   file: File;
   capture?: Capture;
   trail: Trail;
@@ -136,6 +139,18 @@ export function ClipEditor({
     const scan = new AbortController();
     scanner.current = scan;
     setProgress(cached?.marks ? length : 0);
+    // Sampling a second time can shift the checkpoints on the same film.
+    // Reuse the first analysis only for an exact copy, before manual edits.
+    if (firstClip?.estimated && firstClip.file.size === file.size) {
+      const duplicate = await sameVideo(firstClip.file, file, scan.signal);
+      if (scanner.current !== scan || scan.signal.aborted) return;
+      if (duplicate) {
+        scanner.current = null;
+        setProgress(null);
+        done({ ...firstClip, file }, impact);
+        return;
+      }
+    }
     const result = cached?.marks
       ? cached
       : await indexMotion(

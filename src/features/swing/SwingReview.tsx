@@ -137,6 +137,7 @@ export default function SwingReview({
       {edit ? (
         <ClipEditor
           {...edit}
+          firstClip={edit.second ? a : null}
           trail={trail}
           guides={guides}
           onGuides={setGuides}
