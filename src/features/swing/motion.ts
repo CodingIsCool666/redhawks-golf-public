@@ -151,7 +151,10 @@ export function indexMotion(
       return resolve({ motion: [], marks: null });
     const samples: MotionSample[] = [];
     const speed = video.playbackRate;
-    const timer = window.setTimeout(stop, duration + 4500);
+    // A short downswing can span just a few display refreshes. Allow
+    // extra decode time for analysis without slowing normal replay.
+    const rate = duration <= 4000 ? 0.5 : 1;
+    const timer = window.setTimeout(stop, duration / rate + 4500);
     const release = readFrames(video, stop, recorder, (sample) => {
       samples.push(sample);
       progress(sample.to);
@@ -181,7 +184,7 @@ export function indexMotion(
     document.addEventListener("visibilitychange", stop);
     signal.addEventListener("abort", stop, { once: true });
     video.currentTime = 0;
-    video.playbackRate = 1;
+    video.playbackRate = rate;
     void video.play().catch(stop);
   });
 }

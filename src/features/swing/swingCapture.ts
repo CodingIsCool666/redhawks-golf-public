@@ -93,7 +93,10 @@ export function findLoop(
   const samples: MotionSample[] = [];
   let dispose: (() => void) | undefined,
     closed = false;
-  const timeout = window.setTimeout(stop, Math.ceil(duration / 2) + 2000);
+  // At 3x a single missed refresh can exceed clearSwing's continuity
+  // limit. Give short, padded clips a full pass at their original rate.
+  const rate = duration <= 9000 ? 1 : 2;
+  const timeout = window.setTimeout(stop, Math.ceil(duration / rate) + 2000);
   function stop() {
     if (closed) return;
     closed = true;
@@ -117,7 +120,7 @@ export function findLoop(
   video.onloadeddata = () => {
     if (closed) return;
     try {
-      video.playbackRate = 3;
+      video.playbackRate = rate;
       dispose = readActivity(video, (s) => {
         if (samples.length < 1300) samples.push(s);
       });

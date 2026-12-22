@@ -16,7 +16,8 @@ export default defineConfig({
   globalSetup: "./tests/e2e/globalSetup.ts",
   forbidOnly: Boolean(process.env.CI),
   // Both browser projects share one Auth and Firestore emulator.
-  workers: 2,
+  // Avoid competing for video decode and software rendering on hosted Macs.
+  workers: process.env.CI && process.platform === "darwin" ? 1 : 2,
   expect: { timeout: 12_000 },
   use: {
     baseURL,
