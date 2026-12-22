@@ -35,7 +35,7 @@ jobs:
 
   # Exercise WebKit video decoding and canvas tracking on Apple's media stack.
   browsers:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
