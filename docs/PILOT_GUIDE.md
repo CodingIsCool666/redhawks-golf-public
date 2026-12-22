@@ -8,15 +8,24 @@ Use this guide with fictional accounts for rehearsal. Before sharing it with the
 2. Stop before requesting player access. Confirm the email address directly with the administrator. Keep your password and verification link private. The administrator checks the verified account and assigns the first coach role separately.
 3. After the administrator confirms setup, sign in again. In **Settings → Manage seasons**, start the first season. Check the course library and drill library before inviting players. Use the approved roster and school support process.
 
+## Additional coaches
+
+1. Open [Create an account](https://golf.example.test/register) and use the email address you agreed on with the team administrator.
+2. Choose **Send verification email**. Check Spam or Junk if you miss it. Open the link, return to the app and tap **I’ve verified my email**.
+3. With a current staff preapproval, **Performance** opens automatically. Open **Team** on a phone or **Team access** on a computer to manage players.
+4. If you see a player request screen, stop there. Update the app and sign in again. Contact the team administrator if you still need help. Keep your password and verification link private.
+
+Staff preapprovals last 30 days and work once. Your Coach role continues after activation. Player invitations only open the player request process.
+
 ## Try the sample without an account in the emulator
 
 Open **View sample app** or go directly to `/preview/player/home`. Use only fictional data for this review. In **Practice → Tour stats**, switch between **Putting** and **Approach**, then open the matching drills. In **Stats**, compare **9 holes** with **18 holes**. Check **Team** for example standings. Choose **Coach view** for a sample roster and scorecards. The sample does not save changes. The signed-in workflows below require an authorized account.
 
 ## Coach quick start
 
-1. **Invite and approve players.** In **Team access → Invite players**, enter a name and email, or use **Paste roster** for up to 60 players. Paste one name and email per line, separated by a comma or tab. Save, then choose **Copy signup link** and share it through your usual team channel. No invitation emails go out automatically. Players must verify the address you entered. Return to **Team access** and use **Refresh** if needed. Check the name under **Join requests** before approving. Ask the player to check that Home opens.
+1. **Invite and approve players.** In **Team → Invite players** on a phone or **Team access → Invite players** on a computer, enter a name and email, or use **Paste roster** for up to 60 players. Paste one name and email per line, separated by a comma or tab. Save, then choose **Copy signup link** and share it through your usual team channel. No invitation emails go out automatically. Players must verify the address you entered. Return to **Team access** and use **Refresh** if needed. Check the name under **Join requests** before approving. Ask the player to check that Home opens.
 2. **Assign practice.** In **Practice**, open a drill and choose **Assign drill**. Select players, set the required sessions, target and dates, then choose **Publish assignment**. Open the drill under **Assignments** to compare **On time**, **Late** and **Target met**. Select **Dates** to check individual results.
-3. **Choose entrants.** In **Performance**, compare the same round type and number of holes. Check the sample sizes. Add missing tees in **Course library**. In **Events**, create the event and add the date and tee. Follow the tournament steps below. For a qualifier, choose **Round entries → Review selection** after picking players. Qualifiers stay off the team schedule.
+3. **Choose entrants.** In **Performance**, compare the same round type and number of holes. Check the sample sizes. Add missing tees in **Courses**. In **Events**, create the event and add the date and tee. Follow the tournament steps below. For a qualifier, choose **Round entries → Review selection** after picking players. Qualifiers stay off the team schedule.
 4. **Confirm scores.** Open **Results to confirm** in Performance or the round in Events. Enter posted outcomes and scores after play. Leave pending results blank. Choose **Review results**, check the posted sheet and confirm. To correct a score, open **Result history**. If **Correction saved** appears but the score fails to load, choose **Load saved correction**.
 5. **Review standings.** In **Performance → Ranking preview**, use the approved policy and select **Calculate preview**. Check ties and sample sizes. If prompted, review missing results and ratings and tick the box. Select **Review publication** and verify the audience before **Confirm publication**. Recalculate after a correction.
 6. **Export a season.** In **Settings → Export data**, choose the season and format. Select **Prepare download**. Check the record count and any skipped records, then choose **Download CSV** or **Download JSON**. Save the file in the approved school location. Use **Manage seasons** for rollover.
@@ -60,9 +69,56 @@ Check the completion example above and confirm how to count late sessions. Playe
 
 **Next up** on Home counts down to your next assigned tournament in the team’s time zone. Open **Schedule** for every tournament this season. Look for the check and **Playing** next to your dates or tap **My tournaments**. Tap **Refresh** to check for a recent change. Open **My scorecard** after play when the coach has created your scorecard. Your assigned qualifiers stay under **Rounds**.
 
+## Compare two swings
+
+Open **Swing review** in Practice or on player Home. Tap **Choose a swing**. Tap the video to play or pause, drag the timeline or tap **1×** to change speed. The arrows step through frames. Some files allow only an estimated step. Pinch to zoom, drag to pan and double-tap to reset. You can also tap the magnifier. Tap **Done** when you finish watching.
+
+On a compatible device, tap **Record swing** for a camera preview. Switch cameras if needed and tap the red circle to start. After a clear swing the app records the finish, releases the camera and loops the swing at half speed. If it misses, tap the square to stop or wait for the 25-second limit. Without a clear swing, the whole recording loops. The microphone stays off. Canceling, switching away during capture or leaving the review discards the recording. It never goes to Photos or the team.
+
+For imported clips of at least four seconds, the app can select a clear swing and skip extra footage. Using the controls cancels that initial search. The full timeline stays available. Tap the highlighted loop icon to turn looping off, or drag outside the selection. Open the loop menu and tap **Loop full swing** to restore a detected section from setup through follow-through, even before running analysis.
+
+Tap **Impact replay** to find the swing and loop the strike at quarter speed. To repeat a different section, turn off the loop, tap the loop button and set the start and end. You can also choose the impact loop after analysis.
+
+**Trail** starts on for your first swing. Play from setup or tap **Analyze swing** to trace the clubhead. After analysis the backswing is orange and the downswing is teal. Drag the timeline back to compare the backswing and downswing. Tap **Trail** to hide or show it. The line shows estimates up to the current frame and may skip blurry or hidden sections. For best results, use a steady, well-lit clip with the entire club visible. You can use Trail without marking any positions.
+
+**To draw on one swing**, pause at setup and tap **Guides**. Choose **Down the line** or **Face-on** at the top. When the shaft and a white ball are clear, the app can suggest a green shaft line and, face-on, a yellow line through the ball.
+
+Tap **Auto** to add a blue head circle and, down the line, a yellow line along the back of your hips. It uses the same local tracker as **Joints**. Analyze swing also checks the hands and shaft when the tracker is available. First use downloads about 20 MB of tracking files. Playback and motion-based detection work independently. The app skips unclear guides and keeps lines you have already drawn.
+
+Check the fit and tap **Keep** before scrubbing. Moving to a different frame clears unconfirmed suggestions. Tap **Dismiss** or **Draw by hand** to use the tools yourself.
+
+- **Shaft** · Tap the clubhead and then the grip. Tap near either end to adjust it.
+- **Head** · Tap the center of your head or drag from the center to size the circle.
+- **Hips** or **Ball** · Tap the back of your hips down the line or the ball face-on.
+
+Tap **Finish** and scrub toward impact. The guides stay where you placed them on your first clip. They can help you spot movement if the camera stayed still. You can also use the arrow keys and Enter to place a point.
+
+Tap a pro still for an enlarged view. Choose only footage you can use.
+
+1. Choose **Face-on** if the camera faced your chest or **Down the line** if it looked toward the target from behind your hands. You can switch later without losing marks.
+2. Tap **Analyze swing**. Review opens at the estimated top. Tap **Takeaway**, **Top**, **Delivery** or **Impact** to jump. Delivery looks for the frame where the shaft is parallel to the ground on the downswing. An **≈** means the shaft was unclear and the position is approximate. To fix a moment, tap **Edit marks**, select that moment, scrub and save. Only confirm timing if the positions look right and the video plays at original speed. If a swing is unclear, keep watching or use **Mark positions**. Select **Clip is already in slow motion** for slowed video when marking manually. **Back to video** returns to where you were watching.
+3. Tap **Compare** to add the second swing. Use **Enlarge** to see A, B or both. Tap **Overlay** to blend both swings, drag the opacity slider or hold **Hold for B** to see just B. When both clips use the same angle, **Match setup** can align them. You can jump to the largest visible change it finds. A different camera position can also cause a change. **Reset fit** removes alignment.
+4. Tap **Pro view** to play both swings together from takeaway. Tap either picture to pause, drag the timeline or choose a checkpoint. **Replay both** starts again. Suvichaya Vinijchaitham is available from both camera angles. Down the line, use **Pro swing** to choose Dustin Johnson from the top onward. The pro clip changes speed to match your positions, so use your own clip for timing.
+
+### See your joints and posture
+
+Choose a swing up to 30 seconds long and tap **Joints**. Gold follows the golfer’s left side and white the right. **Angles** shows the knee angles and torso tilt from vertical in the camera view. The gold and white traces on the timeline track those knee angles during playback. Jumping to a different frame starts the traces again. Unclear angles are omitted. The tracker runs on this device and needs a connection on first use. Ordinary replay works without it.
+
+Tap **Trace paths** to follow the hands, head, hips or shoulders. A faint line previews the path and a bright line follows playback. Gaps mean tracking was lost. For long clips without marks, the scan covers up to six seconds around the playhead. Analyze the swing first to center the scan on your swing.
+
+Tap **3D** to see the golfer in red from the camera direction. Drag the figure or use the slider to rotate it. Tap **Side by side** to check the model against the video. **Smooth 3D** uses neighboring frames to steady the motion. **Lines** toggles the teal shoulder and gold hip guides. **Overhead** looks down on the figure. **Reset view** restores the camera direction. **Joints** returns to the original clip. While you scrub, “Updating…” means the previous drawing is still on screen. “3D pose unclear” means the tracker couldn’t confirm a two-handed swing in that frame. The original clip remains available in **Joints**. Depth and foot contact are estimates.
+
+**Trail** is on by default. In Joints and the initial 3D view, a thin shaft follows the grip when the club is visible. A green line follows the estimated tip across consecutive frames. Pausing keeps that segment when the club is still clear. A jump or missed detection breaks the line. The club is projected onto the camera view and disappears when you rotate or switch to Overhead.
+
+The figure smooths motion during playback. If the tracker loses sight of you, it can briefly hold the previous position and show **Tracking interrupted**. Pause or step through the swing to check the estimate for a specific frame. A paused position can differ slightly from the moving figure.
+
+For checkpoint buttons, close Joints, choose **Analyze swing**, then reopen **Joints**. In A vs B the tracker follows swing A. Depth and hidden limbs are estimates. One camera can miss an arm across your chest or a hand moving quickly. Check the original clip before drawing conclusions.
+
+Leaving or clearing the review drops the clips, trail, joint guides, drawings and marks from the app. The original files stay on your device. Nothing goes to the team.
+
 ## After a round or practice
 
-- **Rounds.** Tap **Log a round**, enter the date and course details, then choose **Total score** or **Hole by hole**. Tap **Continue to score**, enter the score and choose **Review round**, then **Save round**. For an assigned tournament or qualifier, open its card after play to add your details. Tap **Save my scorecard** when you finish. The posted result appears once the coach confirms it.
+- **Rounds.** Tap **Log a round** on Home or in Rounds. Check the date, choose your course and tee, then tap the holes you played. Choose **Total score** or **Hole by hole**. Tap **Continue to score**, enter the score and choose **Review round**, then **Save round**. For an assigned tournament or qualifier, open its card after play to add your details. Tap **Save my scorecard** when you finish. The posted result appears once the coach confirms it.
 - **Find a score.** On **Rounds**, tap the row showing **All types** and the season. Choose a season and round type. Open a scorecard and tap **Rounds** to return to those results. Earlier seasons are read-only. Open the filter row and tap **Reset filters** to return to the current season.
 - **Compare practice scores.** On **Home**, tap **9 holes** or **18 holes** under **Practice stats**. The newest total is highlighted. Stats opens the same length for the full season. Load earlier rounds if the screen says only part of the season is showing.
 - **Short game.** Record one observation per measure per hole when you have it. Mark an up-and-down **Made** when you hole out in two strokes or fewer from a recovery shot near the green. For the first approach from 100 yards or closer, record the feet remaining, or 0 if holed. From the first shot at 160 yards or closer, count every stroke through holing out, including penalties. Leave unknown observations blank.
