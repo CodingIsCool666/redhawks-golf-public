@@ -1,6 +1,6 @@
 # Release quota and cache profile
 
-Measured on 2026-12-07 with the local Firestore emulator under `demo-redhawks-quota`. The fixture had 25 fictional players, 1,600 practice rounds, 400 official slots and 16 locked events. It included nine-hole totals and full 18-hole scorecards. The app adapters ran under authenticated player and coach roles with the checked-in Rules. The fixture represents one score-heavy season. Drill activity, ranking publication writes and account onboarding were outside the measured fixture.
+Measured with the local Firestore emulator under `demo-redhawks-quota`. The fixture had 25 fictional players, 1,600 practice rounds, 400 official slots and 16 locked events. It included nine-hole totals and full 18-hole scorecards. The app adapters ran under authenticated player and coach roles with the checked-in Rules. The fixture represents one score-heavy season. Drill activity, ranking publication writes and account onboarding were outside the measured fixture.
 
 ## Measured operations
 
@@ -48,15 +48,15 @@ Reviewed the 17 composite definitions and 22 field exemptions against the reposi
 
 ### Cloud rehearsal
 
-On 2026-12-07 the owner authorized the separate `redhawks-rehearsal-33db37fb` project. The Cloud Billing API confirmed that no billing account was attached. Cloud Firestore Standard in `us-central1` reported all 17 composite indexes ready and all 22 field overrides present. The local smoke harness used fictional accounts signed in with Firebase Authentication and the normal repositories. It passed 19 indexed query cases spanning coach and player round history, event setup, roster-scoped session history, assignments and drill progress. Coach and player CSV exports also passed. Real usage and index scan measurements are still needed during the approved pilot. The emulator does not enforce composite indexes. [Firestore emulator differences](https://firebase.google.com/docs/emulator-suite/connect_firestore#how_the_cloud_firestore_emulator_differs_from_production)
+The owner authorized the separate `redhawks-rehearsal-33db37fb` project. The Cloud Billing API confirmed that no billing account was attached. Cloud Firestore Standard in `us-central1` reported all 17 composite indexes ready and all 22 field overrides present. The local smoke harness used fictional accounts signed in with Firebase Authentication and the normal repositories. It passed 19 indexed query cases spanning coach and player round history, event setup, roster-scoped session history, assignments and drill progress. Coach and player CSV exports also passed. Real usage and index scan measurements are still needed during the approved pilot. The emulator does not enforce composite indexes. [Firestore emulator differences](https://firebase.google.com/docs/emulator-suite/connect_firestore#how_the_cloud_firestore_emulator_differs_from_production)
 
 Short-game measurements remain in the exempt `rounds.detail` field. A fully populated 18-hole short-game card adds a JSON value of at most 325 characters plus its field name. The write and query counts stay the same. The original season-scale fixture predates those measurements.
 
 ## Cache and install payload
 
-The December 7 build contained 46 same-origin precache entries. The static shell and worker totaled about 2.0 MB uncompressed and 0.65 MB with text assets gzip-compressed. Firebase and the chart chunk accounted for roughly 0.30 MB of the compressed estimate.
+The initial build contained 46 same-origin precache entries. The static shell and worker totaled about 2.0 MB uncompressed and 0.65 MB with text assets gzip-compressed. Firebase and the chart chunk accounted for roughly 0.30 MB of the compressed estimate.
 
-On December 12, the local hosted build with fictional configuration listed 74 entries across 70 distinct paths. The three app icons and the manifest appeared twice. Counting each file once and including both worker scripts gives 2,358,876 bytes on disk. Compressing HTML, JavaScript, CSS and the manifest individually with gzip gives an estimated 903,714 bytes in total, including 189,848 bytes for eight photographs and 36,932 bytes for the font. Measure actual transfer and cache reuse on the approved HTTPS origin before the pilot.
+A later local hosted build with fictional configuration listed 74 entries across 70 distinct paths. The three app icons and the manifest appeared twice. Counting each file once and including both worker scripts gives 2,358,876 bytes on disk. Compressing HTML, JavaScript, CSS and the manifest individually with gzip gives an estimated 903,714 bytes in total, including 189,848 bytes for eight photographs and 36,932 bytes for the font. Measure actual transfer and cache reuse on the approved HTTPS origin before the pilot.
 
 The service worker caches the static shell and route assets, and the browser tests verified the same-origin boundary. The only persistent golf records in the browser are the current account’s local drafts. Firestore and authorized query caches live in memory. Standalone Auth retains its session separately. Membership and pending-request watches operate on the signed-in user’s own paths.
 

@@ -1,6 +1,6 @@
 # Redhawks Golf — canonical engineering and product specification
 
-**Version:** 1.0 | **Date:** 2026-11-29 | **Status:** implementation baseline; no production code or deployment yet.
+**Version:** 1.0 | **Status:** implementation baseline; no production code or deployment yet.
 
 **Audience:** human developer, AI coding agents, future maintainers, coach and school technical reviewers. This is the source of truth for implementation. Requirements marked MUST are mandatory for the relevant release; SHOULD are defaults to follow unless a documented reason exists; MAY is optional. Proposed coach policies are not approved merely by appearing here. `DECISIONS.md` records design rationale and unresolved approvals. Do not implement later phases just because they are described.
 
